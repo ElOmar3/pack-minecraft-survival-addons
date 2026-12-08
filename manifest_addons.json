@@ -289,5 +289,19 @@
         0
       ]
     }
+  ],
+  "total_resource_packs": 1,
+  "resource_packs": [
+    {
+      "order": 1,
+      "folder": "christmas_event_rp",
+      "name": "FCX Navidad — Texturas y Mobs",
+      "uuid": "d4e4083d-a51a-4e31-944d-287d76d882c7",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
   ]
 }

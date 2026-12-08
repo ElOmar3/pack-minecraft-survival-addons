@@ -50,12 +50,14 @@ fi
 
 WORLD_DIR="$TARGET_BDS/worlds/$LEVEL_NAME"
 BP_TARGET_DIR="$TARGET_BDS/behavior_packs"
+RP_TARGET_DIR="$TARGET_BDS/resource_packs"
 
 echo "-> Directorio BDS: $TARGET_BDS"
 echo "-> Mundo activo detectado: $LEVEL_NAME ($WORLD_DIR)"
 echo "-> Copiando 26 Behavior Packs a: $BP_TARGET_DIR..."
 
 mkdir -p "$BP_TARGET_DIR"
+mkdir -p "$RP_TARGET_DIR"
 mkdir -p "$WORLD_DIR"
 
 # Copiar todos los behavior packs
@@ -68,6 +70,18 @@ for EXAMPLE_FILE in "$BP_TARGET_DIR"/*/scripts/config/OwnerProvisioning.example.
         cp "$EXAMPLE_FILE" "$(dirname "$EXAMPLE_FILE")/OwnerProvisioning.js"
     fi
 done
+
+# Copiar todos los resource packs (si existen)
+RP_COUNT=0
+if [[ -d "$SCRIPT_DIR/resource_packs" ]]; then
+    for RP_DIR in "$SCRIPT_DIR/resource_packs/"*; do
+        if [[ -d "$RP_DIR" ]]; then
+            cp -r "$RP_DIR" "$RP_TARGET_DIR/"
+            RP_COUNT=$((RP_COUNT + 1))
+        fi
+    done
+    echo "-> Copiados $RP_COUNT Resource Packs a: $RP_TARGET_DIR."
+fi
 
 # Copiar configuración del mundo
 echo "-> Instalando lista de activación de packs en el mundo..."
@@ -115,12 +129,13 @@ fi
 
 # Ajustar permisos
 chmod -R 755 "$BP_TARGET_DIR" 2>/dev/null || true
+chmod -R 755 "$RP_TARGET_DIR" 2>/dev/null || true
 
 echo ""
 echo "================================================================="
 echo "   ¡INSTALACIÓN COMPLETADA CON ÉXITO!                            "
 echo "================================================================="
-echo "Total de addons instalados: 26 behavior packs."
+echo "Total de addons instalados: 26 behavior packs, $RP_COUNT resource packs."
 echo "Persistencia activa: Puente SQLite V3 (Modo WAL anti-corrupción)."
 echo ""
 echo "Para iniciar el servidor con protección SQLite y cero pérdida de datos:"

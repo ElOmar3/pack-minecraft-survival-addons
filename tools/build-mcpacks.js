@@ -25,6 +25,7 @@ const zlib = require("zlib");
 
 const ROOT = path.resolve(__dirname, "..");
 const BP_DIR = path.join(ROOT, "behavior_packs");
+const RP_DIR = path.join(ROOT, "resource_packs");
 const OUT_DIR = path.join(ROOT, "mcpacks");
 
 // === Reglas de exclusión (secretos y artefactos que no deben distribuirse) ===
@@ -195,27 +196,35 @@ function verifyZip(buf, expectedCount, injected = new Map()) {
 // === Build principal ===
 if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const packs = fs.readdirSync(BP_DIR).filter(f => fs.statSync(path.join(BP_DIR, f)).isDirectory());
-console.log(`Empaquetando ${packs.length} behavior packs (ZIP POSIX, sin secretos)...`);
+const bpPacks = fs.existsSync(BP_DIR)
+  ? fs.readdirSync(BP_DIR).filter(f => fs.statSync(path.join(BP_DIR, f)).isDirectory()).map(name => ({ name, dir: BP_DIR, kind: "BP" }))
+  : [];
+const rpPacks = fs.existsSync(RP_DIR)
+  ? fs.readdirSync(RP_DIR).filter(f => fs.statSync(path.join(RP_DIR, f)).isDirectory()).map(name => ({ name, dir: RP_DIR, kind: "RP" }))
+  : [];
+const packs = [...bpPacks, ...rpPacks];
+console.log(`Empaquetando ${bpPacks.length} behavior packs y ${rpPacks.length} resource packs (ZIP POSIX, sin secretos)...`);
 
 let failures = 0;
 let excludedTotal = 0;
-for (const pack of packs) {
-  const packPath = path.join(BP_DIR, pack);
+for (const { name: pack, dir: baseDir, kind } of packs) {
+  const packPath = path.join(baseDir, pack);
   const target = path.join(OUT_DIR, `${pack}.mcpack`);
   try {
     if (!fs.existsSync(path.join(packPath, "manifest.json"))) {
-      console.warn(`! ${pack}: sin manifest.json (se empaqueta igual)`);
+      console.warn(`! [${kind}] ${pack}: sin manifest.json (se empaqueta igual)`);
     }
     const entries = collectEntries(packPath);
     const injected = new Map();
-    for (const def of SAFE_DEFAULTS) {
-      const templateAbs = path.join(packPath, def.template);
-      if (!fs.existsSync(templateAbs)) continue;
-      if (entries.some(e => e.rel === def.rel)) continue;
-      const content = fs.readFileSync(templateAbs);
-      entries.push({ rel: def.rel, abs: templateAbs, isDir: false, mtime: fs.statSync(templateAbs).mtime, content });
-      injected.set(def.rel, content);
+    if (kind === "BP") {
+      for (const def of SAFE_DEFAULTS) {
+        const templateAbs = path.join(packPath, def.template);
+        if (!fs.existsSync(templateAbs)) continue;
+        if (entries.some(e => e.rel === def.rel)) continue;
+        const content = fs.readFileSync(templateAbs);
+        entries.push({ rel: def.rel, abs: templateAbs, isDir: false, mtime: fs.statSync(templateAbs).mtime, content });
+        injected.set(def.rel, content);
+      }
     }
     const all = [];
     (function countAll(absDir, relDir) {
@@ -235,10 +244,10 @@ for (const pack of packs) {
     fs.writeFileSync(target, zip);
     const note = excluded.length > 0 ? ` [excluidos: ${excluded.join(", ")}]` : "";
     const injNote = injected.size > 0 ? ` [default seguro: ${[...injected.keys()].join(", ")}]` : "";
-    console.log(`✓ ${pack}.mcpack (${verified} entradas, ${(zip.length / 1024).toFixed(1)} KB)${note}${injNote}`);
+    console.log(`✓ [${kind}] ${pack}.mcpack (${verified} entradas, ${(zip.length / 1024).toFixed(1)} KB)${note}${injNote}`);
   } catch (err) {
     failures++;
-    console.error(`✗ ${pack}.mcpack: ${err.message}`);
+    console.error(`✗ [${kind}] ${pack}.mcpack: ${err.message}`);
   }
 }
 
