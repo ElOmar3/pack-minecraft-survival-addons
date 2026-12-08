@@ -249,23 +249,36 @@ function openCoinFlipSideSelect(player, bet) {
 }
 
 function executeCoinFlip(player, bet, playerChoice) {
+  if (!startCasinoSession(player)) {
+    player.sendMessage("§b§l[Casino]§r §cYa tienes una partida en curso.");
+    return;
+  }
   const reservation = reserveCasinoWager(player, bet, 2);
   if (!reservation.ok) {
+    endCasinoSession(player);
     player.sendMessage(`§b§l[Casino]§r ${reservation.message}`);
     return;
   }
 
+  const playerId = player.id;
   try { player.playSound("random.orb", { pitch: 1.2 }); } catch (e) {}
   player.sendMessage("§e🪙 Lanzando la moneda al aire...");
 
   system.runTimeout(() => {
-    if (!player || !player.isValid) return;
     const isCara = Math.random() < 0.5;
     const result = isCara ? "Cara" : "Cruz";
     const won = result === playerChoice;
+    const payout = won ? bet * 2 : 0;
+
+    if (!player || !player.isValid) {
+      endCasinoSession({ id: playerId });
+      if (payout > 0 && playerId) {
+        savePendingCasinoPayout(playerId, { bet, payout, game: "coinflip", result, ts: Date.now() });
+      }
+      return;
+    }
 
     if (won) {
-      const payout = bet * 2;
       settleCasinoPayout(player, bet, payout, "coinflip");
       player.sendMessage(`§a§l[¡VICTORIA!] §eCayó ${result}. §a¡Has ganado ${payout}! (Tu saldo: ${getBalance(player)})`);
       try { player.playSound("random.levelup", { pitch: 1.2 }); } catch (e) {}
@@ -274,6 +287,7 @@ function executeCoinFlip(player, bet, playerChoice) {
       player.sendMessage(`§c§l[DERROTA] §7Cayó ${result}. Perdiste tu apuesta de ${bet}. (Tu saldo: ${getBalance(player)})`);
       try { player.playSound("note.bass", { pitch: 0.8 }); } catch (e) {}
     }
+    endCasinoSession(player);
 
     const formResult = new ActionFormData()
       .title(won ? "§a¡Moneda Ganadora!" : "§cMoneda Perdedora")
@@ -337,8 +351,13 @@ function openBlackjackBetMenu(player) {
 }
 
 function startBlackjackGame(player, bet) {
+  if (!startCasinoSession(player)) {
+    player.sendMessage("§b§l[Casino]§r §cYa tienes una partida en curso.");
+    return;
+  }
   const reservation = reserveCasinoWager(player, bet, 2);
   if (!reservation.ok) {
+    endCasinoSession(player);
     player.sendMessage(`§b§l[Casino]§r ${reservation.message}`);
     return;
   }
@@ -358,6 +377,7 @@ function openBlackjackTurn(player, bet, playerCards, dealerCards) {
     // Natural Blackjack!
     const payout = Math.floor(bet * 2.5);
     settleCasinoPayout(player, bet, payout, "blackjack");
+    endCasinoSession(player);
     player.sendMessage(`§a§l[¡BLACKJACK NATURAL!] §eTus cartas: ${playerHandText} (21). §a¡Cobras ${payout}!`);
     try { player.playSound("random.levelup", { pitch: 1.5 }); } catch (e) {}
     openCasinoMenu(player);
@@ -366,6 +386,7 @@ function openBlackjackTurn(player, bet, playerCards, dealerCards) {
 
   if (playerTotal > 21) {
     settleCasinoPayout(player, bet, 0, "blackjack");
+    endCasinoSession(player);
     player.sendMessage(`§c§l[TE PASASTE] §7Tus cartas: ${playerHandText} (${playerTotal}). ¡Perdiste ${bet}!`);
     try { player.playSound("note.bass", { pitch: 0.7 }); } catch (e) {}
     openCasinoMenu(player);
@@ -387,9 +408,13 @@ function openBlackjackTurn(player, bet, playerCards, dealerCards) {
     }
   }, () => {
     // Cierre abrupto del GUI sin accionar: la apuesta quedó debitada en la reserva,
-    // se reembolsa de forma atómica (payout = bet) para no robar fondos al jugador.
+    // se reembolsa de forma atómica (payout = bet) y se revierte el consumo del límite diario.
     settleCasinoPayout(player, bet, bet, "blackjack");
-    player.sendMessage(`§e§l[Blackjack] §7Saliste de la mesa sin jugar. Se te reembolsó tu apuesta de §a$${bet}§7.`);
+    refundCasinoWagerLimit(player, bet);
+    endCasinoSession(player);
+    if (player?.isValid) {
+      player.sendMessage(`§e§l[Blackjack] §7Saliste de la mesa sin jugar. Se te reembolsó tu apuesta de §a$${bet}§7.`);
+    }
   });
 }
 
@@ -427,6 +452,7 @@ function finishBlackjackDealer(player, bet, playerCards, dealerCards) {
     player.sendMessage(`§c§l[GANA EL CRUPIER] §7Crupier: §c${dealerTotal} §7vs Tú: §a${playerTotal}. Perdiste ${bet}.`);
     try { player.playSound("note.bass", { pitch: 0.7 }); } catch (e) {}
   }
+  endCasinoSession(player);
 
   const formResult = new ActionFormData()
     .title(won ? "§a¡Victoria en Blackjack!" : tie ? "§eEmpate" : "§cGana la Casa")
@@ -535,6 +561,59 @@ function endCasinoSession(player) {
 try {
   world.afterEvents.playerLeave.subscribe((event) => {
     if (event?.playerId) activeCasinoSessions.delete(event.playerId);
+  });
+} catch (e) {}
+
+const PENDING_CASINO_PAYOUTS_KEY = "casino_pending_payouts_v1";
+
+function loadPendingCasinoPayouts() {
+  try {
+    const raw = globalThis.__sqlite_get_prop_v2__("casino_addon", "world", PENDING_CASINO_PAYOUTS_KEY);
+    const parsed = raw ? globalThis.__sqlite_read_json_v3__(raw, {}) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function savePendingCasinoPayout(playerId, entry) {
+  try {
+    const map = loadPendingCasinoPayouts();
+    map[playerId] = entry;
+    globalThis.__sqlite_set_prop_v2__("casino_addon", "world", PENDING_CASINO_PAYOUTS_KEY, JSON.stringify(map));
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "casino_addon", moduleId: "main.js", operation: "savePendingCasinoPayout", category: "runtime" });
+  }
+}
+
+function refundCasinoWagerLimit(player, bet) {
+  try {
+    const limit = loadWagerLimit(player);
+    limit.wagered = Math.max(0, limit.wagered - Math.floor(Number(bet) || 0));
+    globalThis.__sqlite_set_prop_v2__("casino_addon", player, CASINO_LIMIT_PROPERTY, JSON.stringify(limit));
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "casino_addon", moduleId: "main.js", operation: "refundCasinoWagerLimit", category: "runtime" });
+  }
+}
+
+try {
+  world.afterEvents.playerSpawn.subscribe((event) => {
+    const p = event?.player;
+    if (!p?.id || !p.isValid) return;
+    const map = loadPendingCasinoPayouts();
+    const pending = map[p.id];
+    if (!pending) return;
+    delete map[p.id];
+    try {
+      globalThis.__sqlite_set_prop_v2__("casino_addon", "world", PENDING_CASINO_PAYOUTS_KEY, JSON.stringify(map));
+    } catch (e) {}
+    system.run(() => {
+      if (!p.isValid) return;
+      const res = settleCasinoPayout(p, pending.bet, pending.payout, pending.game || "coinflip");
+      if (res.ok && res.credited > 0) {
+        p.sendMessage(`§a§l[Casino] §e¡Se acreditó tu premio pendiente de §a$${res.credited}§e de ${pending.game || "coinflip"} (${pending.result || ""})!`);
+      }
+    });
   });
 } catch (e) {}
 

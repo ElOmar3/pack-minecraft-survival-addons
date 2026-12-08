@@ -286,11 +286,8 @@ function getBalance(player) {
 }
 
 
-function addPlayerMoney(player, amount) {
-  const obj = getMoneyObjective();
-  if (!obj) return false;
-  const current = getBalance(player);
-  return setBalanceExact(obj, player, Math.min(2147483647, current + amount));
+function addPlayerMoney(player, amount, reason = "streak_reward") {
+  return addBalance(player, amount, reason);
 }
 
 function setBalanceExact(obj, player, value) {

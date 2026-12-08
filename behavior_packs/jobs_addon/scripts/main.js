@@ -232,6 +232,33 @@ const CROP_TYPE_MAP = new Map([
 ]);
 
 try {
+  const MAX_PLACED_MINER_ORES = 4096;
+  const placedMinerOres = new Set();
+  function rememberPlacedMinerOre(dimId, loc) {
+    if (!dimId || !loc) return;
+    const key = `${dimId}|${Math.floor(loc.x)}|${Math.floor(loc.y)}|${Math.floor(loc.z)}`;
+    if (placedMinerOres.has(key)) placedMinerOres.delete(key);
+    placedMinerOres.add(key);
+    while (placedMinerOres.size > MAX_PLACED_MINER_ORES) {
+      placedMinerOres.delete(placedMinerOres.values().next().value);
+    }
+  }
+  function consumePlacedMinerOre(dimId, loc) {
+    if (!dimId || !loc) return false;
+    const key = `${dimId}|${Math.floor(loc.x)}|${Math.floor(loc.y)}|${Math.floor(loc.z)}`;
+    return placedMinerOres.delete(key);
+  }
+
+  try {
+    const placeBlockEvent = world.afterEvents?.playerPlaceBlock || world.afterEvents?.playerPlaceBlockAfter;
+    placeBlockEvent?.subscribe((event) => {
+      const b = event?.block;
+      if (b && ORE_BLOCK_IDS.has(b.typeId)) {
+        rememberPlacedMinerOre(b.dimension?.id, b.location);
+      }
+    });
+  } catch (e) {}
+
   world.beforeEvents.playerBreakBlock.subscribe((event) => {
     // Protection se suscribe antes (orden de carga): si canceló la ruptura, ninguna pasiva debe ejecutarse.
     if (event.cancel) return;
@@ -240,11 +267,12 @@ try {
 
     const block = event.block;
     const typeId = block.typeId;
+    const wasPlayerPlacedOre = ORE_BLOCK_IDS.has(typeId) && consumePlacedMinerOre(block.dimension?.id, block.location);
     const activeJob = getActiveJob(player);
     if (!activeJob) return;
 
     // A) HABILIDAD DE MINERO: 25% de probabilidad de mineral extra
-    if (activeJob.id === "miner" && ORE_BLOCK_IDS.has(typeId)) {
+    if (activeJob.id === "miner" && ORE_BLOCK_IDS.has(typeId) && !wasPlayerPlacedOre) {
       if (Math.random() < 0.25) {
         system.run(() => {
           try {
@@ -865,7 +893,9 @@ function openJobsMenu(player, station = null) {
   const activeJob = getActiveJob(player);
   const activeTask = loadTask(player);
   const stats = loadJobStats(player);
-  const deliveryText = "§7Entrega directamente desde tu inventario.\n";
+  const deliveryText = station
+    ? "§7Coloca los materiales en el barril de la estación para entregar.\n"
+    : "§7Entrega desde el barril de la estación o tu inventario.\n";
 
   const form = new ActionFormData()
     .title("Oficina de Trabajos")
@@ -1052,12 +1082,19 @@ function submitTaskFromStation(player, station) {
 
   const container = station ? getStationContainer(station) : player.getComponent("minecraft:inventory")?.container;
   if (!container) {
-    player.sendMessage("§b§l[§3Trabajos§b§l]§r §cNo se pudo acceder a tu inventario.");
+    player.sendMessage(station
+      ? "§b§l[§3Trabajos§b§l]§r §cNo se pudo acceder al barril de la estación."
+      : "§b§l[§3Trabajos§b§l]§r §cNo se pudo acceder a tu inventario.");
     return;
   }
   let slotIndex = -1, slotItem;
   for (let i = 0; i < container.size; i++) { const item = container.getItem(i); if (item?.typeId === task.itemId && isPlainDeliveryItem(item) && item.amount >= task.amount) { slotIndex = i; slotItem = item; break; } }
-  if (slotIndex < 0 || !slotItem) { player.sendMessage(`§b§l[§3Trabajos§b§l]§r §cNecesitas §e${task.amount}x ${task.label}§c en tu inventario.`); return; }
+  if (slotIndex < 0 || !slotItem) {
+    player.sendMessage(station
+      ? `§b§l[§3Trabajos§b§l]§r §cNecesitas §e${task.amount}x ${task.label}§c en el barril de la estación.`
+      : `§b§l[§3Trabajos§b§l]§r §cNecesitas §e${task.amount}x ${task.label}§c en tu inventario.`);
+    return;
+  }
 
   if (!isPlainDeliveryItem(slotItem)) {
     player.sendMessage("§b§l[§3Trabajos§b§l]§r §cEl slot contiene un item con metadata especial. Entrega una versión limpia del material solicitado.");

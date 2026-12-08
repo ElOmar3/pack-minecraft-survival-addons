@@ -2299,6 +2299,13 @@ try {
   console.warn("Error suscribiendo ItemUseOn para cubetas: " + e);
 }
 
+const lastPearlThrowOrigin = new Map();
+try {
+  world.afterEvents?.playerLeave?.subscribe((event) => {
+    if (event?.playerId) lastPearlThrowOrigin.delete(event.playerId);
+  });
+} catch (e) {}
+
 try {
   const itemUseEvent = world.beforeEvents?.itemUse;
   if (itemUseEvent && typeof itemUseEvent.subscribe === "function") {
@@ -2308,11 +2315,24 @@ try {
       if (!player || !itemStack) return;
 
       const itemId = String(itemStack.typeId || "").toLowerCase();
-      if (!itemId.includes("bucket")) return;
-      if (getActiveColiseumMatchForPlayer(player)) return;
-
       const loc = { x: player.location.x, y: player.location.y, z: player.location.z };
       const dimId = player.dimension.id;
+
+      if (itemId === "minecraft:ender_pearl") {
+        if (getActiveColiseumMatchForPlayer(player)) return;
+        if (!checkPermission(player, loc, dimId, "use")) {
+          event.cancel = true;
+          maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cNo puedes usar Perlas de Ender en esta zona protegida.");
+          return;
+        }
+        if (player.id) {
+          lastPearlThrowOrigin.set(player.id, { loc, dimId, tick: system.currentTick });
+        }
+        return;
+      }
+
+      if (!itemId.includes("bucket")) return;
+      if (getActiveColiseumMatchForPlayer(player)) return;
 
       if (isRestrictedLiquidBucket(itemId) && isRestrictedLiquidZoneAt(loc, dimId)) {
         event.cancel = true;
@@ -2328,6 +2348,45 @@ try {
   }
 } catch (e) {
   ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "itemUseBucket", category: "runtime" });
+}
+
+function handleEnderPearlImpact(event) {
+  try {
+    const projectile = event?.projectile;
+    const player = event?.source;
+    if (!projectile || projectile.typeId !== "minecraft:ender_pearl") return;
+    if (!player || player.typeId !== "minecraft:player") return;
+    if (getActiveColiseumMatchForPlayer(player)) return;
+
+    const hitLoc = event.location || event.getBlockHit?.()?.block?.location || event.getEntityHit?.()?.entity?.location;
+    const dimId = event.dimension?.id || projectile.dimension?.id;
+    if (!hitLoc || !dimId) return;
+
+    if (!checkPermission(player, hitLoc, dimId, "use")) {
+      try {
+        if (projectile.isValid) projectile.remove();
+      } catch (e) {}
+      const origin = player.id ? lastPearlThrowOrigin.get(player.id) : undefined;
+      system.run(() => {
+        if (!player.isValid) return;
+        if (!checkPermission(player, player.location, player.dimension.id, "use")) {
+          if (origin && origin.dimId === player.dimension.id && (system.currentTick - origin.tick) <= 600) {
+            try { player.teleport(origin.loc, { dimension: player.dimension }); } catch (e) {}
+          }
+          maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cNo puedes teletransportarte con Perla de Ender a esta zona protegida.");
+        }
+      });
+    }
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "enderPearlImpact", category: "runtime" });
+  }
+}
+
+try {
+  world.afterEvents?.projectileHitBlock?.subscribe(handleEnderPearlImpact);
+  world.afterEvents?.projectileHitEntity?.subscribe(handleEnderPearlImpact);
+} catch (e) {
+  ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "enderPearlSubscribe", category: "runtime" });
 }
 
 // 3.2. Bloquear interacción con entidades útiles dentro de zonas protegidas
@@ -2599,6 +2658,94 @@ try {
   });
 } catch (e) { ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
   console.warn("Error suscribiendo Explosion: " + e);
+}
+
+// 6. Bloquear pistones que empujen o jalen bloques hacia/desde claims ajenos o zonas admin/coliseo
+const PISTON_FACING_OFFSETS = {
+  0: { x: 0, y: -1, z: 0 },
+  1: { x: 0, y: 1, z: 0 },
+  2: { x: 0, y: 0, z: -1 },
+  3: { x: 0, y: 0, z: 1 },
+  4: { x: -1, y: 0, z: 0 },
+  5: { x: 1, y: 0, z: 0 }
+};
+
+try {
+  world.beforeEvents?.pistonActivate?.subscribe((event) => {
+    try {
+      const pistonBlock = event.block;
+      const dimId = event.dimension?.id || pistonBlock?.dimension?.id;
+      const pistonLoc = pistonBlock?.location;
+      if (!dimId || !pistonLoc) return;
+
+      const pistonZones = getZonesAt(pistonLoc, dimId);
+      const pistonZoneIds = new Set(pistonZones.map(z => z.id));
+      const pistonOwners = new Set(
+        pistonZones
+          .filter(z => !z.isAdmin && !z.isCommunity && !isColiseumZone(z))
+          .map(z => String(z.owner || "").toLowerCase())
+          .filter(Boolean)
+      );
+
+      const isCrossZoneUnauthorized = (loc) => {
+        const targetZones = getZonesAt(loc, dimId);
+        for (const tz of targetZones) {
+          if (pistonZoneIds.has(tz.id)) continue;
+          if (tz.isAdmin || isColiseumZone(tz)) return true;
+          if (!tz.isCommunity) {
+            const targetOwner = String(tz.owner || "").toLowerCase();
+            if (!targetOwner || !pistonOwners.has(targetOwner)) return true;
+          }
+        }
+        return false;
+      };
+
+      const facing = pistonBlock?.permutation?.getState("facing_direction");
+      const offset = PISTON_FACING_OFFSETS[facing];
+      const moveSign = event.isExpanding === false ? -1 : 1;
+
+      if (event.isExpanding && offset) {
+        const headLoc = {
+          x: pistonLoc.x + offset.x,
+          y: pistonLoc.y + offset.y,
+          z: pistonLoc.z + offset.z
+        };
+        if (isCrossZoneUnauthorized(headLoc)) {
+          event.cancel = true;
+          return;
+        }
+      }
+
+      const attachedLocations = typeof event.piston?.getAttachedBlocksLocations === "function"
+        ? event.piston.getAttachedBlocksLocations()
+        : typeof event.piston?.getAttachedBlocks === "function"
+          ? event.piston.getAttachedBlocks().map(b => b?.location).filter(Boolean)
+          : [];
+
+      for (const srcLoc of attachedLocations) {
+        if (!srcLoc) continue;
+        if (isCrossZoneUnauthorized(srcLoc)) {
+          event.cancel = true;
+          return;
+        }
+        if (offset) {
+          const dstLoc = {
+            x: srcLoc.x + offset.x * moveSign,
+            y: srcLoc.y + offset.y * moveSign,
+            z: srcLoc.z + offset.z * moveSign
+          };
+          if (isCrossZoneUnauthorized(dstLoc)) {
+            event.cancel = true;
+            return;
+          }
+        }
+      }
+    } catch (err) {
+      ErrorReporter.report(err, { addonId: "protection_addon", moduleId: "main.js", operation: "pistonActivate", category: "runtime" });
+    }
+  });
+} catch (e) {
+  ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "pistonSubscribe", category: "runtime" });
 }
 
 function registerCustomCommands() {

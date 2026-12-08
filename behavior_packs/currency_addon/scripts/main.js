@@ -529,7 +529,55 @@ function setPlayerPortfolio(player, portfolio) {
   } catch (e) {}
 }
 
-// Cheques al Portador (Feature 3) - Con verificación criptográfica de lore y sello de banco para evitar duplicaciones por yunque
+// Cheques al Portador (Feature 3) - Con verificación de lore, sello de banco e ID único persistido en SQLite para evitar duplicaciones
+const REDEEMED_CHECKS_KEY = "bank_redeemed_checks_v1";
+const REDEEMED_CHECK_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const REDEEMED_CHECK_MAX_ENTRIES = 2000;
+
+function generateCheckId() {
+  return `CHK-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+}
+
+function extractCheckIdFromLore(lore) {
+  for (const line of lore) {
+    const clean = String(line || "").replace(/§./g, "").trim();
+    const match = clean.match(/^ID:\s*(CHK-[A-Z0-9-]+)$/i);
+    if (match) return match[1].toUpperCase();
+  }
+  return "";
+}
+
+function getRedeemedChecksRegistry() {
+  try {
+    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", REDEEMED_CHECKS_KEY);
+    const parsed = globalThis.__sqlite_read_json_v3__(raw, {});
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveRedeemedChecksRegistry(registry) {
+  try {
+    const now = Date.now();
+    const pruned = {};
+    const entries = Object.entries(registry || {})
+      .filter(([, ts]) => now - (Number(ts) || 0) < REDEEMED_CHECK_TTL_MS)
+      .sort((a, b) => (Number(a[1]) || 0) - (Number(b[1]) || 0));
+    const bounded = entries.length > REDEEMED_CHECK_MAX_ENTRIES
+      ? entries.slice(entries.length - REDEEMED_CHECK_MAX_ENTRIES)
+      : entries;
+    for (const [id, ts] of bounded) {
+      pruned[id] = Number(ts) || now;
+    }
+    const serialized = JSON.stringify(pruned);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", REDEEMED_CHECKS_KEY, serialized);
+    return String(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", REDEEMED_CHECKS_KEY) ?? "") === serialized;
+  } catch (e) {
+    return false;
+  }
+}
+
 function redeemCheckFromInventory(player) {
   const inv = player.getComponent("minecraft:inventory")?.container;
   if (!inv) return false;
@@ -543,11 +591,38 @@ function redeemCheckFromInventory(player) {
         // Objeto falsificado o renombrado en un yunque sin el sello oficial del banco
         continue;
       }
+      const checkId = extractCheckIdFromLore(lore);
+      if (checkId) {
+        const redeemedChecks = getRedeemedChecksRegistry();
+        if (redeemedChecks[checkId]) {
+          playBankSound(player, "error", "§cEste cheque ya fue cobrado anteriormente (ID duplicado).");
+          return true;
+        }
+      } else {
+        // Compatibilidad controlada para cheques legados (exactamente 2 líneas y sin apilar)
+        const isValidLegacy = lore.length === 2 &&
+          String(lore[0] || "").startsWith("§7Emitido por: ") &&
+          String(lore[1] || "") === "§7Válido para cobro en el Banco General." &&
+          item.amount === 1;
+        if (!isValidLegacy) {
+          continue;
+        }
+      }
       const match = item.nameTag.match(/\$(\d[\d,]*)/);
       if (match) {
         const val = parseInt(match[1].replace(/,/g, ""), 10);
         if (val > 0 && val <= MAX_TRANSACTION_AMOUNT) {
-          if (item.amount > 1) {
+          let redeemedChecks = null;
+          if (checkId) {
+            redeemedChecks = getRedeemedChecksRegistry();
+            redeemedChecks[checkId] = Date.now();
+            if (!saveRedeemedChecksRegistry(redeemedChecks)) {
+              playBankSound(player, "error", "§cNo se pudo registrar el cobro del cheque. Inténtalo de nuevo.");
+              return true;
+            }
+          }
+          const origAmount = item.amount;
+          if (origAmount > 1) {
             item.amount -= 1;
             inv.setItem(i, item);
           } else {
@@ -555,11 +630,18 @@ function redeemCheckFromInventory(player) {
           }
           if (addScore(player, val, "check_redeem")) {
             playBankSound(player, "income", `§a¡Cheque cobrado con éxito! Recibes $${val}.`);
-            logPlayerTransaction(player.name, "Cheque", val, "Cobro de cheque al portador oficial");
+            logPlayerTransaction(player.name, "Cheque", val, checkId ? `Cobro de cheque al portador (${checkId})` : "Cobro de cheque legado sin ID");
             return true;
           } else {
-            // Revertir item si falló la acreditación
-            if (item.amount === 1) inv.setItem(i, item);
+            // Revertir item y marca de ID si falló la acreditación
+            if (checkId && redeemedChecks) {
+              delete redeemedChecks[checkId];
+              saveRedeemedChecksRegistry(redeemedChecks);
+            }
+            if (origAmount > 1) {
+              item.amount = origAmount;
+            }
+            inv.setItem(i, item);
             return false;
           }
         }
@@ -2381,12 +2463,13 @@ function openBankCheckDialog(player) {
         }
         if (setScore(player, currentHandBal - val, "check_issue")) {
           try {
+            const checkId = generateCheckId();
             const checkItem = new ItemStack("minecraft:paper", 1);
             checkItem.nameTag = `§f§lCheque al Portador (§a$${val}§f)`;
-            checkItem.setLore([`§7Emitido por: §e${player.name}`, `§7Válido para cobro en el Banco General.`]);
+            checkItem.setLore([`§7Emitido por: §e${player.name}`, `§7Válido para cobro en el Banco General.`, `§8ID: ${checkId}`]);
             inv.addItem(checkItem);
             playBankSound(player, "upgrade", `§a¡Cheque emitido por $${val}! Añadido a tu inventario.`);
-            logPlayerTransaction(player.name, "Cheque", val, "Emisión de cheque al portador");
+            logPlayerTransaction(player.name, "Cheque", val, `Emisión de cheque al portador (${checkId})`);
           } catch (e) {
             setScore(player, currentHandBal, "check_error_rollback");
             playBankSound(player, "error", "§cError generando el cheque físico.");

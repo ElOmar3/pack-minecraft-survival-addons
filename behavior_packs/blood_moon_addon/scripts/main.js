@@ -588,15 +588,83 @@ function getPlayerMoney(player) {
   }
 }
 
-function addPlayerMoney(player, amount) {
+const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
+const MAX_OPERATIONAL_BALANCE = 100000000;
+
+function getEmissionBudget(player) {
+  const day = Math.floor(Date.now() / 86400000);
+  try {
+    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    const storedDay = Number(dayObjective.getScore(player) ?? -1);
+    if (storedDay !== day) {
+      return { day, earned: 0 };
+    }
+    const earned = Number(earnedObjective.getScore(player) ?? 0);
+    if (!Number.isSafeInteger(earned) || earned < 0 || earned > ECONOMY_DAILY_EMISSION_LIMIT) return null;
+    return { day, earned };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveEmissionBudget(player, state) {
+  try {
+    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    dayObjective.setScore(player, Math.floor(Number(state.day) || 0));
+    earnedObjective.setScore(player, Math.max(0, Math.floor(Number(state.earned) || 0)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function reserveEmission(player, amount, reason) {
+  const delta = Math.floor(Number(amount) || 0);
+  const previous = getEmissionBudget(player);
+  if (!previous || delta <= 0 || previous.earned + delta > ECONOMY_DAILY_EMISSION_LIMIT) {
+    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_budget`);
+    return null;
+  }
+  const reserved = { day: previous.day, earned: previous.earned + delta };
+  if (!saveEmissionBudget(player, reserved)) {
+    saveEmissionBudget(player, previous);
+    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_persistence`);
+    return null;
+  }
+  return { previous, reserved, delta, reason };
+}
+
+function rollbackEmission(player, reservation) {
+  if (!reservation) return false;
+  const current = getEmissionBudget(player);
+  if (!current || current.day !== reservation.reserved.day || current.earned !== reservation.reserved.earned || !saveEmissionBudget(player, reservation.previous)) {
+    console.warn(`[ECONOMY_CRITICAL] emission_rollback_failed player=${player?.name || "unknown"} delta=${reservation.delta} reason=${reservation.reason}`);
+    return false;
+  }
+  return true;
+}
+
+function addPlayerMoney(player, amount, reason = "blood_moon_reward") {
+  const delta = Math.floor(Number(amount) || 0);
+  if (delta <= 0) return false;
+  const reservation = reserveEmission(player, delta, reason);
+  if (!reservation) return false;
   try {
     const objective = world.scoreboard.getObjective("money") || world.scoreboard.addObjective("money", "§e$ Dinero");
     if (objective) {
       const current = objective.getScore(player) || 0;
-      objective.setScore(player, current + amount);
+      const next = current + delta;
+      if (!Number.isSafeInteger(next) || next < 0 || next > MAX_OPERATIONAL_BALANCE) {
+        rollbackEmission(player, reservation);
+        return false;
+      }
+      objective.setScore(player, next);
       return true;
     }
   } catch (e) {}
+  rollbackEmission(player, reservation);
   return false;
 }
 
@@ -781,9 +849,25 @@ world.afterEvents.playerBreakBlock.subscribe((event) => {
     "minecraft:cocoa",
     "minecraft:nether_wart"
   ];
-  if (isHarvestFeverActive() && cropList.includes(block.type.id)) {
+  const isMatureCrop = (perm) => {
+    const id = perm?.type?.id;
+    try {
+      if (id === "minecraft:wheat" || id === "minecraft:carrots" || id === "minecraft:potatoes" || id === "minecraft:beetroot") {
+        return Number(perm.getState("growth")) === 7;
+      }
+      if (id === "minecraft:nether_wart") {
+        const age = perm.getState("age");
+        return Number(age !== undefined ? age : perm.getState("growth")) === 3;
+      }
+      if (id === "minecraft:cocoa") {
+        return Number(perm.getState("age")) === 2;
+      }
+    } catch (e) {}
+    return false;
+  };
+  if (isHarvestFeverActive() && cropList.includes(block.type.id) && isMatureCrop(block)) {
     const pay = Math.floor(Math.random() * 8) + 8; // $8 a $15
-    const success = addPlayerMoney(player, pay);
+    const success = addPlayerMoney(player, pay, "harvest_fever");
     if (success) {
       player.onScreenDisplay.setActionBar(`§e+ $${pay} §7(Cosecha)`);
     }
@@ -1041,8 +1125,9 @@ function openLegendaryTraderMenu(player, merchant) {
     const selected = offers[idx];
     if (!selected) return;
     
-    if (money < selected.cost) {
-      player.sendMessage(`§cNo tienes suficiente dinero. Requieres §a$${selected.cost}§c.`);
+    const currentMoney = getPlayerMoney(player);
+    if (currentMoney < selected.cost) {
+      player.sendMessage(`§cNo tienes suficiente dinero. Requieres §a${selected.cost}§c.`);
       openLegendaryTraderMenu(player, merchant);
       return;
     }
@@ -1051,7 +1136,7 @@ function openLegendaryTraderMenu(player, merchant) {
     try {
       const objective = world.scoreboard.getObjective("money");
       if (objective) {
-        objective.setScore(player, money - selected.cost);
+        objective.setScore(player, currentMoney - selected.cost);
         player.dimension.spawnItem(new ItemStack(selected.id, 1), player.location);
         player.sendMessage(`§a¡Has comprado §e${selected.name}§a por §2$${selected.cost}§a!`);
         player.playSound("random.levelup");

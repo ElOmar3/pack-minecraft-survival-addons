@@ -3309,9 +3309,26 @@ if (system && system.afterEvents && system.afterEvents.scriptEventReceive && typ
   });
 }
 
+function canFitStacks(container, sampleStack, totalAmount) {
+  if (!container || !sampleStack || totalAmount <= 0) return false;
+  const maxStack = sampleStack.maxAmount || 64;
+  let remaining = totalAmount;
+  for (let i = 0; i < container.size && remaining > 0; i++) {
+    const slot = container.getItem(i);
+    if (!slot) {
+      remaining -= maxStack;
+    } else if (typeof sampleStack.isStackableWith === "function" && sampleStack.isStackableWith(slot) && slot.amount < maxStack) {
+      remaining -= (maxStack - slot.amount);
+    }
+  }
+  return remaining <= 0;
+}
+
 // Dar item de forma segura (respetando maxStackSize)
 function giveItemSafely(player, typeId, amount, nameTag, lore, enchants, potion, legacyArrowData) {
   try {
+    const container = player.getComponent("minecraft:inventory")?.container;
+    if (!container) return false;
     if (hasLegacyArrowData(legacyArrowData)) {
       let remaining = amount;
       while (remaining > 0) {
@@ -3322,8 +3339,26 @@ function giveItemSafely(player, typeId, amount, nameTag, lore, enchants, potion,
       }
       return true;
     }
-    const tempItem = createAuctionItem(typeId, 1, potion);
-    const maxStack = tempItem.maxAmount || 64;
+    const sampleItem = createAuctionItem(typeId, 1, potion);
+    if (nameTag) sampleItem.nameTag = nameTag;
+    if (lore) sampleItem.setLore(lore);
+    if (enchants && enchants.length > 0) {
+      const enchantable = sampleItem.getComponent("minecraft:enchantable");
+      if (enchantable) {
+        for (const e of enchants) {
+          try {
+            let type = EnchantmentTypes.get(e.type);
+            if (!type) type = EnchantmentTypes.get(String(e.type).replace("minecraft:", ""));
+            if (!type && !String(e.type).startsWith("minecraft:")) type = EnchantmentTypes.get(`minecraft:${e.type}`);
+            if (type) enchantable.addEnchantment({ type: type, level: e.level });
+          } catch (err) { ErrorReporter.report(err, { addonId: "auction_house_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
+        }
+      }
+    }
+    if (!canFitStacks(container, sampleItem, amount)) {
+      return false;
+    }
+    const maxStack = sampleItem.maxAmount || 64;
     let remaining = amount;
 
     while (remaining > 0) {
@@ -3345,7 +3380,7 @@ function giveItemSafely(player, typeId, amount, nameTag, lore, enchants, potion,
         }
       }
 
-      const leftover = player.getComponent("minecraft:inventory").container.addItem(itemStack);
+      const leftover = container.addItem(itemStack);
       if (leftover) {
         return false;
       }

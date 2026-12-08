@@ -1,5 +1,5 @@
 import { ErrorReporter } from "./ErrorReporter.js";
-import { EquipmentSlot } from "@minecraft/server";
+import { EquipmentSlot, system } from "@minecraft/server";
 import { Config } from "./Config.js";
 import { ExemptionManager } from "./ExemptionManager.js";
 import { ViolationManager } from "./ViolationManager.js";
@@ -10,10 +10,13 @@ function kickPlayer(player, reason) {
   const key = playerKey(player);
   const count = (kickCounts.get(key) || 0) + 1;
   kickCounts.set(key, count);
-  // SHADOW MODE: Kicks are disabled. Gemma will analyze and report instead.
-  if (count % 10 === 1) {
-    console.warn(`[Shadow Mode] Se detectó comportamiento kickeable para ${player.name}: ${reason} (Alerta ${count}/10)`);
-  }
+  system.run(() => {
+    if (!player?.isValid) return;
+    // SHADOW MODE: Kicks are disabled. Gemma will analyze and report instead.
+    if (count % 10 === 1) {
+      console.warn(`[Shadow Mode] Se detectó comportamiento kickeable para ${player.name}: ${reason} (Alerta ${count}/10)`);
+    }
+  });
 }
 
 // Ítems prohibidos

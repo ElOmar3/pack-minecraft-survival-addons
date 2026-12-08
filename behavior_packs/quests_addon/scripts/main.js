@@ -972,6 +972,29 @@ try {
 }
 
 // 2. Escuchar cuando un jugador coloca bloques
+const QUEST_PLACE_DEDUP_LIMIT = 2048;
+const QUEST_PLACE_COOLDOWN_MS = 120000;
+const recentQuestPlaceCoords = new Map();
+
+function shouldCreditQuestPlace(player, block) {
+  const playerId = String(player?.id || player?.name || "");
+  const dimId = block?.dimension?.id;
+  const loc = block?.location;
+  if (!playerId || !dimId || !loc) return false;
+  const key = `${playerId}|${dimId}|${Math.floor(loc.x)}|${Math.floor(loc.y)}|${Math.floor(loc.z)}`;
+  const now = Date.now();
+  const prev = recentQuestPlaceCoords.get(key);
+  if (prev !== undefined && (now - prev) < QUEST_PLACE_COOLDOWN_MS) {
+    return false;
+  }
+  if (recentQuestPlaceCoords.has(key)) recentQuestPlaceCoords.delete(key);
+  recentQuestPlaceCoords.set(key, now);
+  while (recentQuestPlaceCoords.size > QUEST_PLACE_DEDUP_LIMIT) {
+    recentQuestPlaceCoords.delete(recentQuestPlaceCoords.keys().next().value);
+  }
+  return true;
+}
+
 try {
   const placeBlockEvent = world.afterEvents?.playerPlaceBlock || world.afterEvents?.playerPlaceBlockAfter;
   if (!placeBlockEvent || typeof placeBlockEvent.subscribe !== "function") {
@@ -983,7 +1006,9 @@ try {
       const blockTypeId = event.block?.typeId;
       if (!player || !blockTypeId || !event.block) return;
       trackPlacedBlock(player, event.block);
-      advanceQuest(player, "place", blockTypeId);
+      if (shouldCreditQuestPlace(player, event.block)) {
+        advanceQuest(player, "place", blockTypeId);
+      }
     } catch (err) {
       disablePlacedBlockTracking("playerPlaceBlock", err);
       console.warn(`[Quests Addon] Error en playerPlaceBlock: ${err}`);

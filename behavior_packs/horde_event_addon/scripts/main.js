@@ -630,14 +630,81 @@ function equipApocalypseZombie(entity) {
   equippable.setEquipment(EquipmentSlot.Mainhand, createEnchantedItem("minecraft:netherite_sword", [["sharpness", 5], ["unbreaking", 3], ["knockback", 1], ["vanishing", 1]]));
 }
 
+const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
+const MAX_OPERATIONAL_BALANCE = 100000000;
+
+function getEmissionBudget(player) {
+  const day = Math.floor(Date.now() / 86400000);
+  try {
+    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    const storedDay = Number(dayObjective.getScore(player) ?? -1);
+    if (storedDay !== day) {
+      return { day, earned: 0 };
+    }
+    const earned = Number(earnedObjective.getScore(player) ?? 0);
+    if (!Number.isSafeInteger(earned) || earned < 0 || earned > ECONOMY_DAILY_EMISSION_LIMIT) return null;
+    return { day, earned };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveEmissionBudget(player, state) {
+  try {
+    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    dayObjective.setScore(player, Math.floor(Number(state.day) || 0));
+    earnedObjective.setScore(player, Math.max(0, Math.floor(Number(state.earned) || 0)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function reserveEmission(player, amount, reason) {
+  const delta = Math.floor(Number(amount) || 0);
+  const previous = getEmissionBudget(player);
+  if (!previous || delta <= 0 || previous.earned + delta > ECONOMY_DAILY_EMISSION_LIMIT) {
+    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_budget`);
+    return null;
+  }
+  const reserved = { day: previous.day, earned: previous.earned + delta };
+  if (!saveEmissionBudget(player, reserved)) {
+    saveEmissionBudget(player, previous);
+    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_persistence`);
+    return null;
+  }
+  return { previous, reserved, delta, reason };
+}
+
+function rollbackEmission(player, reservation) {
+  if (!reservation) return false;
+  const current = getEmissionBudget(player);
+  if (!current || current.day !== reservation.reserved.day || current.earned !== reservation.reserved.earned || !saveEmissionBudget(player, reservation.previous)) {
+    console.warn(`[ECONOMY_CRITICAL] emission_rollback_failed player=${player?.name || "unknown"} delta=${reservation.delta} reason=${reservation.reason}`);
+    return false;
+  }
+  return true;
+}
+
 function payApocalypseKillReward(player) {
   try {
-    const objective = world.scoreboard.getObjective(MONEY_OBJECTIVE);
-    if (!objective) return false;
-    const current = Number(objective.getScore(player)) || 0;
-    objective.setScore(player, Math.min(2147483647, current + APOCALYPSE_KILL_REWARD));
     liveHordeKills.set(player.name, (liveHordeKills.get(player.name) || 0) + 1);
     const kCount = liveHordeKills.get(player.name);
+    const reservation = reserveEmission(player, APOCALYPSE_KILL_REWARD, "apocalypse_kill");
+    if (!reservation) {
+      player.onScreenDisplay.setActionBar(`§eLímite diario alcanzado §8| §c⚔ ${kCount} bajas`);
+      return false;
+    }
+    const objective = world.scoreboard.getObjective(MONEY_OBJECTIVE);
+    if (!objective) {
+      rollbackEmission(player, reservation);
+      return false;
+    }
+    const current = Number(objective.getScore(player)) || 0;
+    const next = Math.min(MAX_OPERATIONAL_BALANCE, current + APOCALYPSE_KILL_REWARD);
+    objective.setScore(player, next);
     player.onScreenDisplay.setActionBar(`§a+${APOCALYPSE_KILL_REWARD} §7por zombi §8| §c⚔ ${kCount} bajas`);
     return true;
   } catch (error) {
@@ -858,13 +925,25 @@ function endZombieApocalypse() {
     sorted.slice(0, 3).forEach(([name, kills], idx) => {
       const bonus = bonuses[idx] || 200;
       const p = world.getAllPlayers().find(player => player.name === name);
+      let bonusGranted = 0;
       if (p) {
-        try {
-          const obj = world.scoreboard.getObjective(MONEY_OBJECTIVE);
-          if (obj) obj.setScore(p, (obj.getScore(p) || 0) + bonus);
-        } catch (e) {}
+        const reservation = reserveEmission(p, bonus, "apocalypse_bonus");
+        if (reservation) {
+          try {
+            const obj = world.scoreboard.getObjective(MONEY_OBJECTIVE);
+            if (obj) {
+              const current = Number(obj.getScore(p)) || 0;
+              obj.setScore(p, Math.min(MAX_OPERATIONAL_BALANCE, current + bonus));
+              bonusGranted = bonus;
+            } else {
+              rollbackEmission(p, reservation);
+            }
+          } catch (e) {
+            rollbackEmission(p, reservation);
+          }
+        }
       }
-      world.sendMessage(`§e  ${medals[idx]} ${name} §7— §c${kills} bajas §7(+§a${bonus}§7)`);
+      world.sendMessage(`§e  ${medals[idx]} ${name} §7— §c${kills} bajas ${bonusGranted > 0 ? `§7(+§a${bonusGranted}§7)` : "§7(límite diario)"}`);
     });
     world.sendMessage("§6§l========================================");
   }

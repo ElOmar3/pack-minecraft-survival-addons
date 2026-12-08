@@ -1575,18 +1575,29 @@ function announceClanQuestProgress(clan, progress, target) {
   }
 }
 
-function completeClanQuest(clanKey, clan) {
+function completeClanQuest(clanKey, clan, triggeringPlayer = null) {
   const reward = clan.quest.reward;
-  clan.balance = (clan.balance ?? 0) + reward;
-  
-  const msg = `§b§l[§3Clanes§b§l]§r §a¡Misión cooperativa completada! §e"${clan.quest.description}"§a finalizada. Se han depositado §e$${reward}§a en el banco del clan.`;
+  let emissionReservation = null;
+  if (triggeringPlayer && reward > 0) {
+    emissionReservation = reserveEmission(triggeringPlayer, reward, "clan_quest");
+  }
+  const credited = (emissionReservation || !triggeringPlayer) ? reward : 0;
+  if (credited > 0) {
+    clan.balance = (clan.balance ?? 0) + credited;
+  }
+
+  const msg = credited > 0
+    ? `§b§l[§3Clanes§b§l]§r §a¡Misión cooperativa completada! §e"${clan.quest.description}"§a finalizada. Se han depositado §e$${credited}§a en el banco del clan.`
+    : `§b§l[§3Clanes§b§l]§r §eMisión cooperativa §f"${clan.quest.description}"§e finalizada, pero se alcanzó el límite diario de emisión.`;
   
   // Asignar nueva misión inmediatamente
   assignRandomClanQuest(clan);
   
   const db = loadClansData();
   db[clanKey] = clan;
-  saveClansData(db);
+  if (!saveClansData(db) && emissionReservation && triggeringPlayer) {
+    rollbackEmission(triggeringPlayer, emissionReservation);
+  }
 
   // Enviar mensaje a todos los miembros online
   const membersLower = clan.members.map(m => m.toLowerCase());
@@ -2067,11 +2078,16 @@ async function handleClanCommand(player, command, args) {
       return;
     }
 
-    if (addBalance(player, amount)) {
-      clan.balance = (clan.balance ?? 0) - amount;
-      db[playerClanKey] = clan;
-      saveClansData(db);
+    const previousBalance = clan.balance ?? 0;
+    clan.balance = previousBalance - amount;
+    db[playerClanKey] = clan;
+    if (!saveClansData(db)) {
+      clan.balance = previousBalance;
+      player.sendMessage("§b§l[§3Clanes§b§l]§r §cNo se pudo actualizar el saldo del clan. Intenta de nuevo.");
+      return;
+    }
 
+    if (addBalance(player, amount)) {
       player.sendMessage(`§b§l[§3Clanes§b§l]§r §aHas retirado §e$${amount}§a del banco de tu clan.`);
       const formatted = `§b§l[§3Clanes§b§l]§r §e${player.name} §7retiró §c$${amount} §7del banco del clan (Saldo total: §e$${clan.balance}§7).`;
       const membersLower = clan.members.map(m => m.toLowerCase());
@@ -2081,7 +2097,10 @@ async function handleClanCommand(player, command, args) {
         }
       });
     } else {
-      player.sendMessage("§b§l[§3Clanes§b§l]§r §cError al realizar la transacción.");
+      clan.balance = previousBalance;
+      db[playerClanKey] = clan;
+      saveClansData(db);
+      player.sendMessage("§b§l[§3Clanes§b§l]§r §cError al realizar la transacción. El saldo del clan fue restaurado.");
     }
     return;
   }
@@ -2648,7 +2667,7 @@ try {
 
       if (progressed) {
         if (clan.quest.progress >= clan.quest.target) {
-          completeClanQuest(clanKey, clan);
+          completeClanQuest(clanKey, clan, player);
         } else {
           db[clanKey] = clan;
           saveClansData(db);
@@ -2723,7 +2742,7 @@ try {
 
       if (progressed) {
         if (clan.quest.progress >= clan.quest.target) {
-          completeClanQuest(clanKey, clan);
+          completeClanQuest(clanKey, clan, killer);
         } else {
           db[clanKey] = clan;
           saveClansData(db);

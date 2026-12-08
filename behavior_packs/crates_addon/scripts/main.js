@@ -450,8 +450,8 @@ function runAdminCrateCommand(player, command, args) {
         return;
       }
 
-      if (isNaN(countArg) || countArg <= 0) {
-        player.sendMessage(`${PREFIX} §cLa cantidad debe ser un número entero mayor que 0.`);
+      if (isNaN(countArg) || countArg <= 0 || countArg > 64) {
+        player.sendMessage(`${PREFIX} §cLa cantidad debe ser un número entero entre 1 y 64.`);
         return;
       }
 
@@ -767,15 +767,16 @@ function deliverReward(player, reward) {
         const leftover = inv.addItem(item);
         if (leftover) {
           player.dimension.spawnItem(leftover, player.location);
+          return { ok: true, droppedOnGround: true };
         }
-        return true;
+        return { ok: true, droppedOnGround: false };
       } catch (e) { ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
         player.dimension.spawnItem(item, player.location);
-        return true;
+        return { ok: true, droppedOnGround: true };
       }
     } else {
       player.dimension.spawnItem(item, player.location);
-      return true;
+      return { ok: true, droppedOnGround: true };
     }
   }
   return false;
@@ -808,7 +809,10 @@ function triggerCrateOpening(player, blockLoc, dimension, onComplete) {
       try {
         // Revelar premio
         const reward = selectRandomReward();
-        if (!deliverReward(player, reward)) throw new Error("No se pudo confirmar la entrega de la recompensa.");
+        const delivery = deliverReward(player, reward);
+        const deliveredOk = typeof delivery === "object" ? Boolean(delivery?.ok) : Boolean(delivery);
+        if (!deliveredOk) throw new Error("No se pudo confirmar la entrega de la recompensa.");
+        const droppedOnGround = typeof delivery === "object" && Boolean(delivery?.droppedOnGround);
 
       // Sonido de victoria
       try {
@@ -816,9 +820,12 @@ function triggerCrateOpening(player, blockLoc, dimension, onComplete) {
       } catch (e) { ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 
       // Abrir UI
+        const deliveryNote = droppedOnGround
+          ? "§eTu inventario estaba lleno; el premio cayó al suelo junto a ti."
+          : "§7El premio ha sido entregado en tu cuenta o inventario.";
         const form = new ActionFormData()
         .title("🔑 Caja Imperial Abierta 🔑")
-        .body(`¡Felicidades!\n\nHas abierto la Caja de Botín Imperial y has obtenido:\n\n⭐  ${reward.label}  ⭐\n\n§7El premio ha sido entregado en tu cuenta o inventario.`)
+        .body(`¡Felicidades!\n\nHas abierto la Caja de Botín Imperial y has obtenido:\n\n⭐  ${reward.label}  ⭐\n\n${deliveryNote}`)
         .button("Cerrar");
 
         safeOpenForm(player, form, () => {});
