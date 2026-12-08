@@ -205,7 +205,6 @@ const PISTON_TYPES = new Set(["minecraft:piston", "minecraft:sticky_piston"]);
 const SHULKER_SUFFIX = "_shulker_box";
 const MAX_NEUTRALIZE_ATTEMPTS = 2;
 const INCIDENT_COOLDOWN_TICKS = 100;
-const EMERGENCY_BLOCK_PLAYER_PISTON_PLACEMENT = false;
 const BUNDLE_TYPES = new Set([
   "minecraft:bundle",
   "minecraft:black_bundle",
@@ -684,37 +683,11 @@ if (pistonSignal && typeof pistonSignal.subscribe === "function") {
   console.warn("[ANTIDUPE_CRITICAL] pistonActivate no esta disponible; la barrera posterior de contencion no esta operativa.");
 }
 
-const pistonPlacementSignal = world.beforeEvents?.playerInteractWithBlock;
-if (EMERGENCY_BLOCK_PLAYER_PISTON_PLACEMENT && pistonPlacementSignal && typeof pistonPlacementSignal.subscribe === "function") {
-  pistonPlacementSignal.subscribe((event) => {
-    try {
-      const typeId = String(event?.itemStack?.typeId || "");
-      if (!PISTON_TYPES.has(typeId)) return;
-      event.cancel = true;
-      const player = event.player;
-      console.warn(`[ANTIDUPE_PREVENT] player=${player?.name || "unknown"} item=${typeId} dimension=${player?.dimension?.id || "unknown"}`);
-      system.run(() => {
-        try {
-          player?.sendMessage("§c[Anti-Dupe] La colocacion de pistones esta deshabilitada por proteccion de integridad.");
-        } catch (error) {
-          report(error, "notifyPreventedPlacement");
-        }
-      });
-    } catch (error) {
-      event.cancel = true;
-      report(error, "preventPistonPlacement");
-    }
-  });
-}
-
 const placedBlockSignal = world.afterEvents?.playerPlaceBlock;
 if (placedBlockSignal && typeof placedBlockSignal.subscribe === "function") {
   placedBlockSignal.subscribe((event) => {
     try {
       sanitizeBlockContainer(event?.block, event?.player, "player_place_block");
-      if (!EMERGENCY_BLOCK_PLAYER_PISTON_PLACEMENT || !isPiston(event?.block)) return;
-      const snapshot = snapshotPiston(event.block);
-      if (snapshot) neutralizePiston(snapshot, "placement_fallback");
     } catch (error) {
       report(error, "playerPlaceBlockFallback");
     }

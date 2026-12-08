@@ -318,13 +318,6 @@ function isPlayerOp(player) {
   } catch (e) { ErrorReporter.report(e, { addonId: "warps_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 
   try {
-    const gameMode = String(player.getGameMode?.() || "").toLowerCase();
-    if (gameMode === "creative") {
-      return true;
-    }
-  } catch (e) { ErrorReporter.report(e, { addonId: "warps_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-  try {
     if (typeof player.isOp === "function") {
       return player.isOp() === true;
     }

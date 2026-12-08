@@ -1,6 +1,19 @@
-import { ActionFormData } from "@minecraft/server-ui";
+import { system } from "@minecraft/server";
+import { ActionFormData, FormCancelationReason } from "@minecraft/server-ui";
 import { Capability } from "../authorization/Capability.js";
 import { maskIdentifier, sanitizeText } from "../shared/Validation.js";
+
+async function safeShowForm(form, player, maxRetries = 8) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (!player?.isValid) return null;
+    const response = await form.show(player);
+    if (!response?.canceled || response.cancelationReason !== FormCancelationReason.UserBusy || attempt === maxRetries) {
+      return response;
+    }
+    await new Promise((resolve) => system.runTimeout(resolve, 4));
+  }
+  return null;
+}
 
 export class AdminPanelController {
   constructor(identity, authorization, executor, sessions, query, registry) {
@@ -36,8 +49,8 @@ export class AdminPanelController {
     if (capabilities.has(Capability.LOCKDOWN_MANAGE)) { entries.push("lockdown"); form.button("Estado de emergencia"); }
     entries.push("help"); form.button("Comandos permitidos");
     try {
-      const response = await form.show(player);
-      if (response.canceled || response.selection === undefined) return;
+      const response = await safeShowForm(form, player);
+      if (!response || response.canceled || response.selection === undefined) return;
       const choice = entries[response.selection];
       if (choice === "reports") this.showReports(player);
       else if (choice === "audit") this.showAudit(player);
@@ -80,8 +93,8 @@ export class AdminPanelController {
       .button("CONFIRMAR")
       .button("Cancelar");
     try {
-      const response = await form.show(player);
-      if (response.canceled || response.selection !== 0) return;
+      const response = await safeShowForm(form, player);
+      if (!response || response.canceled || response.selection !== 0) return;
       const current = this.identity.resolve(player);
       if (!current.ok) return this.message(player, current);
       const consumed = this.sessions.consume(confirmationId, current.value, target?.entityIdSnapshot ?? "");

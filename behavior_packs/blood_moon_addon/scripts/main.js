@@ -686,12 +686,6 @@ function safeOpenForm(player, form, onSelect, onCancel = undefined, retryCount =
   });
 }
 
-function getOtherPlayers(player) {
-  return world.getAllPlayers()
-    .filter(p => p.id !== player.id)
-    .map(p => p.name);
-}
-
 // -------------------------------------------------------------------------
 // 1. SÚPER TORMENTA ELÉCTRICA (Charged Tempest)
 // -------------------------------------------------------------------------

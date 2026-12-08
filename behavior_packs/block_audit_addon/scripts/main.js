@@ -212,6 +212,7 @@ const PERSIST_BATCH_SIZE = 80;
 const PERSIST_INTERVAL_TICKS = 200;
 const EXTERNAL_EVENT_MARKER = "[BLOCK_AUDIT_EXTERNAL_V1] ";
 const CONSOLE_EVENT_LOGGING = false;
+const DEBUG_AUDIT_LOGS = false;
 const PER_BLOCK_LIMIT = 12;
 const SESSION_BLOCK_LIMIT = 5000;
 const AUDIT_STATE_KEY = "block_audit_log_v1";
@@ -380,7 +381,7 @@ function record(action, event) {
     blockEntries.push(entry);
     rememberBlockHistory(key, blockEntries);
     pendingWrites++;
-    console.warn(`${EXTERNAL_EVENT_MARKER}${JSON.stringify(entry)}`);
+    if (DEBUG_AUDIT_LOGS) console.warn(`${EXTERNAL_EVENT_MARKER}${JSON.stringify(entry)}`);
     if (pendingWrites >= PERSIST_BATCH_SIZE) flush();
   } catch (error) {
     console.warn(`[BLOCK_AUDIT] record_failed ${clean(error,120)}`);
@@ -419,7 +420,7 @@ function recordExplosion(event) {
     blockEntries.push(entry);
     rememberBlockHistory(key, blockEntries);
     pendingWrites++;
-    console.warn(`${EXTERNAL_EVENT_MARKER}${JSON.stringify(entry)}`);
+    if (DEBUG_AUDIT_LOGS) console.warn(`${EXTERNAL_EVENT_MARKER}${JSON.stringify(entry)}`);
     if (pendingWrites >= PERSIST_BATCH_SIZE) flush();
   } catch (error) {
     console.warn(`[BLOCK_AUDIT] explosion_record_failed ${clean(error,120)}`);

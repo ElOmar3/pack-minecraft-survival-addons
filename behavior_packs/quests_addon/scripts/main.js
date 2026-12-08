@@ -1,6 +1,6 @@
 import { ErrorReporter } from "./ErrorReporter.js";
 import { CommandPermissionLevel, CustomCommandStatus, world, system } from "@minecraft/server";
-import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
+import { ActionFormData } from "@minecraft/server-ui";
 
 
 

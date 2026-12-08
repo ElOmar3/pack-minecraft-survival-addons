@@ -868,15 +868,6 @@ function getStationContainer(station) {
   }
 }
 
-function isPlayerNearStation(player, station) {
-  if (!player || !station || player.dimension.id !== station.dimension) return false;
-  const loc = player.location;
-  const dx = loc.x - station.npc.x;
-  const dy = loc.y - station.npc.y;
-  const dz = loc.z - station.npc.z;
-  return Math.hypot(dx, dy, dz) <= JOB_STATION_USE_RADIUS;
-}
-
 function getFriendlyItemName(itemId, fallback = "") {
   const raw = fallback || itemId.split(":")[1] || itemId;
   return raw.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());

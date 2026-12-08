@@ -293,7 +293,6 @@ const SELL_HOURLY_PAYOUT_LIMIT = 20000;
 // nueva descarta el estado previo que podía contener cuotas incompatibles.
 const SELL_QUOTA_PROPERTY = "shop_sell_quota_v5_hourly_global";
 const SELL_QUOTA_NOTICE_PROPERTY = "shop_sell_quota_last_notice_v1";
-const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
 const activeEconomyOperations = new Set();
 
 const SELL_RULES = new Map();
@@ -2308,74 +2307,6 @@ function notifyExpiredHourlySaleQuotas() {
 }
 
 system.runInterval(notifyExpiredHourlySaleQuotas, 20 * 20);
-
-function getEmissionBudget(player) {
-  const day = Math.floor(Date.now() / 86400000);
-  try {
-    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
-    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
-    const storedDay = Number(dayObjective.getScore(player) ?? -1);
-    if (storedDay !== day) {
-      if (storedDay !== -1) return { day, earned: 0 };
-      const raw = globalThis.__sqlite_get_prop_v2__("shop_addon", player, "economy_emission_budget_v1");
-      if (!raw) return { day, earned: 0 };
-      const legacy = globalThis.__sqlite_read_json_v3__(raw);
-      const legacyEarned = Number(legacy?.earned);
-      if (Number(legacy?.day) !== day || !Number.isSafeInteger(legacyEarned) || legacyEarned < 0 || legacyEarned > ECONOMY_DAILY_EMISSION_LIMIT) return null;
-      dayObjective.setScore(player, day);
-      earnedObjective.setScore(player, legacyEarned);
-      return { day, earned: legacyEarned };
-    }
-    const earned = Number(earnedObjective.getScore(player) ?? 0);
-    if (!Number.isSafeInteger(earned) || earned < 0 || earned > ECONOMY_DAILY_EMISSION_LIMIT) return null;
-    return { day, earned };
-  } catch (e) {
-    ErrorReporter.report(e, { addonId: "shop_addon", moduleId: "main.js", operation: "getEmissionBudget", category: "runtime" });
-    return null;
-  }
-}
-
-function saveEmissionBudget(player, state) {
-  try {
-    const dayObjective = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
-    const earnedObjective = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
-    dayObjective.setScore(player, Math.floor(Number(state.day) || 0));
-    earnedObjective.setScore(player, Math.max(0, Math.floor(Number(state.earned) || 0)));
-    return true;
-  } catch (e) {
-    ErrorReporter.report(e, { addonId: "shop_addon", moduleId: "main.js", operation: "saveEmissionBudget", category: "runtime" });
-    return false;
-  }
-}
-
-function reserveEmission(player, amount, reason) {
-  const delta = Math.floor(Number(amount) || 0);
-  const previous = getEmissionBudget(player);
-  if (!previous || delta <= 0 || previous.earned + delta > ECONOMY_DAILY_EMISSION_LIMIT) {
-    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_budget`);
-    return null;
-  }
-  const reserved = { day: previous.day, earned: previous.earned + delta };
-  if (!saveEmissionBudget(player, reserved)) {
-    saveEmissionBudget(player, previous);
-    console.warn(`[ECONOMY_TX] REJECT player=${player?.name || "unknown"} delta=${delta} reason=${reason} cause=emission_persistence`);
-    return null;
-  }
-  return { previous, reserved, delta, reason };
-}
-
-function rollbackEmission(player, reservation) {
-  const current = getEmissionBudget(player);
-  if (!current || current.day !== reservation.reserved.day || current.earned !== reservation.reserved.earned || !saveEmissionBudget(player, reservation.previous)) {
-    console.warn(`[ECONOMY_CRITICAL] emission_rollback_failed player=${player?.name || "unknown"} delta=${reservation.delta} reason=${reservation.reason}`);
-    return false;
-  }
-  return true;
-}
-
-function commitEmission(player, reservation) {
-  console.warn(`[ECONOMY_TX] COMMIT player=${player?.name || "unknown"} delta=${reservation.delta} reason=${reservation.reason} emission_today=${reservation.reserved.earned} emission_limit=${ECONOMY_DAILY_EMISSION_LIMIT}`);
-}
 
 function getSaleAllowance(typeId, available, state) {
   if (!state || state.unavailable === true) return 0;

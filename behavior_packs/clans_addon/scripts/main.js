@@ -282,28 +282,9 @@ function commandError(message) {
 }
 
 const CLAN_COLORS = ["red", "gold", "yellow", "green", "aqua", "blue", "light_purple"];
-const BOUNTY_ENABLED = false; // Desactivación temporal; no elimina datos de clanes.
 const CLAN_FRIENDLY_FIRE_ALLOWED = false; // Política comunitaria: nunca se habilita desde clanes.
-const BOUNTY_STATE_KEY = "bounty_state";
-const BOUNTY_COLISEUM_SESSION_KEY = "bounty_coliseum_session";
-const BOUNTY_DISABLED_RECOVERY_KEY = "bounty_disabled_recovery_v1";
-const ACTIVE_COLISEUM_KEY = "active_coliseum_id";
-const BOUNTY_AUTO_INTERVAL_TICKS = 30 * 60 * 20;
-const BOUNTY_MAINTENANCE_INTERVAL_TICKS = 100;
-const BOUNTY_DEFAULT_REWARD = 5000;
-const BOUNTY_MAX_REWARD = 10000;
-const BOUNTY_DAILY_EARNINGS_LIMIT = 10000;
-const BOUNTY_EARNINGS_PROPERTY = "bounty_earnings_v1";
 const MAX_OPERATIONAL_BALANCE = 100000000;
 const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
-const BOUNTY_DURATION_MS = 5 * 60 * 1000;
-const BOUNTY_TARGET_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const BOUNTY_COLISEUM_ENFORCE_INTERVAL_TICKS = 40;
-const BOUNTY_COLISEUM_START_DELAY_MS = 10 * 1000;
-const BOUNTY_COLISEUM_TELEPORT_RETRY_TICKS = 10;
-const BOUNTY_COLISEUM_TELEPORT_MAX_ATTEMPTS = 6;
-const BOUNTY_TELEPORT_EXEMPT_TAG = "event_mode";
-const BOUNTY_TELEPORT_EXEMPT_TICKS = 60;
 const BEDROCK_COLOR_CODES = {
   "red": "§c",
   "gold": "§6",
@@ -313,8 +294,6 @@ const BEDROCK_COLOR_CODES = {
   "blue": "§9",
   "light_purple": "§d"
 };
-let activeBountyColiseumSession = null;
-const bountyCombatWarmups = new Map();
 const dynamicJsonCache = new Map();
 const pendingAdminClanDissolutions = new Map();
 
@@ -521,17 +500,6 @@ function addBalance(playerOrName, amount) {
   }
 }
 
-function getBountyEarnings(player) {
-  const day = Math.floor(Date.now() / 86400000);
-  try {
-    const parsed = globalThis.__sqlite_read_json_v3__(globalThis.__sqlite_get_prop_v2__("clans_addon", player, BOUNTY_EARNINGS_PROPERTY) || "{}");
-    if (Number(parsed.day) !== day) return { day, earned: 0 };
-    return { day, earned: Math.max(0, Math.floor(Number(parsed.earned) || 0)) };
-  } catch (e) {
-    return { day, earned: BOUNTY_DAILY_EARNINGS_LIMIT };
-  }
-}
-
 function getEmissionBudget(player) {
   const day = Math.floor(Date.now() / 86400000);
   try {
@@ -600,197 +568,6 @@ function commitEmission(player, reservation) {
   console.warn(`[ECONOMY_TX] COMMIT player=${player?.name || "unknown"} delta=${reservation.delta} reason=${reservation.reason} emission_today=${reservation.reserved.earned} emission_limit=${ECONOMY_DAILY_EMISSION_LIMIT}`);
 }
 
-function payBountyReward(player, requestedReward) {
-  if (!BOUNTY_ENABLED) return false;
-  const reward = Math.max(1, Math.min(BOUNTY_MAX_REWARD, Math.floor(Number(requestedReward) || BOUNTY_DEFAULT_REWARD)));
-  const earnings = getBountyEarnings(player);
-  if (earnings.earned + reward > BOUNTY_DAILY_EARNINGS_LIMIT) return false;
-  const reserved = { day: earnings.day, earned: earnings.earned + reward };
-  try {
-    globalThis.__sqlite_set_prop_v2__("clans_addon", player, BOUNTY_EARNINGS_PROPERTY, JSON.stringify(reserved));
-  } catch (e) {
-    return false;
-  }
-  const emissionReservation = reserveEmission(player, reward, "clan_bounty");
-  if (!emissionReservation) {
-    try { globalThis.__sqlite_set_prop_v2__("clans_addon", player, BOUNTY_EARNINGS_PROPERTY, JSON.stringify(earnings)); } catch (e) {}
-    return false;
-  }
-  if (addBalance(player, reward)) {
-    commitEmission(player, emissionReservation);
-    return true;
-  }
-  rollbackEmission(player, emissionReservation);
-  try { globalThis.__sqlite_set_prop_v2__("clans_addon", player, BOUNTY_EARNINGS_PROPERTY, JSON.stringify(earnings)); } catch (e) {}
-  return false;
-}
-
-function loadBountyState() {
-  try {
-    return loadCachedJson(BOUNTY_STATE_KEY, {});
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    return {};
-  }
-}
-
-function saveBountyState(state) {
-  try {
-    saveCachedJson(BOUNTY_STATE_KEY, state || {});
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}
-
-function saveBountyColiseumSession(session) {
-  try {
-    saveCachedJson(BOUNTY_COLISEUM_SESSION_KEY, session, "");
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}
-
-function loadBountyColiseumSession() {
-  try {
-    return loadCachedJson(BOUNTY_COLISEUM_SESSION_KEY, null);
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    return null;
-  }
-}
-
-function loadDisabledBountyRecovery() {
-  try {
-    return loadCachedJson(BOUNTY_DISABLED_RECOVERY_KEY, null);
-  } catch (e) {
-    ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "loadDisabledBountyRecovery", category: "runtime" });
-    return null;
-  }
-}
-
-function saveDisabledBountyRecovery(session) {
-  try {
-    saveCachedJson(BOUNTY_DISABLED_RECOVERY_KEY, session, "");
-  } catch (e) {
-    ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "saveDisabledBountyRecovery", category: "runtime" });
-  }
-}
-
-function loadProtectionZones() {
-  try {
-    return loadCachedJson("protecciones_db", []);
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    return [];
-  }
-}
-
-function isValidColiseumZone(zone) {
-  return Boolean(
-    zone &&
-    zone.zoneType === "coliseum" &&
-    zone.dimension &&
-    zone.min &&
-    zone.max &&
-    Number.isFinite(Number(zone.min.x)) &&
-    Number.isFinite(Number(zone.min.y)) &&
-    Number.isFinite(Number(zone.min.z)) &&
-    Number.isFinite(Number(zone.max.x)) &&
-    Number.isFinite(Number(zone.max.y)) &&
-    Number.isFinite(Number(zone.max.z))
-  );
-}
-
-function getFirstColiseumZone() {
-  const coliseums = loadProtectionZones()
-    .filter(isValidColiseumZone)
-    .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0));
-  if (coliseums.length === 0) return null;
-  try {
-    const activeColiseumId = String(globalThis.__sqlite_get_prop_v2__("clans_addon", "world", ACTIVE_COLISEUM_KEY) || "").trim();
-    if (activeColiseumId) {
-      const activeZone = coliseums.find((zone) => String(zone.id) === activeColiseumId);
-      if (activeZone && hasConfiguredColiseumSpawns(activeZone)) return activeZone;
-    }
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  return coliseums.find(hasConfiguredColiseumSpawns) || coliseums[0];
-}
-
-function isInsideZone(pos, dimId, zone, margin = 2.0) {
-  if (!zone || dimId !== zone.dimension) return false;
-  return (
-    pos.x >= (zone.min.x - margin) && pos.x <= (zone.max.x + margin) &&
-    pos.y >= (zone.min.y - margin) && pos.y <= (zone.max.y + margin) &&
-    pos.z >= (zone.min.z - margin) && pos.z <= (zone.max.z + margin)
-  );
-}
-
-function getColiseumSpawnPositions(zone) {
-  if (zone?.spawn1 && zone?.spawn2) {
-    return {
-      target: { x: zone.spawn1.x, y: zone.spawn1.y, z: zone.spawn1.z },
-      hunter: { x: zone.spawn2.x, y: zone.spawn2.y, z: zone.spawn2.z }
-    };
-  }
-
-  const centerX = Math.floor((zone.min.x + zone.max.x) / 2);
-  const centerY = Math.min(zone.max.y, zone.min.y + 1);
-  const centerZ = Math.floor((zone.min.z + zone.max.z) / 2);
-  const offset = Math.max(2, Math.floor((zone.max.x - zone.min.x) / 4));
-  return {
-    target: { x: centerX - offset, y: centerY, z: centerZ },
-    hunter: { x: centerX + offset, y: centerY, z: centerZ }
-  };
-}
-
-function hasConfiguredColiseumSpawns(zone) {
-  return Boolean(
-    zone?.spawn1 &&
-    zone?.spawn2 &&
-    Number.isFinite(Number(zone.spawn1.x)) &&
-    Number.isFinite(Number(zone.spawn1.y)) &&
-    Number.isFinite(Number(zone.spawn1.z)) &&
-    Number.isFinite(Number(zone.spawn2.x)) &&
-    Number.isFinite(Number(zone.spawn2.y)) &&
-    Number.isFinite(Number(zone.spawn2.z))
-  );
-}
-
-function startBountyCombatWarmup(playerName) {
-  if (!BOUNTY_ENABLED) return;
-  if (!playerName) return;
-  bountyCombatWarmups.set(String(playerName).toLowerCase(), Date.now() + BOUNTY_COLISEUM_START_DELAY_MS);
-  const player = world.getAllPlayers().find((candidate) => candidate.name === playerName);
-  if (player) {
-    try {
-      player.sendMessage("§b§l[§3Caza§b§l]§r §eTienes 10 segundos de preparación antes de que el combate quede habilitado.");
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }
-}
-
-function isBountyWarmupActive(playerName) {
-  if (!BOUNTY_ENABLED) return false;
-  const key = String(playerName || "").toLowerCase();
-  if (!key) return false;
-  const expiresAt = Number(bountyCombatWarmups.get(key) || 0);
-  if (expiresAt <= 0) return false;
-  if (Date.now() >= expiresAt) {
-    bountyCombatWarmups.delete(key);
-    return false;
-  }
-  return true;
-}
-
-function grantTemporaryTeleportExemption(player, durationTicks = BOUNTY_TELEPORT_EXEMPT_TICKS) {
-  if (!player) return;
-  try {
-    player.addTag(BOUNTY_TELEPORT_EXEMPT_TAG);
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-  system.runTimeout(() => {
-    try {
-      player.removeTag(BOUNTY_TELEPORT_EXEMPT_TAG);
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }, durationTicks);
-}
-
-function escapeCommandArg(value) {
-  return String(value || "").replace(/"/g, '\\"');
-}
-
 function getDamageSourcePlayer(damageSource) {
   const direct = damageSource?.damagingEntity;
   if (direct?.typeId === "minecraft:player") return direct;
@@ -801,344 +578,6 @@ function getDamageSourcePlayer(damageSource) {
   } catch (error) {
     return undefined;
   }
-}
-
-function getDimensionSafe(dimensionId) {
-  if (!dimensionId) return world.getDimension("overworld");
-  if (typeof dimensionId !== "string") {
-    if (dimensionId.id) return dimensionId;
-    dimensionId = String(dimensionId);
-  }
-  const cleanId = dimensionId.replace(/^minecraft:/, "");
-  try {
-    return world.getDimension(dimensionId);
-  } catch (e1) {
-    try {
-      return world.getDimension(cleanId);
-    } catch (e2) {
-      try {
-        return world.getDimension("minecraft:" + cleanId);
-      } catch (e3) {
-        return world.getDimension("overworld");
-      }
-    }
-  }
-}
-
-function isSameDimension(dim1, dim2) {
-  if (!dim1 || !dim2) return false;
-  return String(dim1).replace(/^minecraft:/, "") === String(dim2).replace(/^minecraft:/, "");
-}
-
-function runTeleportFallback(player, destination, dimensionId) {
-  if (!player || !destination || !dimensionId) return;
-  const escapedName = escapeCommandArg(player.name);
-  const x = Number(destination.x) || 0;
-  const y = Number(destination.y) || 0;
-  const z = Number(destination.z) || 0;
-  const dimName = String(dimensionId).replace("minecraft:", "");
-
-  try {
-    player.runCommand(`execute as @s in ${dimName} run tp @s ${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`);
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}
-
-function getSafeTeleportPosition(dimension, destination) {
-  const baseX = Math.floor(Number(destination?.x) || 0);
-  const baseY = Math.floor(Number(destination?.y) || 0);
-  const baseZ = Math.floor(Number(destination?.z) || 0);
-
-  const candidates = [
-    { x: baseX, y: baseY, z: baseZ },
-    { x: baseX, y: baseY + 1, z: baseZ },
-    { x: baseX, y: baseY + 2, z: baseZ },
-    { x: baseX + 1, y: baseY, z: baseZ },
-    { x: baseX - 1, y: baseY, z: baseZ },
-    { x: baseX, y: baseY, z: baseZ + 1 },
-    { x: baseX, y: baseY, z: baseZ - 1 },
-  ];
-
-  for (const candidate of candidates) {
-    try {
-      const feetBlock = dimension.getBlock(candidate);
-      const headBlock = dimension.getBlock({ x: candidate.x, y: candidate.y + 1, z: candidate.z });
-      const floorBlock = dimension.getBlock({ x: candidate.x, y: candidate.y - 1, z: candidate.z });
-      const hasSpace = (!feetBlock || feetBlock.isAir) && (!headBlock || headBlock.isAir);
-      const hasFloor = floorBlock && !floorBlock.isAir;
-      if (hasSpace && hasFloor) {
-        return { x: candidate.x + 0.5, y: candidate.y, z: candidate.z + 0.5 };
-      }
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }
-
-  return {
-    x: (Number(destination?.x) || 0) + 0.5,
-    y: Number(destination?.y) || 0,
-    z: (Number(destination?.z) || 0) + 0.5,
-  };
-}
-
-function queueBountyTargetTeleport(session, attempt = 0) {
-  if (!BOUNTY_ENABLED) return;
-  if (!session?.targetName || !session?.zone || !session?.targetSpawn) return;
-
-  system.runTimeout(() => {
-    try {
-      if (!BOUNTY_ENABLED) return;
-      if (!activeBountyColiseumSession || activeBountyColiseumSession.targetName !== session.targetName) return;
-
-      const targetPlayer = world.getAllPlayers().find((candidate) => candidate.name === session.targetName);
-      if (!targetPlayer) return;
-
-      if (isInsideZone(targetPlayer.location, targetPlayer.dimension.id, session.zone)) {
-        startBountyCombatWarmup(targetPlayer.name);
-        targetPlayer.sendMessage(`§b§l[§3Caza§b§l]§r §eHas sido trasladado (o ya estabas) al coliseo §c${session.zoneName}§e para la caza recompensas. No puedes salir hasta que termine.`);
-        return;
-      }
-
-      const targetDimensionId = session?.zone?.spawn1?.dimension || session.zone.dimension;
-      const dimension = world.getDimension(targetDimensionId);
-      const safeTargetSpawn = getSafeTeleportPosition(dimension, session.targetSpawn);
-      grantTemporaryTeleportExemption(targetPlayer);
-      try { targetPlayer.teleport(safeTargetSpawn, { dimension }); } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-      let safeHunterSpawn = null;
-      const hunterPlayer = session.hunterName ? world.getAllPlayers().find(c => c.name === session.hunterName) : null;
-      if (hunterPlayer && session.hunterSpawn) {
-        safeHunterSpawn = getSafeTeleportPosition(dimension, session.hunterSpawn);
-        grantTemporaryTeleportExemption(hunterPlayer);
-        try { hunterPlayer.teleport(safeHunterSpawn, { dimension }); } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-      }
-
-      system.runTimeout(() => {
-        try {
-          const refreshedTarget = world.getAllPlayers().find((candidate) => candidate.name === session.targetName);
-          if (refreshedTarget && !isInsideZone(refreshedTarget.location, refreshedTarget.dimension.id, session.zone)) {
-            grantTemporaryTeleportExemption(refreshedTarget);
-            runTeleportFallback(refreshedTarget, safeTargetSpawn, targetDimensionId);
-          }
-
-          if (hunterPlayer && safeHunterSpawn) {
-            const refreshedHunter = world.getAllPlayers().find(c => c.name === session.hunterName);
-            if (refreshedHunter && !isInsideZone(refreshedHunter.location, refreshedHunter.dimension.id, session.zone)) {
-              grantTemporaryTeleportExemption(refreshedHunter);
-              runTeleportFallback(refreshedHunter, safeHunterSpawn, targetDimensionId);
-            }
-          }
-
-          const confirmedTarget = world.getAllPlayers().find((candidate) => candidate.name === session.targetName);
-          if (!confirmedTarget) return;
-
-          if (isInsideZone(confirmedTarget.location, confirmedTarget.dimension.id, session.zone)) {
-            startBountyCombatWarmup(confirmedTarget.name);
-            confirmedTarget.sendMessage(`§b§l[§3Caza§b§l]§r §eHas sido trasladado al coliseo §c${session.zoneName}§e para la caza recompensas. No puedes salir hasta que termine.`);
-            return;
-          }
-
-          if (attempt + 1 < BOUNTY_COLISEUM_TELEPORT_MAX_ATTEMPTS) {
-            queueBountyTargetTeleport(session, attempt + 1);
-            return;
-          }
-
-          console.warn(`[Clans Addon] Fallo persistente enviando al objetivo ${session.targetName} al coliseo ${session.zoneName}.`);
-          try {
-            confirmedTarget.sendMessage("§b§l[§3Caza§b§l]§r §cNo se pudo completar tu traslado al coliseo. Un administrador debe revisar la configuracion del coliseo.");
-          } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-        } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-      }, 2);
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-      if (attempt + 1 < BOUNTY_COLISEUM_TELEPORT_MAX_ATTEMPTS) {
-        queueBountyTargetTeleport(session, attempt + 1);
-      }
-    }
-  }, attempt === 0 ? 1 : BOUNTY_COLISEUM_TELEPORT_RETRY_TICKS);
-}
-
-function saveBountyTargetReturnLocation(player) {
-  return {
-    x: player.location.x,
-    y: player.location.y,
-    z: player.location.z,
-    dimension: player.dimension.id
-  };
-}
-
-function teleportPlayerToSavedLocation(player, savedLocation) {
-  if (!player || !savedLocation) return;
-  try {
-    const dimension = getDimensionSafe(savedLocation.dimension);
-    grantTemporaryTeleportExemption(player);
-    player.teleport({ x: savedLocation.x, y: savedLocation.y, z: savedLocation.z }, { dimension });
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    runTeleportFallback(player, savedLocation, savedLocation.dimension);
-  }
-  system.runTimeout(() => {
-    try {
-      if (!isSameDimension(player.dimension?.id, savedLocation.dimension) || Math.abs(player.location.x - savedLocation.x) > 10) {
-        runTeleportFallback(player, savedLocation, savedLocation.dimension);
-      }
-    } catch (err) { ErrorReporter.report(err, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }, 2);
-}
-
-function sendBountyTargetToColiseum(targetPlayer, hunterName) {
-  if (!BOUNTY_ENABLED) return false;
-  const zone = getFirstColiseumZone();
-  if (!zone || !targetPlayer) {
-    console.warn(`[Clans Addon] No se pudo enviar al objetivo ${targetPlayer?.name || "desconocido"} al coliseo: no existe un coliseo valido.`);
-    return false;
-  }
-  if (!hasConfiguredColiseumSpawns(zone)) {
-    console.warn(`[Clans Addon] No se pudo enviar al objetivo ${targetPlayer.name} al coliseo ${zone.name}: faltan s:adminc1 y s:adminc2.`);
-    return false;
-  }
-
-  const spawn = getColiseumSpawnPositions(zone);
-  activeBountyColiseumSession = {
-    targetName: targetPlayer.name,
-    hunterName: hunterName || null,
-    zoneName: zone.name,
-    zone,
-    returnLocation: saveBountyTargetReturnLocation(targetPlayer),
-    targetSpawn: spawn.target,
-    hunterSpawn: spawn.hunter
-  };
-  saveBountyColiseumSession(activeBountyColiseumSession);
-
-  try {
-    queueBountyTargetTeleport(activeBountyColiseumSession, 0);
-    return true;
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    activeBountyColiseumSession = null;
-    saveBountyColiseumSession(null);
-    return false;
-  }
-}
-
-function releaseBountyTargetFromColiseum() {
-  const session = activeBountyColiseumSession;
-  activeBountyColiseumSession = null;
-  saveBountyColiseumSession(null);
-  if (session?.targetName) {
-    bountyCombatWarmups.delete(String(session.targetName).toLowerCase());
-  }
-  if (!session) return;
-
-  const target = world.getAllPlayers().find((player) => player.name === session.targetName);
-  if (target) {
-    teleportPlayerToSavedLocation(target, session.returnLocation);
-    try {
-      target.sendMessage("§b§l[§3Caza§b§l]§r §aLa caza terminó y has sido devuelto a tu ubicación anterior.");
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }
-}
-
-function pruneExpiredBountyCooldowns(state) {
-  const now = Date.now();
-  const cooldowns = typeof state?.cooldowns === "object" && state.cooldowns ? state.cooldowns : {};
-  const cleaned = {};
-
-  for (const [playerName, expiresAt] of Object.entries(cooldowns)) {
-    const validUntil = Number(expiresAt || 0);
-    if (validUntil > now) {
-      cleaned[String(playerName).toLowerCase()] = validUntil;
-    }
-  }
-
-  return cleaned;
-}
-
-function clearCurrentBountyTarget() {
-  for (const player of world.getAllPlayers()) {
-    try {
-      if (player.hasTag("bounty_target")) player.removeTag("bounty_target");
-      if (player.hasTag("bounty_hunter")) player.removeTag("bounty_hunter");
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-  }
-}
-
-function getCurrentBountyTarget() {
-  const state = loadBountyState();
-  const targetName = String(state.targetName || "");
-  if (!targetName) return null;
-  return world.getAllPlayers().find((player) => player.name === targetName) || null;
-}
-
-function pickRandomBountyTarget(excludedNames = []) {
-  if (!BOUNTY_ENABLED) return null;
-  const state = loadBountyState();
-  const now = Date.now();
-  const excluded = new Set(excludedNames.map((name) => String(name).toLowerCase()));
-  const cooldowns = pruneExpiredBountyCooldowns(state);
-  const candidates = world.getAllPlayers().filter((player) => {
-    const lowerName = player.name.toLowerCase();
-    if (excluded.has(lowerName)) return false;
-    if (isPlayerOp(player)) return false;
-    if (state.active && String(state.targetName || "").toLowerCase() === lowerName) return false;
-    const cooldownUntil = Number(cooldowns[lowerName] || 0);
-    return cooldownUntil <= now;
-  });
-  if (candidates.length === 0) return null;
-  return candidates[Math.floor(Math.random() * candidates.length)];
-}
-
-function areSameClan(playerA, playerB) {
-  if (!playerA || !playerB) return false;
-  const clanA = String(getPlayerClan(playerA) || "");
-  const clanB = String(getPlayerClan(playerB) || "");
-  return Boolean(clanA && clanB && clanA === clanB);
-}
-
-function startBounty(targetPlayer, reward = BOUNTY_DEFAULT_REWARD, startedBy = "Sistema") {
-  if (!BOUNTY_ENABLED) return false;
-  
-  const previousState = loadBountyState();
-  clearCurrentBountyTarget();
-  try {
-    targetPlayer.addTag("bounty_target");
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-  const cooldowns = pruneExpiredBountyCooldowns(previousState);
-  const prevTarget = String(previousState.targetName || "").toLowerCase();
-  if (prevTarget && previousState.active) {
-    cooldowns[prevTarget] = Date.now() + BOUNTY_TARGET_COOLDOWN_MS;
-  }
-
-  const state = {
-    active: true,
-    targetName: targetPlayer.name,
-    reward: Math.max(1, Math.min(BOUNTY_MAX_REWARD, Math.floor(Number(reward) || BOUNTY_DEFAULT_REWARD))),
-    startedBy,
-    startedAt: Date.now(),
-    expiresAt: Date.now() + BOUNTY_DURATION_MS,
-    cooldowns
-  };
-  saveBountyState(state);
-  const sentToColiseum = sendBountyTargetToColiseum(targetPlayer, startedBy);
-  world.sendMessage(
-    sentToColiseum
-      ? `§b§l[§3Caza§b§l]§r §eNueva caza recompensas: §c${targetPlayer.name}§r §7vale §a$${state.reward}§7. §8Expira en 5 minutos. §7¡El primero en usar §a/s:caza§7 entrará al coliseo a cazarlo!`
-      : `§b§l[§3Caza§b§l]§r §eNueva caza recompensas: §c${targetPlayer.name}§r §7vale §a$${state.reward}§7. §8Expira en 5 minutos. §cNo hay un coliseo activo.`
-  );
-  return true;
-}
-
-function endBounty(reasonMessage = "") {
-  const state = loadBountyState();
-  const nextState = {
-    cooldowns: pruneExpiredBountyCooldowns(state)
-  };
-  const targetName = String(state.targetName || "").toLowerCase();
-  if (targetName) {
-    nextState.cooldowns[targetName] = Date.now() + BOUNTY_TARGET_COOLDOWN_MS;
-  }
-  clearCurrentBountyTarget();
-  saveBountyState(nextState);
-  releaseBountyTargetFromColiseum();
-  if (reasonMessage) {
-    world.sendMessage(`§b§l[§3Caza§b§l]§r ${reasonMessage}`);
-  }
-  return state;
 }
 
 function getPlayerClan(player) {
@@ -1320,23 +759,6 @@ world.afterEvents.playerSpawn.subscribe((event) => {
       ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "reconcilePlayerOnSpawn", category: "runtime" });
     }
   }
-  if (!BOUNTY_ENABLED) {
-    try {
-      if (player?.hasTag("bounty_target")) player.removeTag("bounty_target");
-      if (player?.hasTag("bounty_hunter")) player.removeTag("bounty_hunter");
-    } catch (e) {
-      ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "clearDisabledBountyTagsOnSpawn", category: "runtime" });
-    }
-
-    const recovery = loadDisabledBountyRecovery();
-    if (player && recovery?.targetName === player.name && recovery?.returnLocation) {
-      teleportPlayerToSavedLocation(player, recovery.returnLocation);
-      saveDisabledBountyRecovery(null);
-      player.sendMessage("§b§l[§3Caza§b§l]§r §aEl sistema está desactivado y fuiste devuelto a tu ubicación anterior.");
-    }
-    return;
-  }
-  // Aislamiento temporal del flujo de spawn mientras se diagnostica la carga infinita.
   return;
 });
 
@@ -1393,20 +815,6 @@ function registerCustomCommands() {
         return commandOk("Procesando comando de clan.");
       });
 
-      if (BOUNTY_ENABLED) {
-        register({
-          name: `${COMMAND_NAMESPACE}:caza`,
-          description: "Entra al coliseo para cazar al objetivo",
-          permissionLevel: CommandPermissionLevel.Any,
-        }, (origin) => {
-          const sender = origin?.sourceEntity;
-          if (!sender) return commandError("Solo para jugadores.");
-          system.run(() => {
-            handleCazaCommand(sender);
-          });
-          return commandOk("Procesando comando de caza.");
-        });
-      }
     } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
       console.warn("[Clans Addon] Error registrando custom commands: " + e);
     }
@@ -1461,18 +869,13 @@ try {
       const args = message.split(/\s+/);
       const command = args[0].toLowerCase();
       
-      if (command !== "clan" && command !== "c" && command !== "caza") return;
-      if (command === "caza" && !BOUNTY_ENABLED) return;
+      if (command !== "clan" && command !== "c") return;
       const sender = event.sourceEntity;
       if (!sender || sender.typeId !== "minecraft:player") return;
       
       system.run(async () => {
         try {
-          if (command === "caza") {
-            handleCazaCommand(sender);
-          } else {
-            await handleClanCommand(sender, command, [command, ...args.slice(1)]);
-          }
+          await handleClanCommand(sender, command, [command, ...args.slice(1)]);
         } catch (err) { ErrorReporter.report(err, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
           console.warn(`Error ejecutando scriptevent de clan: ${err}`);
         }
@@ -1481,65 +884,6 @@ try {
   }
 } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
   console.warn("[Clans Addon] ScriptEvent listener error: " + e);
-}
-
-function handleCazaCommand(player) {
-  if (!BOUNTY_ENABLED) {
-    player.sendMessage("§b§l[§3Clanes§b§l]§r §eEl cazarecompensas no forma parte del modo comunitario actual.");
-    return;
-  }
-  
-  const state = loadBountyState();
-  if (!state.active) {
-    player.sendMessage("§b§l[§3Caza§b§l]§r §cNo hay ninguna caza recompensas activa.");
-    return;
-  }
-  
-  if (player.name === state.targetName) {
-    player.sendMessage("§b§l[§3Caza§b§l]§r §cEres el objetivo, no puedes ser cazador.");
-    return;
-  }
-
-  if (state.hunterName && state.hunterName !== player.name) {
-    player.sendMessage(`§b§l[§3Caza§b§l]§r §cAlguien más rápido ya aceptó esta caza: §e${state.hunterName}§c.`);
-    return;
-  }
-
-  const session = loadBountyColiseumSession();
-
-  if (!session || !session.zone || !session.hunterSpawn) {
-    player.sendMessage("§b§l[§3Caza§b§l]§r §cEl objetivo no está en un coliseo válido.");
-    return;
-  }
-
-  // Asegurar que el estado y la sesión tengan el cazador registrado
-  let updatedSession = false;
-  if (!state.hunterName) {
-    state.hunterName = player.name;
-    saveBountyState(state);
-    world.sendMessage(`§b§l[§3Caza§b§l]§r §e¡El jugador §c${player.name}§e ha entrado al coliseo a cazar a §c${state.targetName}§e!`);
-  }
-  
-  if (session.hunterName !== player.name) {
-    session.hunterName = player.name;
-    saveBountyColiseumSession(session);
-    updatedSession = true;
-  }
-  
-  if (updatedSession) {
-    activeBountyColiseumSession = session;
-  }
-  try { player.addTag("bounty_hunter"); } catch (e) {}
-
-  try {
-    const dimension = world.getDimension(session.zone.spawn1?.dimension || session.zone.dimension);
-    const hSpawn = session.hunterSpawn;
-    grantTemporaryTeleportExemption(player);
-    player.teleport({ x: hSpawn.x, y: hSpawn.y, z: hSpawn.z }, { dimension });
-    player.sendMessage(`§b§l[§3Caza§b§l]§r §a¡Has entrado al coliseo! Tu objetivo es §c${state.targetName}§a.`);
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    player.sendMessage(`§b§l[§3Caza§b§l]§r §cError al teletransportarte: ${e.message}`);
-  }
 }
 
 const QUEST_TEMPLATES = [
@@ -1681,7 +1025,6 @@ async function handleClanCommand(player, command, args) {
   if (sub === 'deposit') sub = "depositar";
   if (sub === 'withdraw') sub = "retirar";
   if (sub === 'quest') sub = "mision";
-  if (sub === 'bounty') sub = "caza";
   if (sub === 'level') sub = "nivel";
   if (sub === 'upgrade') sub = "mejorar";
 
@@ -1721,13 +1064,6 @@ async function handleClanCommand(player, command, args) {
     player.sendMessage("§7/s:clan nivel §8- Consulta el nivel y ventajas de tu clan.");
     player.sendMessage("§7/s:clan mejorar §8- Sube de nivel tu clan con dinero del banco.");
     player.sendMessage("§7/s:clan chat <mensaje> §8- Envía mensaje al chat de clan.");
-    if (BOUNTY_ENABLED) {
-      player.sendMessage("§7/s:clan caza status §8- Muestra la caza activa."); // /s:clan bounty status
-      if (isPlayerOp(player)) {
-        player.sendMessage("§7/s:clan caza start [jugador] [recompensa] §8- Inicia caza recompensas.");
-        player.sendMessage("§7/s:clan caza stop §8- Cancela la caza recompensas.");
-      }
-    }
     player.sendMessage("§7/s:c <mensaje> §8- Atajo para chat de clan.");
     player.sendMessage("§aEl fuego amigo está desactivado permanentemente entre compañeros de clan.");
     return;
@@ -2153,68 +1489,6 @@ async function handleClanCommand(player, command, args) {
     return;
   }
 
-  if (sub === "caza") { // if (sub === "bounty")
-    if (!BOUNTY_ENABLED) {
-      player.sendMessage("§b§l[§3Clanes§b§l]§r §eEl cazarecompensas no forma parte del modo comunitario actual.");
-      return;
-    }
-    const action = String(args[2] || "estado").toLowerCase();
-    const state = loadBountyState();
-
-    if (action === "status" || action === "estado") {
-      if (!state.active || !state.targetName) {
-        player.sendMessage("§b§l[§3Caza§b§l]§r §7No hay una caza recompensas activa en este momento.");
-        return;
-      }
-      const remainingMs = Math.max(0, Number(state.expiresAt || 0) - Date.now());
-      const remainingMin = Math.ceil(remainingMs / 60000);
-      player.sendMessage(`§b§l[§3Caza§b§l]§r §7Objetivo actual: §c${state.targetName} §7| Recompensa: §a$${state.reward} §7| Expira en: §e${remainingMin} min`);
-      return;
-    }
-
-    if (!isPlayerOp(player)) {
-      player.sendMessage("§b§l[§3Caza§b§l]§r §cSolo administradores pueden gestionar la caza recompensas.");
-      return;
-    }
-
-    if (action === "stop" || action === "detener") {
-      endBounty("§cLa caza recompensas fue cancelada por administración.");
-      return;
-    }
-
-    if (action === "start" || action === "iniciar") {
-      const requestedTargetName = String(args[3] || "").trim();
-      const rewardArg = String(args[4] || args[3] || "").trim();
-      let targetPlayer = null;
-      let reward = BOUNTY_DEFAULT_REWARD;
-
-      if (requestedTargetName) {
-        targetPlayer = world.getAllPlayers().find((candidate) => candidate.name.toLowerCase() === requestedTargetName.toLowerCase());
-      }
-
-      if (!targetPlayer) {
-        targetPlayer = pickRandomBountyTarget([player.name]);
-      }
-
-      const parsedReward = Number(String(rewardArg).replace(/[^\d]/g, ""));
-      if (Number.isFinite(parsedReward) && parsedReward > 0) {
-        reward = parsedReward;
-      }
-
-      if (!targetPlayer) {
-        player.sendMessage("§b§l[§3Caza§b§l]§r §cNo hay jugadores válidos para iniciar la caza recompensas.");
-        return;
-      }
-
-      startBounty(targetPlayer, reward, player.name);
-      return;
-    }
-
-    player.sendMessage("§b§l[§3Caza§b§l]§r §cUso: /s:clan caza <estado|iniciar|detener> [jugador] [recompensa]");
-    return;
-  }
-}
-
 function sendClanMessage(sender, clan, message) {
   const colorCode = BEDROCK_COLOR_CODES[clan.color] || "§6";
   const formatted = `${colorCode}[Clan ${clan.name}] §f${sender.name}: ${message}`;
@@ -2232,19 +1506,6 @@ try {
     world.beforeEvents.entityHurt.subscribe((event) => {
       const victim = event.hurtEntity;
       const attacker = getDamageSourcePlayer(event.damageSource) || event.damageSource.damagingEntity;
-      if (BOUNTY_ENABLED && victim?.typeId === "minecraft:player") {
-        const victimProtected = isBountyWarmupActive(victim.name);
-        const attackerProtected = attacker?.typeId === "minecraft:player" ? isBountyWarmupActive(attacker.name) : false;
-        if (victimProtected || attackerProtected) {
-          event.cancel = true;
-          if (attacker?.typeId === "minecraft:player") {
-            try {
-              attacker.sendMessage("§b§l[§3Caza§b§l]§r §cEse combate aún no se habilita. Espera 10 segundos.");
-            } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-          }
-          return;
-        }
-      }
       if (victim && attacker && victim.typeId === "minecraft:player" && attacker.typeId === "minecraft:player") {
         const clanKeyVictim = globalThis.__sqlite_get_prop_v2__("clans_addon", victim, "clan_key");
         const clanKeyAttacker = globalThis.__sqlite_get_prop_v2__("clans_addon", attacker, "clan_key");
@@ -2332,258 +1593,11 @@ system.runInterval(() => {
 }, 40); // Cada 2 segundos; evita reescrituras redundantes
 
 
-// Bucle periódico para revelar las coordenadas y partículas del objetivo de cazarecompensas
-let bountyTicks = 0;
-activeBountyColiseumSession = null;
-system.run(() => {
-  const persistedSession = loadBountyColiseumSession();
-  if (BOUNTY_ENABLED) {
-    activeBountyColiseumSession = persistedSession;
-    return;
-  }
-
-  const persistedState = loadBountyState();
-  const target = persistedSession?.targetName
-    ? world.getAllPlayers().find((player) => player.name === persistedSession.targetName)
-    : null;
-  if (target && persistedSession?.returnLocation) {
-    teleportPlayerToSavedLocation(target, persistedSession.returnLocation);
-    saveDisabledBountyRecovery(null);
-  } else if (persistedSession?.targetName && persistedSession?.returnLocation) {
-    saveDisabledBountyRecovery(persistedSession);
-  }
-
-  clearCurrentBountyTarget();
-  bountyCombatWarmups.clear();
-  saveBountyState({ cooldowns: pruneExpiredBountyCooldowns(persistedState) });
-  saveBountyColiseumSession(null);
-  activeBountyColiseumSession = null;
-  console.warn("[Clans Addon] Cazarecompensas desactivado temporalmente; estado activo y etiquetas limpiados.");
-});
-
-system.runInterval(() => {
-  if (!BOUNTY_ENABLED) return;
-  try {
-    bountyTicks += 200; // Corre cada 200 ticks (10 segundos)
-    
-    const targetPlayer = world.getAllPlayers().find(p => p.hasTag("bounty_target"));
-    if (targetPlayer) {
-      const loc = targetPlayer.location;
-      
-      // Spawnear partículas sobre el objetivo para delatar su posición si hay gente cerca
-      try {
-        targetPlayer.dimension.spawnParticle("minecraft:basic_portal_particle", { x: loc.x, y: loc.y + 1, z: loc.z });
-      } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-      // Solo anunciar coordenadas en el chat cada 60 segundos (1200 ticks)
-      if (bountyTicks >= 1200) { 
-        bountyTicks = 0;
-        if (activeBountyColiseumSession?.targetName === targetPlayer.name) {
-          world.sendMessage(`§b§l[§3Caza§b§l]§r §c${targetPlayer.name}§7 sigue dentro del coliseo §e${activeBountyColiseumSession.zoneName}§7.`);
-        } else {
-          let dimName = "Mundo Desconocido";
-          const dimId = targetPlayer.dimension.id;
-          if (dimId === "minecraft:overworld") dimName = "§aOverworld§r";
-          else if (dimId === "minecraft:nether") dimName = "§cNether§r";
-          else if (dimId === "minecraft:the_end") dimName = "§dEnd§r";
-          
-          world.sendMessage(`§b§l[§3Caza§b§l]§r §c${targetPlayer.name}§7 ha sido rastreado en: ${dimName}`);
-        }
-      }
-    } else {
-      bountyTicks = 0;
-    }
-  } catch (err) { ErrorReporter.report(err, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-    // Silenciar
-  }
-}, 200); // Ejecutar cada 10 segundos (200 ticks)
-
-system.runInterval(() => {
-  if (!BOUNTY_ENABLED) return;
-  try {
-    const session = activeBountyColiseumSession;
-    if (!session) return;
-
-    const targetPlayer = world.getAllPlayers().find((player) => player.name === session.targetName);
-    if (!targetPlayer) return;
-
-    if (!isInsideZone(targetPlayer.location, targetPlayer.dimension.id, session.zone)) {
-      const dimension = world.getDimension(session.zone.dimension);
-      targetPlayer.teleport(session.targetSpawn, { dimension });
-      try {
-        targetPlayer.sendMessage("§b§l[§3Caza§b§l]§r §cNo puedes escapar del coliseo mientras seas el objetivo activo.");
-      } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-    }
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}, BOUNTY_COLISEUM_ENFORCE_INTERVAL_TICKS);
-
-system.runInterval(() => {
-  if (!BOUNTY_ENABLED) return;
-  try {
-    const state = loadBountyState();
-    if (state.active && Number(state.expiresAt || 0) > 0 && Date.now() >= Number(state.expiresAt)) {
-      endBounty("§7La caza recompensas expiró. El objetivo entra en cooldown por 30 minutos.");
-      return;
-    }
-
-    const targetPlayer = getCurrentBountyTarget();
-
-    if (state.active && targetPlayer && (!activeBountyColiseumSession || activeBountyColiseumSession.targetName !== targetPlayer.name)) {
-      // Avoid recreating session if already inside a valid coliseum session from dynamic property
-      const currentSession = loadBountyColiseumSession();
-      if (currentSession && currentSession.targetName === targetPlayer.name) {
-          activeBountyColiseumSession = currentSession;
-      } else {
-          sendBountyTargetToColiseum(targetPlayer);
-      }
-    }
-
-    if (state.active && !targetPlayer) {
-      const replacement = pickRandomBountyTarget();
-      if (replacement) {
-        startBounty(replacement, state.reward || BOUNTY_DEFAULT_REWARD, "Sistema");
-      } else {
-        endBounty("§7La caza recompensas terminó porque no hay jugadores disponibles.");
-      }
-      return;
-    }
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}, BOUNTY_MAINTENANCE_INTERVAL_TICKS);
-
-system.runInterval(() => {
-  if (!BOUNTY_ENABLED) return;
-  try {
-    const state = loadBountyState();
-    if (!state.active) {
-      const autoTarget = pickRandomBountyTarget();
-      if (autoTarget) {
-        startBounty(autoTarget, BOUNTY_DEFAULT_REWARD, "Sistema");
-      }
-    }
-  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-}, BOUNTY_AUTO_INTERVAL_TICKS);
-
-try {
-  if (world.afterEvents && world.afterEvents.entityDie && typeof world.afterEvents.entityDie.subscribe === "function") {
-    world.afterEvents.entityDie.subscribe((event) => {
-      if (!BOUNTY_ENABLED) return;
-      try {
-        const victim = event.deadEntity;
-        const killer = event.damageSource?.damagingEntity;
-        if (!victim || !killer) return;
-        if (victim.typeId !== "minecraft:player" || killer.typeId !== "minecraft:player") return;
-
-        const state = loadBountyState();
-        if (!state.active || state.targetName !== victim.name) return;
-
-        if (areSameClan(killer, victim)) {
-          endBounty(`§eLa caza sobre §c${victim.name}§e quedó anulada porque fue eliminado por un miembro de su mismo clan.`);
-          try {
-            killer.sendMessage("§b§l[§3Caza§b§l]§r §cNo puedes cobrar una caza recompensas matando a alguien de tu mismo clan.");
-          } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-          return;
-        }
-
-        const reward = Math.max(1, Math.floor(Number(state.reward) || BOUNTY_DEFAULT_REWARD));
-        if (payBountyReward(killer, reward)) {
-          endBounty(`§a${killer.name} §7ha eliminado al objetivo §c${victim.name}§7 y cobró §a$${reward}§7.`);
-        } else {
-          killer.sendMessage("§b§l[§3Caza§b§l]§r §cNo se pudo acreditar la recompensa. Contacta a un administrador.");
-          console.warn(`[Clans Addon] No se pudo pagar bounty de $${reward} a ${killer.name}.`);
-        }
-      } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-    });
-  }
-} catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-  console.warn(`[Clans Addon] Error registrando entityDie para bounty: ${e}`);
-}
-
 try {
   world.afterEvents.playerLeave.subscribe((event) => {
     lastRenderedNameTags.delete(event.playerId);
-    if (!BOUNTY_ENABLED) return;
-    
-    const name = String(event.playerName || "").toLowerCase();
-    if (!name) return;
-    
-    const session = loadBountyColiseumSession();
-    if (session && (String(session.targetName || "").toLowerCase() === name || String(session.hunterName || "").toLowerCase() === name)) {
-      const reason = "Abandono de caza recompensas en coliseo. Ban temporal de 10 minutos.";
-      const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-      try {
-        console.warn(`[BAN_SYNC] {"name":"${event.playerName || name}","reason":"${reason}","expiresAt":${expiresAt}}`);
-      } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-      world.sendMessage(`§b§l[§3Caza§b§l]§r §c${event.playerName || name} §7recibió un ban temporal de §e10 minutos §7por abandonar la caza en coliseo.`);
-      endBounty(`§cLa caza sobre §e${session.targetName} §cse canceló por abandono de combate.`);
-    }
   });
 } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-// ============================================================================
-// RECEPCIÓN DE COLISEOS DESDE PROTECTION ADDON
-// ============================================================================
-try {
-  system.afterEvents.scriptEventReceive.subscribe((event) => {
-    if (event.id === "clans:sync_coliseums") {
-      try {
-        const payload = JSON.parse(event.message);
-        system.run(() => {
-          // No sobrescribir protecciones_db: pertenece al addon de protecciones
-          // y también contiene todos los terrenos privados. Conservamos este
-          // snapshot solo para la integración de clanes/coliseos.
-          globalThis.__sqlite_set_prop_v2__("clans_addon", "world", "clans_coliseum_zones_v1", JSON.stringify(payload.zones || []));
-          globalThis.__sqlite_set_prop_v2__("clans_addon", "world", "active_coliseum_id", payload.activeId || "");
-        });
-      } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-        console.warn("[Clans Addon] Error parseando sync de coliseos: " + e);
-      }
-    }
-  });
-} catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-  console.warn("[Clans Addon] Error registrando scriptEventReceive: " + e);
-}
-
-
-system.afterEvents.scriptEventReceive.subscribe((event) => {
-  if (event.id === "clans:bounty_death") {
-    if (!BOUNTY_ENABLED) return;
-    try {
-      const victimName = event.message.trim();
-      const state = loadBountyState();
-      const session = loadBountyColiseumSession();
-      if (!state.active || !session) return;
-      
-      const victimLower = victimName.toLowerCase();
-      const isTarget = session.targetName?.toLowerCase() === victimLower;
-      const isHunter = session.hunterName?.toLowerCase() === victimLower;
-      
-      if (isTarget || isHunter) {
-        const winnerName = isTarget ? session.hunterName : session.targetName;
-        const loserName = isTarget ? session.targetName : session.hunterName;
-        const winner = world.getAllPlayers().find(p => p.name.toLowerCase() === winnerName?.toLowerCase());
-        const loser = world.getAllPlayers().find(p => p.name.toLowerCase() === loserName?.toLowerCase());
-        
-        if (loser) {
-           loser.sendMessage("§b§l[§3Caza§b§l]§r §cHas sido derrotado. Conservas tus objetos.");
-        }
-        
-        if (isTarget && winner) {
-           const reward = Math.max(1, Math.floor(Number(state.reward) || BOUNTY_DEFAULT_REWARD));
-           if (payBountyReward(winner, reward)) {
-             endBounty(`§a${winner.name} §7ha cazado al objetivo §c${loserName}§7 en el coliseo y cobró §a$${reward}§7.`);
-           } else {
-             winner.sendMessage("§b§l[§3Caza§b§l]§r §cNo se pudo acreditar la recompensa. El evento no se marcó como pagado; contacta a un administrador.");
-             console.warn(`[Clans Addon] No se pudo pagar bounty de $${reward} a ${winner.name}.`);
-           }
-        } else if (isHunter) {
-           endBounty(`§eEl cazador §c${loserName} §efue derrotado por el objetivo §c${winnerName}§e.`);
-        }
-      }
-    } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-      console.warn("Error processing bounty_death: " + e);
-    }
-  }
-});
 
 // Anti-farm de banco: un jugador no debe poder colocar y romper el mismo bloque
 // para progresar misiones cooperativas e inflar la tesorería del clan. Se registran
