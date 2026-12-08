@@ -864,8 +864,39 @@ def style_boss_large(canvas: SafePixelCanvas, rel: str) -> str:
 # ==============================================================================
 # Familia 5: Acuáticos, artrópodos y fallback garantizado (100% cobertura)
 # ==============================================================================
+def style_spider(canvas: SafePixelCanvas) -> str:
+    """Regla UV dedicada para spider.tga y cave_spider.tga (64x32):
+    - Confina el diseño estrictamente a las islas UV reales de cabeza, cuello y abdomen
+      (nunca pinta zonas de fondo sin UV).
+    - Evita la región emisiva de ojos (x=39..48, y=12..16) y preserva alpha exacto."""
+    # Cabeza (8x8x8 en UV [32, 4]): cara superior (40..48, 4..12)
+    canvas.fill_rect(40, 4, 48, 11, red_dither)
+    canvas.fill_rect(40, 11, 48, 12, white_fur)
+    for px, py in ((43, 7), (44, 7), (43, 8), (44, 8)):
+        canvas.put(px, py, WHITE_PURE if (px + py) % 2 == 0 else WHITE_SHADE)
+    # Borde blanco en laterales/trasera de la cabeza (excluyendo cara frontal de ojos x=39..48)
+    canvas.fill_rect(32, 12, 39, 13, white_fur)
+    canvas.fill_rect(49, 12, 64, 13, white_fur)
+
+    # Cuello / body0 (6x6x6 en UV [0, 0]): bufanda festiva en laterales (0..24, 8..10) + cascabel
+    canvas.fill_rect(0, 8, 24, 10, scarf_pattern)
+    canvas.put(8, 10, GOLD_HI)
+    canvas.put(9, 10, GOLD_BRIGHT)
+    canvas.put(8, 11, GOLD_BRIGHT)
+    canvas.put(9, 11, GOLD_DARK)
+
+    # Abdomen / body1 (10x8x12 en UV [0, 12]): lazo festivo en la cara superior (12..22, 12..24)
+    canvas.fill_rect(16, 12, 18, 24, lambda x, y: ribbon_gold_red(x, y, center_x=16))
+    canvas.fill_rect(12, 17, 22, 19, lambda x, y: ribbon_gold_red(x, y, center_y=17))
+    draw_gift_bow(canvas, 17, 18, 2)
+    return "festive_spider_uv_safe"
+
+
 def style_fallback(canvas: SafePixelCanvas, rel: str) -> str:
+    low = rel.lower()
     w, h = canvas.w, canvas.h
+    if "spider" in low and w == 64 and h == 32:
+        return style_spider(canvas)
     bbox = canvas.opaque_bbox()
     if not bbox:
         return "empty_transparent_skipped"

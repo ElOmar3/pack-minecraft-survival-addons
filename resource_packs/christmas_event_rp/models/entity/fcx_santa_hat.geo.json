@@ -1,0 +1,131 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.fcx_santa_hat",
+        "texture_width": 64,
+        "texture_height": 32,
+        "visible_bounds_width": 2,
+        "visible_bounds_height": 2.5,
+        "visible_bounds_offset": [
+          0,
+          1.5,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "head",
+          "pivot": [
+            0,
+            24,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4.75,
+                29.8,
+                -4.75
+              ],
+              "size": [
+                9.5,
+                2.2,
+                9.5
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -4.0,
+                31.8,
+                -4.0
+              ],
+              "size": [
+                8,
+                3,
+                8
+              ],
+              "uv": [
+                0,
+                11
+              ]
+            },
+            {
+              "origin": [
+                -3.0,
+                34.4,
+                -2.5
+              ],
+              "size": [
+                6,
+                3,
+                6
+              ],
+              "pivot": [
+                0,
+                34.4,
+                0
+              ],
+              "rotation": [
+                -10,
+                0,
+                8
+              ],
+              "uv": [
+                0,
+                22
+              ]
+            },
+            {
+              "origin": [
+                -1.8,
+                36.8,
+                -0.5
+              ],
+              "size": [
+                4,
+                3,
+                4
+              ],
+              "pivot": [
+                0.5,
+                36.8,
+                1.5
+              ],
+              "rotation": [
+                -24,
+                0,
+                16
+              ],
+              "uv": [
+                36,
+                0
+              ]
+            },
+            {
+              "origin": [
+                0.3,
+                38.6,
+                2.2
+              ],
+              "size": [
+                3,
+                3,
+                3
+              ],
+              "uv": [
+                36,
+                11
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

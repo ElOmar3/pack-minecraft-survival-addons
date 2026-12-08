@@ -1,7 +1,7 @@
 {
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
-  "total_packs": 26,
+  "total_packs": 27,
   "packs": [
     {
       "order": 1,
@@ -283,6 +283,17 @@
       "folder": "server_boosters_addon",
       "name": "Server Boosters and Perks Addon",
       "uuid": "7e85984b-78c3-460c-81b0-abcd543543a7",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "order": 27,
+      "folder": "christmas_event_addon",
+      "name": "FCX Navidad — Evento y Recompensas",
+      "uuid": "b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7",
       "version": [
         1,
         0,

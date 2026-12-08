@@ -1,0 +1,22 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_christmas_gift.float_spin": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 180) * 1.5 + 1.5",
+            0
+          ],
+          "rotation": [
+            0,
+            "query.life_time * 36",
+            0
+          ]
+        }
+      }
+    }
+  }
+}
