@@ -4021,48 +4021,25 @@ function openConfirmBuy(player, listing) {
         buyerBalanceAfter: buyerBalance - activeListing.price,
         sellerBalanceAfter: sellerBalance + sellerProceeds
       };
-      if (!saveSubastas(db)) {
-        player.sendMessage("§b§l[§3Subastas§b§l]§r §cNo se pudo reservar la publicación.");
-        return;
-      }
 
       const chargedBuyer = setBalance(player, buyerBalance - activeListing.price);
       if (!chargedBuyer) {
         activeListing.status = "active";
         delete activeListing.transaction;
-        saveSubastas(db);
         player.sendMessage("§b§l[§3Subastas§b§l]§r §cNo se pudo descontar tu saldo. Intenta de nuevo.");
         return;
       }
       activeListing.transaction.phase = "buyer_charged";
-      if (!saveSubastas(db)) {
-        setBalance(player, buyerBalance);
-        activeListing.status = "active";
-        delete activeListing.transaction;
-        saveSubastas(db);
-        player.sendMessage("§b§l[§3Subastas§b§l]§r §cNo se pudo persistir el cobro. La compra fue revertida.");
-        return;
-      }
 
       const sellerPayment = creditAuctionSeller(activeListing.seller, sellerPlayer, sellerProceeds);
       if (!sellerPayment.ok) {
         setBalance(player, buyerBalance);
         activeListing.status = "active";
         delete activeListing.transaction;
-        saveSubastas(db);
         player.sendMessage("§b§l[§3Subastas§b§l]§r §cNo se pudo pagar al vendedor. La compra fue cancelada.");
         return;
       }
       activeListing.transaction.phase = "seller_paid";
-      if (!saveSubastas(db)) {
-        setBalance(player, buyerBalance);
-        rollbackAuctionSellerCredit(sellerPayment);
-        activeListing.status = "active";
-        delete activeListing.transaction;
-        saveSubastas(db);
-        player.sendMessage("§b§l[§3Subastas§b§l]§r §cNo se pudo persistir el pago. La compra fue revertida.");
-        return;
-      }
 
       // Entregar objeto
       const delivered = giveItemSafely(player, activeListing.typeId, activeListing.amount, activeListing.nameTag, activeListing.lore, activeListing.enchants, activeListing.potion, activeListing.legacyArrowData);
@@ -4077,18 +4054,13 @@ function openConfirmBuy(player, listing) {
       }
 
       activeListing.transaction.phase = "delivered";
-      if (!saveSubastas(db)) {
-        console.warn(`[Subastas] Compra ${activeListing.id} entregada, pero no se pudo persistir la fase final. El anuncio permanece reservado.`);
-        player.sendMessage("§b§l[§3Subastas§b§l]§r §eLa compra fue entregada, pero requiere revisión administrativa de persistencia.");
-        return;
-      }
 
       const saleFee = activeListing.price - sellerProceeds;
       if (saleFee > 0) {
         depositAuctionTaxToBank(saleFee, "Comisión Venta Subasta", player.name, `Comisión del 5% por compra de subasta a ${activeListing.seller}`);
       }
 
-      // Quitar de la base de datos
+      // Quitar de la base de datos con un único guardado consolidado
       db.splice(matchIdx, 1);
       if (!saveSubastas(db)) {
         console.warn(`[Subastas] Compra ${activeListing.id} entregada, pero el cierre no pudo persistirse. El anuncio permanece reservado y no puede recomprarse.`);

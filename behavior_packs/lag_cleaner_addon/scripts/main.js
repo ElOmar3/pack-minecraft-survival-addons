@@ -306,7 +306,9 @@ function limitFarmEntities() {
   const removed = { hostile: 0, item: 0 };
   for (const dimId of dimensions) {
     try {
-      const entities = world.getDimension(dimId).getEntities();
+      const entities = world.getDimension(dimId).getEntities({
+        excludeTypes: ["minecraft:player", "minecraft:xp_orb", "minecraft:villager", "minecraft:wandering_trader"]
+      });
       for (const entity of entities) {
         const category = entityLimitCategory(entity);
         if (!(category in limits)) continue;
@@ -409,12 +411,17 @@ function cleanGroundItems() {
       const items = dim.getEntities({ type: "minecraft:item" });
       
       for (const item of items) {
+        if (!item?.isValid) continue;
         // Las shulkers pueden contener inventario: nunca se eliminan al caer al suelo.
         if (isShulkerBoxItemEntity(item)) continue;
         if (isValuableGroundItem(item)) continue;
         if (isRecentDeathLoot(item)) continue;
-        item.remove();
-        totalRemoved++;
+        try {
+          item.remove();
+          totalRemoved++;
+        } catch (err) {
+          ErrorReporter.report(err, { addonId: "lag_cleaner_addon", moduleId: "main.js", operation: "removeGroundItem", category: "runtime" });
+        }
       }
     } catch (error) { ErrorReporter.report(error, { addonId: "lag_cleaner_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
       console.warn(`Error limpiando la dimensión ${dimId}: ${error}`);

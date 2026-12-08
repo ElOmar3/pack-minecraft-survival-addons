@@ -359,7 +359,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 
 const RTP_MIN_Y = -63;
 const RTP_MAX_SAFE_FLOOR_Y = 200;
-const RTP_CHUNK_LOAD_ATTEMPTS = 150; // 15 segundos (el sondeo se ejecuta cada 2 ticks)
+const RTP_CHUNK_LOAD_ATTEMPTS = 50; // 15 segundos (el sondeo se ejecuta cada 6 ticks)
 const RTP_HAZARDOUS_BLOCKS = new Set([
   "minecraft:lava", "minecraft:flowing_lava", "minecraft:magma", "minecraft:fire",
   "minecraft:soul_fire", "minecraft:cactus", "minecraft:campfire", "minecraft:soul_campfire",
@@ -391,16 +391,32 @@ function findSafeRtpPosition(dimension, x, z) {
   return undefined;
 }
 
+function clearRtpProtectionEffects(player) {
+  if (!player?.isValid) return;
+  for (const effectId of ["resistance", "slow_falling", "fire_resistance"]) {
+    try { player.removeEffect(effectId); } catch (e) {}
+  }
+}
+
+function applyRtpProtectionEffects(player) {
+  if (!player?.isValid) return;
+  try { player.addEffect("resistance", 100, { amplifier: 255, showParticles: false }); } catch (e) {}
+  try { player.addEffect("slow_falling", 100, { amplifier: 1, showParticles: false }); } catch (e) {}
+  try { player.addEffect("fire_resistance", 100, { amplifier: 1, showParticles: false }); } catch (e) {}
+}
+
 function handleRtp(player) {
   // Cooldown de RTP de 10 minutos
-  const lastRtp = globalThis.__sqlite_get_prop_v2__("newbie_addon", player, "last_rtp") || 0;
-  if (Date.now() - Number(lastRtp) < 10 * 60 * 1000) {
-    const remaining = Math.ceil((10 * 60 * 1000 - (Date.now() - Number(lastRtp))) / 60000);
+  const previousLastRtp = Number(globalThis.__sqlite_get_prop_v2__("newbie_addon", player, "last_rtp") || 0);
+  if (Date.now() - previousLastRtp < 10 * 60 * 1000) {
+    const remaining = Math.ceil((10 * 60 * 1000 - (Date.now() - previousLastRtp)) / 60000);
     player.sendMessage(`§cDebes esperar ${remaining} minutos para usar RTP de nuevo.`);
     return false;
   }
   
   system.run(() => {
+    if (!player || !player.isValid) return;
+    globalThis.__sqlite_set_prop_v2__("newbie_addon", player, "last_rtp", Date.now());
     player.sendMessage("§aBuscando una zona segura aleatoria... Por favor espera.");
     const origin = {
       location: { x: player.location.x, y: player.location.y, z: player.location.z },
@@ -408,28 +424,27 @@ function handleRtp(player) {
     };
     let finished = false;
 
-    const returnToOrigin = (message) => {
+    const returnToOrigin = (message, rollbackCooldown = true) => {
       if (finished) return;
       finished = true;
       if (!player || !player.isValid) return;
+      if (rollbackCooldown) {
+        try { globalThis.__sqlite_set_prop_v2__("newbie_addon", player, "last_rtp", previousLastRtp); } catch (e) {}
+      }
       try {
         player.teleport(origin.location, { dimension: origin.dimension });
       } catch (error) {
         ErrorReporter.report(error, { addonId: "newbie_addon", moduleId: "main.js", operation: "rtp-return-origin", category: "runtime" });
       }
       try {
-        player.runCommand("effect @s resistance 0");
-        player.runCommand("effect @s slow_falling 0");
-        player.runCommand("effect @s fire_resistance 0");
+        clearRtpProtectionEffects(player);
         player.sendMessage(message);
       } catch (e) {}
     };
     
     try {
-      // Protección mientras se genera y valida el destino; nunca dejamos al jugador caer.
-      player.runCommand("effect @s resistance 60 255 true");
-      player.runCommand("effect @s slow_falling 60 1 true");
-      player.runCommand("effect @s fire_resistance 60 1 true");
+      // Protección corta renovable mientras se genera y valida el destino.
+      applyRtpProtectionEffects(player);
       // maxHeight evita que el propio comando deje al jugador en Y=300 mientras carga terreno.
       player.runCommand("spreadplayers 0 0 1000 5000 @s 200");
       
@@ -439,6 +454,10 @@ function handleRtp(player) {
         if (!player || !player.isValid) {
           system.clearRun(checkInterval);
           return;
+        }
+        // Renovar protección corta mientras dure la búsqueda (~5s por ciclo)
+        if (attempts % 10 === 0) {
+          applyRtpProtectionEffects(player);
         }
         try {
           const pos = player.location;
@@ -457,21 +476,18 @@ function handleRtp(player) {
 
           system.clearRun(checkInterval);
           player.teleport(safePosition, { dimension });
-          globalThis.__sqlite_set_prop_v2__("newbie_addon", player, "last_rtp", Date.now());
           finished = true;
-          player.runCommand("effect @s resistance 0");
-          player.runCommand("effect @s slow_falling 0");
-          player.runCommand("effect @s fire_resistance 0");
+          clearRtpProtectionEffects(player);
           player.sendMessage("§a¡Has sido teletransportado aleatoriamente de forma segura!");
         } catch (e) {
-          // Si el chunk no carga en tres segundos, se revierte el teletransporte.
+          // Si el chunk no carga en 15 segundos, se revierte el teletransporte.
           if (attempts >= RTP_CHUNK_LOAD_ATTEMPTS) {
             system.clearRun(checkInterval);
             console.warn(`[RTP] destino no cargó player=${player.name} attempts=${attempts}`);
             returnToOrigin("§cEl destino RTP no pudo validarse. Permaneces en tu ubicación anterior.");
           }
         }
-      }, 2);
+      }, 6);
       
     } catch (e) {
       player.sendMessage("§cError al ejecutar RTP. Puede que el mundo no esté generado ahí.");

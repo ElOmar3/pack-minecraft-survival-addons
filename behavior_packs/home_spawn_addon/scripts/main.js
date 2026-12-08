@@ -1957,21 +1957,11 @@ async function handleCommand(player, command, args) {
     const loc = player.location;
     let count = 0;
     
-    for (const entity of player.dimension.getEntities()) {
+    for (const entity of player.dimension.getEntities({ location: loc, maxDistance: radius, tags: ["npc_interactivo"] })) {
       try {
         if (!entity.isValid) continue;
-        if (entity.hasTag("npc_interactivo")) {
-          const entLoc = entity.location;
-          const dx = entLoc.x - loc.x;
-          const dy = entLoc.y - loc.y;
-          const dz = entLoc.z - loc.z;
-          const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-          
-          if (dist <= radius) {
-            entity.remove();
-            count++;
-          }
-        }
+        entity.remove();
+        count++;
       } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
     }
     
@@ -2366,7 +2356,7 @@ function openDupeMachineGUI(player, target) {
       .title("§d§lReplicador Decorativo")
       .body("§cNo tienes ningún objeto en tu mano principal.\n\n§7Sostén una decoración permitida antes de usar la máquina.")
       .button("❌ Cerrar");
-    form.show(player).catch(() => {});
+    safeShowForm(player, form, () => {});
     return;
   }
 
@@ -2375,7 +2365,7 @@ function openDupeMachineGUI(player, target) {
       .title("§d§lReplicador Decorativo")
       .body("§cEste objeto no se puede replicar.\n\n§7Solo se admiten decoraciones simples sin nombre, lore, encantamientos, propiedades, contenido ni metadata personalizada.")
       .button("❌ Cerrar");
-    form.show(player).catch(() => {});
+    safeShowForm(player, form, () => {});
     return;
   }
 
@@ -4743,7 +4733,7 @@ system.runInterval(() => {
       }
     }
   }
-}, 20);
+}, 60);
 
 // Limpiar memoria al desconectarse el jugador
 world.afterEvents.playerLeave.subscribe((event) => {

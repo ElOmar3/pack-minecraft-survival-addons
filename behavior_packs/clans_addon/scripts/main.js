@@ -394,22 +394,47 @@ function isForbiddenClanName(name) {
 }
 
 // Auxiliares de persistencia
+let clansCache = null;
+let clansDirty = false;
+
 function loadClansData() {
+  if (clansCache !== null) return clansCache;
   try {
-    return loadCachedJson("clans_db", {});
+    clansCache = loadCachedJson("clans_db", {});
+    return clansCache;
   } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn("Error al cargar la base de datos de clanes: " + e);
     return {};
   }
 }
 
-function saveClansData(data) {
+function saveClansData(data, options = {}) {
+  clansCache = data;
+  if (options?.defer) {
+    clansDirty = true;
+    return;
+  }
+  clansDirty = false;
   try {
     saveCachedJson("clans_db", data);
   } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn("Error al guardar la base de datos de clanes: " + e);
   }
 }
+
+function flushClansData() {
+  if (!clansDirty || clansCache === null) return;
+  clansDirty = false;
+  try {
+    saveCachedJson("clans_db", clansCache);
+  } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "flushClansData", category: "runtime" });
+    console.warn("Error al volcar la base de datos de clanes: " + e);
+  }
+}
+
+system.runInterval(() => {
+  flushClansData();
+}, 160);
 
 // Sanea clanes creados antes de la política actual sin editar LevelDB fuera de BDS.
 function dissolveForbiddenClans() {
@@ -2304,7 +2329,7 @@ system.runInterval(() => {
   } catch (err) { ErrorReporter.report(err, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     // Silenciar errores en ejecución periódica
   }
-}, 20); // Cada 1 segundo; evita reescrituras redundantes
+}, 40); // Cada 2 segundos; evita reescrituras redundantes
 
 
 // Bucle periódico para revelar las coordenadas y partículas del objetivo de cazarecompensas
@@ -2670,7 +2695,7 @@ try {
           completeClanQuest(clanKey, clan, player);
         } else {
           db[clanKey] = clan;
-          saveClansData(db);
+          saveClansData(db, { defer: true });
           announceClanQuestProgress(clan, clan.quest.progress, clan.quest.target);
         }
       }
@@ -2745,7 +2770,7 @@ try {
           completeClanQuest(clanKey, clan, killer);
         } else {
           db[clanKey] = clan;
-          saveClansData(db);
+          saveClansData(db, { defer: true });
           announceClanQuestProgress(clan, clan.quest.progress, clan.quest.target);
         }
       }

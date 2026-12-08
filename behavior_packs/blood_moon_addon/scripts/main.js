@@ -502,53 +502,50 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
 // 6. INTELIGENCIA DE COMBATE: SALTO AGRESIVO (LEAP AI) PARA ZOMBIS
 system.runInterval(() => {
   if (!isBloodMoonActive()) return;
-  
+
   try {
     const overworld = world.getDimension("overworld");
-    const zombies = overworld.getEntities({ type: "minecraft:zombie" });
-    
-    for (const zombie of zombies) {
-      if (!zombie.isValid) continue;
-      
+    const players = overworld.getPlayers();
+    if (!players.length) return;
+    const processedZombies = new Set();
+
+    for (const player of players) {
+      if (!player?.isValid) continue;
       try {
-        // Encontrar al jugador más cercano dentro de 8 bloques
-        const players = overworld.getPlayers({
-          location: zombie.location,
-          maxDistance: 8
+        const nearbyZombies = overworld.getEntities({
+          type: "minecraft:zombie",
+          location: player.location,
+          maxDistance: 12
         });
-        
-        if (players.length > 0) {
-          const target = players[0];
-          const distSq = Math.pow(target.location.x - zombie.location.x, 2) +
-                         Math.pow(target.location.z - zombie.location.z, 2);
-          const dist = Math.sqrt(distSq);
-          
-          // Si el jugador está entre 3 y 7 bloques (rango de salto/acercamiento)
-          if (dist >= 3 && dist <= 7) {
-            const dx = target.location.x - zombie.location.x;
-            const dz = target.location.z - zombie.location.z;
-            const length = Math.sqrt(dx*dx + dz*dz);
-            
-            if (length > 0) {
-              const vx = (dx / length) * 0.45;
-              const vz = (dz / length) * 0.45;
-              
+        for (const zombie of nearbyZombies) {
+          if (!zombie?.isValid || processedZombies.has(zombie.id)) continue;
+          processedZombies.add(zombie.id);
+          try {
+            const dx = player.location.x - zombie.location.x;
+            const dz = player.location.z - zombie.location.z;
+            const dist = Math.hypot(dx, dz);
+
+            // Si el jugador está entre 3 y 7 bloques (rango de salto/acercamiento)
+            if (dist >= 3 && dist <= 7 && dist > 0) {
+              const vx = (dx / dist) * 0.45;
+              const vz = (dz / dist) * 0.45;
+
               // Aplicar impulso hacia adelante y un poco hacia arriba para saltar obstáculos/huecos
               zombie.applyImpulse({ x: vx, y: 0.35, z: vz });
-              
+
               // Sonido de ataque/gruñido rápido
               try {
                 overworld.playSound("mob.zombie.say", zombie.location, { pitch: 1.15, volume: 0.4 });
               } catch (soundErr) {}
             }
-          }
+          } catch (innerErr) {}
         }
-      } catch (innerErr) {}
+      } catch (playerErr) {}
     }
   } catch (e) {
     // Evitar que errores generales del motor rompan el bucle
   }
-}, 20);
+}, 40);
 
 // 7. ATAQUE IGNEO CARMESÍ: Mobs prenden fuego a jugadores al golpear
 try {

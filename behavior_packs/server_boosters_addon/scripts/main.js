@@ -250,11 +250,35 @@ function getSharedExtraZones(player) {
   }
 }
 
+const sharedScoreboardCache = new Map();
+
+function getPlayerScoreboardCache(player) {
+  const key = player?.id || player?.name;
+  if (!key) return null;
+  let entry = sharedScoreboardCache.get(key);
+  if (!entry) {
+    entry = { extraZones: undefined, extraHomes: undefined, homeLocations: new Map() };
+    sharedScoreboardCache.set(key, entry);
+  }
+  return entry;
+}
+
+try {
+  world.afterEvents.playerLeave.subscribe((event) => {
+    if (event?.playerId) sharedScoreboardCache.delete(event.playerId);
+    if (event?.playerName) sharedScoreboardCache.delete(event.playerName);
+  });
+} catch (e) {}
+
 function setSharedExtraZones(player, value) {
+  const normalized = Math.max(0, Math.min(3, Math.floor(Number(value) || 0)));
+  const cache = getPlayerScoreboardCache(player);
+  if (cache && cache.extraZones === normalized) return true;
   try {
     const objective = world.scoreboard.getObjective(EXTRA_ZONES_SHARED_OBJECTIVE)
       || world.scoreboard.addObjective(EXTRA_ZONES_SHARED_OBJECTIVE, "Terrenos extra");
-    objective.setScore(player, Math.max(0, Math.min(3, Math.floor(Number(value) || 0))));
+    objective.setScore(player, normalized);
+    if (cache) cache.extraZones = normalized;
     return true;
   } catch (e) {
     console.warn(`[Potenciadores] No se pudo sincronizar terrenos extra de ${player?.name}: ${e}`);
@@ -271,22 +295,33 @@ function getSharedExtraHomes(player) {
 }
 
 function setSharedExtraHomes(player, value) {
+  const normalized = Math.max(0, Math.min(5, Math.floor(Number(value) || 0)));
+  const cache = getPlayerScoreboardCache(player);
+  if (cache && cache.extraHomes === normalized) return true;
   try {
     const objective = world.scoreboard.getObjective(EXTRA_HOMES_SHARED_OBJECTIVE)
       || world.scoreboard.addObjective(EXTRA_HOMES_SHARED_OBJECTIVE, "Casas extra");
-    objective.setScore(player, Math.max(0, Math.min(5, Math.floor(Number(value) || 0))));
+    objective.setScore(player, normalized);
+    if (cache) cache.extraHomes = normalized;
     return true;
   } catch (e) { return false; }
 }
 
 function setSharedExtraHomeLocation(player, slot, location, dimensionId) {
   const dimensionCode = dimensionId === "minecraft:nether" ? 1 : dimensionId === "minecraft:the_end" ? 2 : 0;
+  const fx = Math.floor(location.x);
+  const fy = Math.floor(location.y);
+  const fz = Math.floor(location.z);
+  const sig = `${fx}:${fy}:${fz}:${dimensionCode}`;
+  const cache = getPlayerScoreboardCache(player);
+  if (cache && cache.homeLocations.get(slot) === sig) return true;
   try {
-    for (const [field, value] of Object.entries({ x: Math.floor(location.x), y: Math.floor(location.y), z: Math.floor(location.z), d: dimensionCode, s: 1 })) {
+    for (const [field, value] of Object.entries({ x: fx, y: fy, z: fz, d: dimensionCode, s: 1 })) {
       const name = `xhome_${slot}_${field}`;
       const objective = world.scoreboard.getObjective(name) || world.scoreboard.addObjective(name, name);
       objective.setScore(player, value);
     }
+    if (cache) cache.homeLocations.set(slot, sig);
     return true;
   } catch (e) { return false; }
 }
@@ -610,34 +645,34 @@ system.runInterval(() => {
     }
     // 1. Efecto global de velocidad
     if (globalBoosters.speed.active && receivesBooster(player, "speed")) {
-      try { player.runCommand("effect @s speed 5 0 true"); } catch (e) {}
+      try { player.addEffect("speed", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     // 2. Efecto global de regeneración
     if (globalBoosters.regen.active && receivesBooster(player, "regen")) {
-      try { player.runCommand("effect @s regeneration 5 0 true"); } catch (e) {}
+      try { player.addEffect("regeneration", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     // 3. Prisa Minera global
     if (globalBoosters.haste.active && receivesBooster(player, "haste")) {
-      try { player.runCommand("effect @s haste 5 0 true"); } catch (e) {}
+      try { player.addEffect("haste", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     // 4. Resistencia global
     if (globalBoosters.resistance.active && receivesBooster(player, "resistance")) {
-      try { player.runCommand("effect @s resistance 5 0 true"); } catch (e) {}
+      try { player.addEffect("resistance", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     // 5. Visión nocturna global
     if (globalBoosters.nightvision.active && receivesBooster(player, "nightvision")) {
-      try { player.runCommand("effect @s night_vision 15 0 true"); } catch (e) {}
+      try { player.addEffect("night_vision", 300, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
 
     // 6. Mejoras personales permanentes
     if (getBoosterProp(player, "perm_speed") === true) {
-      try { player.runCommand("effect @s speed 5 0 true"); } catch (e) {}
+      try { player.addEffect("speed", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     if (getBoosterProp(player, "perm_haste") === true) {
-      try { player.runCommand("effect @s haste 5 0 true"); } catch (e) {}
+      try { player.addEffect("haste", 100, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
     if (getBoosterProp(player, "perm_nightvision") === true) {
-      try { player.runCommand("effect @s night_vision 15 0 true"); } catch (e) {}
+      try { player.addEffect("night_vision", 300, { amplifier: 0, showParticles: false }); } catch (e) {}
     }
   }
 }, 40); // Cada 2 segundos (40 ticks)
@@ -950,10 +985,19 @@ function openPersonalPerksMenu(player) {
     }
 
     const bal = getPlayerMoney(player);
+    const liveExtraHomes = Math.max(Math.floor(Number(getBoosterProp(player, "extra_homes") ?? 0) || 0), getSharedExtraHomes(player));
+    const liveExtraZones = Math.max(
+      Math.max(0, Math.floor(Number(getBoosterProp(player, "extra_zones") ?? 0) || 0)),
+      getRegisteredExtraZones(player),
+      getSharedExtraZones(player)
+    );
+    const liveHasSpeed = getBoosterProp(player, "perm_speed") === true;
+    const liveHasHaste = getBoosterProp(player, "perm_haste") === true;
+    const liveHasNV = getBoosterProp(player, "perm_nightvision") === true;
 
     switch (response.selection) {
       case 0: { // Casa extra
-        if (currentExtraHomes >= 5) {
+        if (liveExtraHomes >= 5) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cYa tienes el límite máximo de ranuras de casa adicionales.");
           return;
         }
@@ -965,22 +1009,22 @@ function openPersonalPerksMenu(player) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo procesar el cobro.");
           return;
         }
-        if (!setBoosterProp(player, "extra_homes", currentExtraHomes + 1)) {
+        if (!setBoosterProp(player, "extra_homes", liveExtraHomes + 1)) {
           addPlayerMoney(player, 25000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo guardar la ranura de casa. Se devolvió tu dinero.");
           return;
         }
-        if (!setSharedExtraHomes(player, currentExtraHomes + 1)) {
-          setBoosterProp(player, "extra_homes", currentExtraHomes);
+        if (!setSharedExtraHomes(player, liveExtraHomes + 1)) {
+          setBoosterProp(player, "extra_homes", liveExtraHomes);
           addPlayerMoney(player, 25000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo registrar la casa extra. Se devolvió tu dinero.");
           return;
         }
-        player.sendMessage(`§b§l[§3Mejoras§b§l]§r §aHas comprado una ranura de casa extra. Ahora tienes ${currentExtraHomes + 1} adicionales.`);
+        player.sendMessage(`§b§l[§3Mejoras§b§l]§r §aHas comprado una ranura de casa extra. Ahora tienes ${liveExtraHomes + 1} adicionales.`);
         break;
       }
       case 1: { // Zona extra
-        if (currentExtraZones >= 3) {
+        if (liveExtraZones >= 3) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cYa tienes el límite máximo de terrenos adicionales.");
           return;
         }
@@ -992,16 +1036,16 @@ function openPersonalPerksMenu(player) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo procesar el cobro.");
           return;
         }
-        if (!persistExtraZones(player, currentExtraZones + 1)) {
+        if (!persistExtraZones(player, liveExtraZones + 1)) {
           addPlayerMoney(player, 40000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo registrar el terreno extra. Se devolvió tu dinero.");
           return;
         }
-        player.sendMessage(`§b§l[§3Mejoras§b§l]§r §aHas comprado un terreno de protección adicional. Ahora puedes proteger hasta ${1 + currentExtraZones + 1} bases.`);
+        player.sendMessage(`§b§l[§3Mejoras§b§l]§r §aHas comprado un terreno de protección adicional. Ahora puedes proteger hasta ${1 + liveExtraZones + 1} bases.`);
         break;
       }
       case 2: { // Velocidad
-        if (hasSpeed) {
+        if (liveHasSpeed) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cYa tienes esta mejora permanente.");
           return;
         }
@@ -1018,7 +1062,7 @@ function openPersonalPerksMenu(player) {
         break;
       }
       case 3: { // Prisa
-        if (hasHaste) {
+        if (liveHasHaste) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cYa tienes esta mejora permanente.");
           return;
         }
@@ -1035,7 +1079,7 @@ function openPersonalPerksMenu(player) {
         break;
       }
       case 4: { // Night vision
-        if (hasNV) {
+        if (liveHasNV) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cYa tienes esta mejora permanente.");
           return;
         }
@@ -1069,7 +1113,10 @@ function openExtraHomesMenu(player) {
       .title("🏠 Casas Adicionales")
       .body("§cNo tienes ranuras de casa adicionales compradas. Adquiérelas en el menú de Mejoras Personales.")
       .button("🔙 Volver");
-    form.show(player).then(() => openBoostersMenu(player)).catch(() => {});
+    form.show(player).then((response) => {
+      if (response.canceled) return;
+      openBoostersMenu(player);
+    }).catch(() => {});
     return;
   }
 

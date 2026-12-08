@@ -1,5 +1,5 @@
 import { ErrorReporter } from "./ErrorReporter.js";
-import { CommandPermissionLevel, CustomCommandStatus, PlayerPermissionLevel, world, system } from "@minecraft/server";
+import { CommandPermissionLevel, CustomCommandStatus, GameMode, PlayerPermissionLevel, world, system } from "@minecraft/server";
 
 
 
@@ -255,6 +255,7 @@ function cycleSpectator(spectator) {
 
   // Teletransportar al espectador después de que comience el fade
   system.runTimeout(() => {
+    if (!spectator?.isValid || !target?.isValid) return;
     try {
       spectator.teleport(target.location, {
         dimension: target.dimension,
@@ -270,17 +271,23 @@ function cycleSpectator(spectator) {
 function startSpectating(player) {
   if (activeSpectators.has(player.name)) return;
 
-  // Guardamos su estado original (por defecto lo devolvemos a survival)
+  let originalGameMode = GameMode.Survival;
+  try {
+    originalGameMode = player.getGameMode();
+  } catch (e) {}
+
+  // Guardamos su estado original (incluyendo su modo de juego previo)
   const state = {
     originalPosition: { x: player.location.x, y: player.location.y, z: player.location.z },
-    originalDimension: player.dimension
+    originalDimension: player.dimension,
+    originalGameMode
   };
 
   activeSpectators.set(player.name, state);
 
   // Cambiar a modo espectador
   try {
-    player.runCommand("gamemode spectator");
+    player.setGameMode(GameMode.Spectator);
     player.sendMessage("§b§l[§3Cámara§b§l]§r §aModo cámara automática activado. Usa §e/s:camara§a para salir.");
   } catch (e) { ErrorReporter.report(e, { addonId: "camera_follower_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     player.sendMessage("§b§l[§3Cámara§b§l]§r §cError al cambiar a modo espectador.");
@@ -313,10 +320,11 @@ function stopSpectating(player) {
   }
 
   activeSpectators.delete(player.name);
+  if (!player?.isValid) return;
 
-  // Restaurar gamemode a survival por defecto
+  // Restaurar modo de juego original
   try {
-    player.runCommand("gamemode survival");
+    player.setGameMode(state.originalGameMode ?? GameMode.Survival);
   } catch (e) { ErrorReporter.report(e, { addonId: "camera_follower_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 
   // Restaurar posición

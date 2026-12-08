@@ -480,6 +480,7 @@ for (const quest of QUESTS) {
   }
 }
 
+const MAX_PLACED_BLOCK_BUCKET_CACHE = 256;
 const placedBlockBucketCache = new Map();
 const NON_PLAYER_PLACED_BREAK_TARGETS = new Set([
   "minecraft:coal_ore",
@@ -565,7 +566,12 @@ function disablePlacedBlockTracking(operation, error) {
 }
 
 function loadPlacedBlockBucket(key) {
-  if (placedBlockBucketCache.has(key)) return placedBlockBucketCache.get(key);
+  if (placedBlockBucketCache.has(key)) {
+    const existing = placedBlockBucketCache.get(key);
+    placedBlockBucketCache.delete(key);
+    placedBlockBucketCache.set(key, existing);
+    return existing;
+  }
   try {
     const raw = globalThis.__sqlite_get_prop_v2__("quests_addon", "world", key);
     const parsed = raw ? globalThis.__sqlite_read_json_v3__(raw) : {};
@@ -578,11 +584,19 @@ function loadPlacedBlockBucket(key) {
       overflow: parsed.overflow === true,
       positions: new Set(Array.isArray(parsed.positions) ? parsed.positions.map(String) : [])
     };
+    if (placedBlockBucketCache.size >= MAX_PLACED_BLOCK_BUCKET_CACHE) {
+      const oldestKey = placedBlockBucketCache.keys().next().value;
+      if (oldestKey !== undefined) placedBlockBucketCache.delete(oldestKey);
+    }
     placedBlockBucketCache.set(key, bucket);
     return bucket;
   } catch (e) {
     disablePlacedBlockTracking("loadPlacedBlockBucket", e);
     const bucket = { overflow: true, positions: new Set() };
+    if (placedBlockBucketCache.size >= MAX_PLACED_BLOCK_BUCKET_CACHE) {
+      const oldestKey = placedBlockBucketCache.keys().next().value;
+      if (oldestKey !== undefined) placedBlockBucketCache.delete(oldestKey);
+    }
     placedBlockBucketCache.set(key, bucket);
     return bucket;
   }
@@ -590,6 +604,14 @@ function loadPlacedBlockBucket(key) {
 
 function savePlacedBlockBucket(key, bucket) {
   try {
+    if (!bucket.overflow && bucket.positions.size === 0) {
+      globalThis.__sqlite_set_prop_v2__("quests_addon", "world", key, "");
+      if (String(globalThis.__sqlite_get_prop_v2__("quests_addon", "world", key) ?? "") !== "") {
+        throw new Error("La limpieza del bucket de bloques no coincide.");
+      }
+      placedBlockBucketCache.delete(key);
+      return true;
+    }
     const serialized = JSON.stringify({
       overflow: bucket.overflow === true,
       positions: [...bucket.positions]
@@ -1094,36 +1116,39 @@ try {
 function openQuestsMenu(player) {
   const progress = getQuestsProgress(player);
   let completedCount = 0;
-  
+
   QUESTS.forEach(q => {
     if ((progress[q.id] ?? 0) >= q.required) {
       completedCount++;
     }
   });
-  
-  const categorySummaries = QUEST_CATEGORIES.map((category) => {
+
+  const categoriesWithQuests = QUEST_CATEGORIES.map((category) => {
     const quests = QUESTS.filter((quest) => getQuestCategory(quest).id === category.id);
     if (quests.length === 0) return null;
     const completed = quests.filter((quest) => (progress[quest.id] ?? 0) >= quest.required).length;
-    return `§7${category.name}: §e${completed}§7/§e${quests.length}`;
-  }).filter(Boolean).join("\n");
+    return { category, quests, completed };
+  }).filter(Boolean);
+
+  const categorySummaries = categoriesWithQuests
+    .map(({ category, quests, completed }) => `§7${category.name}: §e${completed}§7/§e${quests.length}`)
+    .join("\n");
 
   const form = new ActionFormData()
     .title("§9§lMisiones Secundarias")
-    .body(`Progreso General: §e${completedCount} / ${QUESTS.length} completadas§r\n\n${categorySummaries}\n\n§7Haz clic en cualquier misión para ver los detalles y las recompensas:`);
-  
+    .body(`Progreso General: §e${completedCount} / ${QUESTS.length} completadas§r\n\n${categorySummaries}\n\n§7Selecciona una categoría para ver sus misiones y recompensas:`);
+
   // Botón de ayuda/guía
   form.button("❔ ¿Cómo funciona? / Guía");
 
-  QUESTS.forEach(q => {
-    const current = progress[q.id] ?? 0;
-    const isCompleted = current >= q.required;
-    const prefix = isCompleted ? "§a[✅] " : "§6[⏳] ";
-    const bar = isCompleted ? "§aCompletada" : `§7(${current}/${q.required})`;
-    form.button(`${prefix}${q.title}\n${bar}`);
-  });
+  for (const entry of categoriesWithQuests) {
+    const allDone = entry.completed >= entry.quests.length;
+    const prefix = allDone ? "§a[✅] " : "§6[📂] ";
+    const status = allDone ? "§aCompletadas" : `§e${entry.completed}§7/§e${entry.quests.length} completadas`;
+    form.button(`${prefix}${entry.category.name}\n${status}`);
+  }
   form.button("❌ Salir");
-  
+
   safeOpenForm(player, form, (response) => {
     const idx = response.selection;
     if (idx === undefined) return;
@@ -1133,10 +1158,48 @@ function openQuestsMenu(player) {
       return;
     }
 
-    if (idx === QUESTS.length + 1) return; // botón de salir
-    
-    const selectedQuest = QUESTS[idx - 1];
-    openQuestDetail(player, selectedQuest);
+    if (idx === categoriesWithQuests.length + 1) return; // botón de salir
+
+    const selectedEntry = categoriesWithQuests[idx - 1];
+    if (selectedEntry) {
+      openQuestsCategoryMenu(player, selectedEntry.category);
+    }
+  });
+}
+
+function openQuestsCategoryMenu(player, category) {
+  const progress = getQuestsProgress(player);
+  const quests = QUESTS.filter((quest) => getQuestCategory(quest).id === category.id);
+  const completedCount = quests.filter((quest) => (progress[quest.id] ?? 0) >= quest.required).length;
+
+  const form = new ActionFormData()
+    .title(`§9§lMisiones: ${category.name}`)
+    .body(`§7Categoría: §e${category.name} §7(§e${completedCount}§7/§e${quests.length}§7 completadas)\n§7Haz clic en cualquier misión para ver los detalles y las recompensas:`);
+
+  for (const q of quests) {
+    const current = progress[q.id] ?? 0;
+    const isCompleted = current >= q.required;
+    const prefix = isCompleted ? "§a[✅] " : "§6[⏳] ";
+    const bar = isCompleted ? "§aCompletada" : `§7(${current}/${q.required})`;
+    form.button(`${prefix}${q.title}\n${bar}`);
+  }
+  form.button("🔙 Volver a Categorías");
+  form.button("❌ Salir");
+
+  safeOpenForm(player, form, (response) => {
+    const idx = response.selection;
+    if (idx === undefined) return;
+
+    if (idx === quests.length) {
+      openQuestsMenu(player);
+      return;
+    }
+    if (idx === quests.length + 1) return;
+
+    const selectedQuest = quests[idx];
+    if (selectedQuest) {
+      openQuestDetail(player, selectedQuest, category);
+    }
   });
 }
 
@@ -1163,7 +1226,7 @@ function openQuestsTutorial(player) {
   });
 }
 
-function openQuestDetail(player, quest) {
+function openQuestDetail(player, quest, category = null) {
   const progress = getQuestsProgress(player);
   const current = progress[quest.id] ?? 0;
   const isCompleted = current >= quest.required;
@@ -1202,7 +1265,11 @@ function openQuestDetail(player, quest) {
     }
     const backButton = rewardPending ? 1 : 0;
     if (response.selection === backButton) {
-      openQuestsMenu(player);
+      if (category) {
+        openQuestsCategoryMenu(player, category);
+      } else {
+        openQuestsMenu(player);
+      }
     }
   });
 }

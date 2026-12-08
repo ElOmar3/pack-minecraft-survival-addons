@@ -821,6 +821,57 @@ function spawnWave(waveNum, info = getLoadedSpawnLocation()) {
   return true;
 }
 
+const APOCALYPSE_SPAWN_BATCH_SIZE = 6;
+const APOCALYPSE_SPAWN_BATCH_TICKS = 3;
+const apocalypseSpawnQueue = [];
+let apocalypseSpawnBatchRunId = null;
+
+function clearApocalypseSpawnQueue() {
+  apocalypseSpawnQueue.length = 0;
+  if (apocalypseSpawnBatchRunId !== null) {
+    try { system.clearRun(apocalypseSpawnBatchRunId); } catch (e) {}
+    apocalypseSpawnBatchRunId = null;
+  }
+}
+
+function spawnQueuedApocalypseZombie(task) {
+  const { waveNum, candidate, center, dimension } = task;
+  const spawnLocation = getSpawnCandidate(dimension, candidate, center);
+  if (!spawnLocation) return false;
+  const zombie = dimension.spawnEntity("minecraft:zombie", spawnLocation);
+  zombie.addTag(APOCALYPSE_MOB_TAG);
+  zombie.nameTag = `§2§lZombi del Apocalipsis §7[Ola ${waveNum}]`;
+  equipApocalypseZombie(zombie);
+  zombie.addEffect("health_boost", 20 * 60 * 30, { amplifier: Math.min(3, waveNum - 1) });
+  zombie.addEffect("speed", 20 * 60 * 30, { amplifier: waveNum >= 4 ? 1 : 0 });
+  if (waveNum >= 3) zombie.addEffect("strength", 20 * 60 * 30, { amplifier: waveNum >= 5 ? 2 : 1 });
+  return true;
+}
+
+function processApocalypseSpawnQueueBatch() {
+  if (!activeApocalypse.active || apocalypseSpawnQueue.length === 0) {
+    clearApocalypseSpawnQueue();
+    return;
+  }
+  const hasValidPlayer = world.getAllPlayers().some((p) => p?.isValid);
+  if (!hasValidPlayer) return;
+
+  let processed = 0;
+  while (processed < APOCALYPSE_SPAWN_BATCH_SIZE && apocalypseSpawnQueue.length > 0) {
+    const task = apocalypseSpawnQueue.shift();
+    processed++;
+    try {
+      spawnQueuedApocalypseZombie(task);
+    } catch (error) {
+      reportRuntimeError(error);
+      console.warn(`[Apocalipsis] Error al invocar zombi: ${error}`);
+    }
+  }
+  if (apocalypseSpawnQueue.length === 0) {
+    clearApocalypseSpawnQueue();
+  }
+}
+
 function spawnApocalypseWave(waveNum, info = getLoadedSpawnLocation()) {
   if (!info) {
     if (!activeApocalypse.waitingForLoadedSpawn) console.warn("[Apocalipsis] Spawn no cargado; no se invocan zombis hasta que el chunk esté cargado.");
@@ -828,6 +879,7 @@ function spawnApocalypseWave(waveNum, info = getLoadedSpawnLocation()) {
     return false;
   }
 
+  clearApocalypseSpawnQueue();
   activeApocalypse.waitingForLoadedSpawn = false;
   const onlineCount = world.getAllPlayers().length;
   const scaleMultiplier = Math.max(1, Math.min(2.5, 1 + (onlineCount - 1) * 0.12));
@@ -861,34 +913,38 @@ function spawnApocalypseWave(waveNum, info = getLoadedSpawnLocation()) {
       }
     } catch (e) {}
   }
+  const center = { x: info.location.x, y: info.location.y, z: info.location.z };
   for (let i = 0; i < count; i++) {
     const angle = (i * 2 * Math.PI) / count;
     const radius = 10 + Math.floor(i / 12) * 3;
     const candidate = { x: info.location.x + Math.cos(angle) * radius, y: info.location.y, z: info.location.z + Math.sin(angle) * radius };
+    apocalypseSpawnQueue.push({ waveNum, candidate, center, dimension: info.dimension });
+  }
+
+  let initialAttempts = 0;
+  while (spawned < APOCALYPSE_SPAWN_BATCH_SIZE && initialAttempts < APOCALYPSE_SPAWN_BATCH_SIZE * 2 && apocalypseSpawnQueue.length > 0) {
+    const task = apocalypseSpawnQueue.shift();
+    initialAttempts++;
     try {
-      const spawnLocation = getSpawnCandidate(info.dimension, candidate, info.location);
-      if (!spawnLocation) continue;
-      const zombie = info.dimension.spawnEntity("minecraft:zombie", spawnLocation);
-      zombie.addTag(APOCALYPSE_MOB_TAG);
-      zombie.nameTag = `§2§lZombi del Apocalipsis §7[Ola ${waveNum}]`;
-      equipApocalypseZombie(zombie);
-      zombie.addEffect("health_boost", 20 * 60 * 30, { amplifier: Math.min(3, waveNum - 1) });
-      zombie.addEffect("speed", 20 * 60 * 30, { amplifier: waveNum >= 4 ? 1 : 0 });
-      if (waveNum >= 3) zombie.addEffect("strength", 20 * 60 * 30, { amplifier: waveNum >= 5 ? 2 : 1 });
-      spawned++;
+      if (spawnQueuedApocalypseZombie(task)) spawned++;
     } catch (error) {
       reportRuntimeError(error);
       console.warn(`[Apocalipsis] Error al invocar zombi: ${error}`);
     }
   }
   if (spawned === 0) {
+    clearApocalypseSpawnQueue();
     activeApocalypse.waitingForLoadedSpawn = true;
     return false;
+  }
+  if (apocalypseSpawnQueue.length > 0) {
+    apocalypseSpawnBatchRunId = system.runInterval(processApocalypseSpawnQueueBatch, APOCALYPSE_SPAWN_BATCH_TICKS);
   }
   return true;
 }
 
 function startZombieApocalypse() {
+  clearApocalypseSpawnQueue();
   liveHordeKills.clear();
   if (activeHorde.active || activeApocalypse.active) return false;
   const info = getLoadedSpawnLocation();
@@ -902,6 +958,7 @@ function startZombieApocalypse() {
   world.sendMessage(`${PREFIX} §4§l¡EL APOCALIPSIS ZOMBIE HA COMENZADO!§r §cCada zombi derrotado entrega §a$${APOCALYPSE_KILL_REWARD}§c. Defiendan la zona.`);
   const started = spawnApocalypseWave(1, info);
   if (!started) {
+    clearApocalypseSpawnQueue();
     activeApocalypse.active = false;
     activeApocalypse.wave = 0;
     liveHordeKills.clear();
@@ -910,6 +967,7 @@ function startZombieApocalypse() {
 }
 
 function endZombieApocalypse() {
+  clearApocalypseSpawnQueue();
   activeApocalypse.active = false;
   activeApocalypse.wave = 0;
   activeApocalypse.waitingForLoadedSpawn = false;
@@ -2065,6 +2123,7 @@ system.runInterval(() => {
 
 system.runInterval(() => {
   if (!activeApocalypse.active) return;
+  if (apocalypseSpawnQueue.length > 0) return;
   const info = getLoadedSpawnLocation();
   if (!info) return;
   const zombies = info.dimension.getEntities({ tags: [APOCALYPSE_MOB_TAG] });
