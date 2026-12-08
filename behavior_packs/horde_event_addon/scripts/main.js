@@ -404,6 +404,12 @@ let activeApocalypse = {
 };
 const expeditionButtonBindRequests = new Map();
 const expeditionDamageBuffer = new Map();
+const liveHordeKills = new Map();
+try {
+  world.afterEvents?.playerLeave?.subscribe((event) => {
+    if (event?.playerName) liveHordeKills.delete(event.playerName);
+  });
+} catch (e) {}
 // Sólo una muerte letal causada por un jugador habilita el botín. El watchdog
 // consume este registro (eventId) para reintentar "defeated" si SQLite no
 // confirmó el cierre; zombificación o despawn cierran la raid sin recompensas.
@@ -831,6 +837,7 @@ function startZombieApocalypse() {
   if (!started) {
     activeApocalypse.active = false;
     activeApocalypse.wave = 0;
+    liveHordeKills.clear();
   }
   return started;
 }
@@ -861,6 +868,7 @@ function endZombieApocalypse() {
     });
     world.sendMessage("§6§l========================================");
   }
+  liveHordeKills.clear();
 }
 
 // 4. Iniciar y finalizar el evento

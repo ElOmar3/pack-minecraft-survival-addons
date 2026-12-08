@@ -644,7 +644,7 @@ function loadIncomeLimit(player) {
     return { windowStart: hour * MINING_WINDOW_MS, earned: Math.max(0, Math.floor(Number(income.getScore(player) ?? 0))) };
   } catch (e) {
     ErrorReporter.report(e, { addonId: "mining_fever_addon", moduleId: "main.js", operation: "loadIncomeLimit", category: "runtime" });
-    return { windowStart: now, earned: MINING_HOURLY_LIMIT };
+    return { windowStart: Date.now(), earned: MINING_HOURLY_LIMIT };
   }
 }
 

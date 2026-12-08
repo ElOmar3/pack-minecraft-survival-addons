@@ -61,6 +61,14 @@ mkdir -p "$WORLD_DIR"
 # Copiar todos los behavior packs
 cp -r "$SCRIPT_DIR/behavior_packs/"* "$BP_TARGET_DIR/"
 
+# Excluir secretos locales (OwnerProvisioning.js) y sustituir con plantilla segura
+find "$BP_TARGET_DIR" -type f -name "OwnerProvisioning.js" -delete
+for EXAMPLE_FILE in "$BP_TARGET_DIR"/*/scripts/config/OwnerProvisioning.example.js; do
+    if [[ -f "$EXAMPLE_FILE" ]]; then
+        cp "$EXAMPLE_FILE" "$(dirname "$EXAMPLE_FILE")/OwnerProvisioning.js"
+    fi
+done
+
 # Copiar configuración del mundo
 echo "-> Instalando lista de activación de packs en el mundo..."
 cp "$SCRIPT_DIR/world_config/world_behavior_packs.json" "$WORLD_DIR/world_behavior_packs.json"

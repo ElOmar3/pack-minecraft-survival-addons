@@ -2807,7 +2807,7 @@ function getScoreboardParticipant(playerOrName) {
       if (playerOrName.scoreboardIdentity) return playerOrName.scoreboardIdentity;
     } catch (e) { ErrorReporter.report(e, { addonId: "auction_house_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
     try {
-      if (playerOrName.isValid?.()) return playerOrName;
+      if (Boolean(playerOrName?.isValid)) return playerOrName;
     } catch (e) { ErrorReporter.report(e, { addonId: "auction_house_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
   }
 

@@ -515,20 +515,30 @@ try {
 // =========================================================================
 
 // Ejecuta comandos de forma segura en el jugador usando el método síncrono disponible en esta versión
+function sanitizeCommandText(value) {
+  return String(value ?? "").replace(/[\r\n]+/g, " ").trim();
+}
+
+function escapeCommandQuotes(value) {
+  return sanitizeCommandText(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
 function runCommandSafe(player, cmd) {
-  const cleanedCmd = cmd.startsWith("/") ? cmd : "/" + cmd;
+  const sanitizedCmd = sanitizeCommandText(cmd);
+  if (!sanitizedCmd) return;
+  const cleanedCmd = sanitizedCmd.startsWith("/") ? sanitizedCmd : "/" + sanitizedCmd;
   try {
     player.runCommand(cleanedCmd);
   } catch (e) {
     try {
-      player.runCommand(cmd);
+      player.runCommand(sanitizedCmd);
     } catch (e2) {
       // Fallback secundario a través de la dimensión del overworld
       try {
-        const cleanedCmd = cmd.startsWith("/") ? cmd : "/" + cmd;
-        world.getDimension("overworld").runCommand(`execute as "${player.name}" run ${cleanedCmd}`);
+        const safePlayerName = escapeCommandQuotes(player?.name);
+        world.getDimension("overworld").runCommand(`execute as "${safePlayerName}" run ${cleanedCmd}`);
       } catch (e3) {
-        console.warn(`[Core UI] Fallaron todos los métodos para ejecutar comando "${cmd}": ${e3}`);
+        console.warn(`[Core UI] Fallaron todos los métodos para ejecutar comando "${sanitizedCmd}": ${e3}`);
       }
     }
   }
@@ -755,7 +765,7 @@ function openMoneyMenu(player) {
     .body("§7Controla tus finanzas y revisa tus incentivos.")
     .button("💵 §aVer mi saldo (/s:dinero)")
     .button("💸 §aEnviar Dinero a Jugador")
-    .button("🏦 §aBanco General (/s:vetarco)")
+    .button("🏦 §aBanco General (/s:banco)")
     .button("⚡ §aPotenciadores y Mejoras (/s:potenciadores)")
     .button("🏪 §aTienda del Servidor (/s:tienda)")
     .button("🎁 §aReclamar Recompensas (/s:recompensas)")

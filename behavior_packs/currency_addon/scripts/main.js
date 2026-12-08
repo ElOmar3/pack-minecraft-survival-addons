@@ -2553,7 +2553,7 @@ function openGeneralBankMenu(player) {
     const tier = getAccountTier(player);
     const isDebitOn = isDebitCardEnabled(player);
     const cd = getFixedDeposit(player);
-    const isOwner = player.name.toLowerCase() === "elomar3" || isPlayerOp(player);
+    const isOwner = isPlayerOp(player);
 
     const form = new ActionFormData()
       .title("§e§l🏦 Banco General")
@@ -3524,7 +3524,7 @@ function openDesignatedFundsDialog(player) {
     const reserve = getDesignatedFundAmount("reserve");
     const social = getDesignatedFundAmount("social");
     const total = getTotalDesignatedFunds();
-    const isOwner = player.name.toLowerCase() === "elomar3" || isPlayerOp(player);
+    const isOwner = isPlayerOp(player);
 
     const body = `§l§e🏛️ FONDOS DESTINADOS DEL BANCO GENERAL\n\n` +
                  `§7El Banco General mantiene fondos de presupuesto público para proyectos comunitarios, desarrollo y estabilidad:\n\n` +
@@ -4955,11 +4955,11 @@ function openBankModifyTargetValuesDialog(player, targetName) {
 
 // Limpiar el historial de balances de mano al desconectarse para evitar fugas de memoria
 try {
-  const leaveEvent = world.beforeEvents.playerLeave;
+  const leaveEvent = world.afterEvents.playerLeave;
   if (leaveEvent && typeof leaveEvent.subscribe === "function") {
     leaveEvent.subscribe((event) => {
-      if (event.player) {
-        playerLastMoneyMap.delete(event.player.name.toLowerCase());
+      if (event?.playerName) {
+        playerLastMoneyMap.delete(String(event.playerName).toLowerCase());
       }
     });
   }

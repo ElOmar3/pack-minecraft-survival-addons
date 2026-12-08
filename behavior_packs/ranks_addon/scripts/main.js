@@ -1017,7 +1017,7 @@ try {
             }
           } catch (e) { ErrorReporter.report(e, { addonId: "ranks_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 
-          const formattedMessage = `${titlePrefix}${specialLabelPrefix}${clanPrefix}${rolePrefix}§7${sender.name}: §f${message}`;
+          const formattedMessage = `${survRankPrefix}${badgePrefix}${titlePrefix}${specialLabelPrefix}${clanPrefix}${rolePrefix}§7${sender.name}: §f${message}`;
           system.run(() => {
             try {
               world.sendMessage(formattedMessage);

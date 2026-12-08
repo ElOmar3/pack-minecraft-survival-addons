@@ -166,8 +166,12 @@ export class MovementAnalyzer {
     const dz = currentLoc.z - prevLoc.z;
     const distH = Math.sqrt(dx * dx + dz * dz);
 
-    // tickDelta siempre es 1 (el bucle corre cada tick)
-    const tickDelta = 1;
+    const rawTickDelta = typeof prevLoc.tick === "number"
+      ? (system.currentTick - prevLoc.tick)
+      : Config.performance.movementCheckIntervalTicks;
+    const tickDelta = Math.max(1, Number.isFinite(rawTickDelta) && rawTickDelta > 0
+      ? rawTickDelta
+      : Config.performance.movementCheckIntervalTicks);
     let maxSpeed = Config.movement.speedBaseMax * tickDelta;
     const speedEffect = player.getEffect?.("speed") || player.getEffect?.("minecraft:speed");
     if (speedEffect) {

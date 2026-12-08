@@ -847,6 +847,8 @@ function openOfferMenu(player, tradeId) {
         displayName: "Nada"
       });
     }
+  }, () => {
+    cancelTrade(tradeId, `${player.name} canceló el intercambio.`);
   });
 }
 
@@ -906,6 +908,8 @@ function openConfirmationMenu(player, tradeId, expectedVersion) {
     }
     
     confirmPlayer(player, tradeId, expectedVersion);
+  }, () => {
+    cancelTrade(tradeId, `${player.name} rechazó el trato.`);
   });
 }
 
@@ -1053,20 +1057,20 @@ function executeTrade(tradeId) {
   let deliveredToA = false;
   let deliveredToB = false;
   const restoreRemovedItems = (restoreA = removedA, restoreB = removedB) => {
-    if (restoreA && !giveItem(pA, trade.offerA.itemSnapshot?.clone?.() || trade.offerA.itemSnapshot, true)) {
-      console.warn(`[ECONOMY_CRITICAL] trade_item_restore_failed trade=${tradeId} player=${pA.name} side=A`);
+    if (restoreA && (!pA?.isValid || !giveItem(pA, trade.offerA.itemSnapshot?.clone?.() || trade.offerA.itemSnapshot, true))) {
+      console.warn(`[ECONOMY_CRITICAL] trade_item_restore_failed trade=${tradeId} player=${pA?.name ?? trade.playerAName} side=A`);
     }
-    if (restoreB && !giveItem(pB, trade.offerB.itemSnapshot?.clone?.() || trade.offerB.itemSnapshot, true)) {
-      console.warn(`[ECONOMY_CRITICAL] trade_item_restore_failed trade=${tradeId} player=${pB.name} side=B`);
+    if (restoreB && (!pB?.isValid || !giveItem(pB, trade.offerB.itemSnapshot?.clone?.() || trade.offerB.itemSnapshot, true))) {
+      console.warn(`[ECONOMY_CRITICAL] trade_item_restore_failed trade=${tradeId} player=${pB?.name ?? trade.playerBName} side=B`);
     }
   };
   const rollback = () => {
-    const receivedByARemoved = !deliveredToA || removeExactItemAnywhere(pA, trade.offerB.itemSnapshot);
-    const receivedByBRemoved = !deliveredToB || removeExactItemAnywhere(pB, trade.offerA.itemSnapshot);
-    if (!receivedByARemoved) console.warn(`[ECONOMY_CRITICAL] trade_delivery_rollback_failed trade=${tradeId} player=${pA.name} side=A`);
-    if (!receivedByBRemoved) console.warn(`[ECONOMY_CRITICAL] trade_delivery_rollback_failed trade=${tradeId} player=${pB.name} side=B`);
-    const balanceARestored = setBalance(pA, balanceA);
-    const balanceBRestored = setBalance(pB, balanceB);
+    const receivedByARemoved = !deliveredToA || (Boolean(pA?.isValid) && removeExactItemAnywhere(pA, trade.offerB.itemSnapshot));
+    const receivedByBRemoved = !deliveredToB || (Boolean(pB?.isValid) && removeExactItemAnywhere(pB, trade.offerA.itemSnapshot));
+    if (!receivedByARemoved) console.warn(`[ECONOMY_CRITICAL] trade_delivery_rollback_failed trade=${tradeId} player=${pA?.name ?? trade.playerAName} side=A`);
+    if (!receivedByBRemoved) console.warn(`[ECONOMY_CRITICAL] trade_delivery_rollback_failed trade=${tradeId} player=${pB?.name ?? trade.playerBName} side=B`);
+    const balanceARestored = Boolean(pA?.isValid) && setBalance(pA, balanceA);
+    const balanceBRestored = Boolean(pB?.isValid) && setBalance(pB, balanceB);
     if (!balanceARestored || !balanceBRestored) {
       console.warn(`[ECONOMY_CRITICAL] trade_balance_rollback_failed trade=${tradeId} playerA=${pA.name} restoredA=${balanceARestored} playerB=${pB.name} restoredB=${balanceBRestored}`);
     }
@@ -1131,8 +1135,8 @@ function cancelTrade(tradeId, reason) {
   const pA = world.getAllPlayers().find(p => p.name === trade.playerAName);
   const pB = world.getAllPlayers().find(p => p.name === trade.playerBName);
   
-  if (pA) pA.sendMessage(`§b§l[§3Intercambio§b§l]§r §cIntercambio cancelado. Motivo: ${reason}`);
-  if (pB) pB.sendMessage(`§b§l[§3Intercambio§b§l]§r §cIntercambio cancelado. Motivo: ${reason}`);
+  if (pA?.isValid) pA.sendMessage(`§b§l[§3Intercambio§b§l]§r §cIntercambio cancelado. Motivo: ${reason}`);
+  if (pB?.isValid) pB.sendMessage(`§b§l[§3Intercambio§b§l]§r §cIntercambio cancelado. Motivo: ${reason}`);
   
   activeTrades.delete(tradeId);
 }
