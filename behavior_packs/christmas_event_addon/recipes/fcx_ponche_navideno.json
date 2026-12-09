@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:ponche_navideno"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " A ",
+      "SGC",
+      " B "
+    ],
+    "key": {
+      "A": {
+        "item": "minecraft:apple"
+      },
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "G": {
+        "item": "minecraft:sweet_berries"
+      },
+      "C": {
+        "item": "minecraft:sugar_cane"
+      },
+      "B": {
+        "item": "minecraft:glass_bottle"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:apple"
+      }
+    ],
+    "result": {
+      "item": "fcx:ponche_navideno",
+      "count": 2
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:candle_centerpiece"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "CCC",
+      "LGL"
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:candle"
+      },
+      "L": {
+        "item": "minecraft:spruce_leaves"
+      },
+      "G": {
+        "item": "minecraft:gold_nugget"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:candle"
+      }
+    ],
+    "result": {
+      "item": "fcx:candle_centerpiece",
+      "count": 1
+    }
+  }
+}

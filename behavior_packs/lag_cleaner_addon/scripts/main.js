@@ -238,7 +238,9 @@ const VALUABLE_ITEM_IDS = new Set([
   ...(CHRISTMAS_EVENT_ENABLED ? [
     "fcx:santa_hat", "fcx:christmas_gift_item", "fcx:candy_cane", "fcx:christmas_cookie",
     "fcx:christmas_tree", "fcx:christmas_lights", "fcx:christmas_wreath", "fcx:christmas_stocking", "fcx:gift_decor_block",
-    "fcx:cebollita", "fcx:luz_bengala", "fcx:coheton_mexicano", "fcx:christmas_firework", "fcx:castillo_pirotecnico"
+    "fcx:cebollita", "fcx:luz_bengala", "fcx:coheton_mexicano", "fcx:christmas_firework", "fcx:castillo_pirotecnico",
+    "fcx:pinata_estrella", "fcx:nutcracker_decor", "fcx:snowman_decor", "fcx:candy_cane_lamp", "fcx:candle_centerpiece",
+    "fcx:ponche_navideno", "fcx:chocolate_caliente", "fcx:bunuelo", "fcx:tamal_navideno", "fcx:pavo_horneado", "fcx:rosca_reyes"
   ] : [])
 ]);
 
@@ -276,7 +278,7 @@ function isShulkerBoxItemEntity(entity) {
 
 function isProtectedEntity(entity) {
   try {
-    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss" || entity?.typeId === "fcx:firework_prop")) return true;
+    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss" || entity?.typeId === "fcx:firework_prop" || entity?.typeId === "fcx:pinata_estrella")) return true;
     if (String(entity?.nameTag || "").trim()) return true;
     const tameable = entity?.getComponent?.("minecraft:tameable");
     if (tameable?.isTamed === true) return true;

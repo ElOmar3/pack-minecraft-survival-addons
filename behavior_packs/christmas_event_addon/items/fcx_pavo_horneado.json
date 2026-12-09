@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:pavo_horneado",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:display_name": {
+        "value": "Pavo Horneado"
+      },
+      "minecraft:max_stack_size": 16,
+      "minecraft:icon": "fcx_pavo_horneado",
+      "minecraft:use_modifiers": {
+        "use_duration": 1.3,
+        "movement_modifier": 0.35
+      },
+      "minecraft:use_animation": "eat",
+      "minecraft:food": {
+        "nutrition": 10,
+        "saturation_modifier": 1.0,
+        "can_always_eat": true
+      }
+    }
+  }
+}

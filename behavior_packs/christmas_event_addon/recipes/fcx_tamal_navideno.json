@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:tamal_navideno"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " P ",
+      "WMW",
+      " R "
+    ],
+    "key": {
+      "P": {
+        "item": "minecraft:paper"
+      },
+      "W": {
+        "item": "minecraft:wheat"
+      },
+      "M": {
+        "item": "minecraft:cooked_porkchop"
+      },
+      "R": {
+        "item": "minecraft:beetroot"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:cooked_porkchop"
+      }
+    ],
+    "result": {
+      "item": "fcx:tamal_navideno",
+      "count": 2
+    }
+  }
+}

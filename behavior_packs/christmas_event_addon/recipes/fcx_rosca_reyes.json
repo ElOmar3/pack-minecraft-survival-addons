@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:rosca_reyes"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "SWS",
+      "WEW",
+      "GBG"
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "W": {
+        "item": "minecraft:wheat"
+      },
+      "E": {
+        "item": "minecraft:egg"
+      },
+      "G": {
+        "item": "minecraft:sweet_berries"
+      },
+      "B": {
+        "item": "minecraft:apple"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:wheat"
+      }
+    ],
+    "result": {
+      "item": "fcx:rosca_reyes",
+      "count": 2
+    }
+  }
+}

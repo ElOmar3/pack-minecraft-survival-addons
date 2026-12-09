@@ -18,5 +18,17 @@
   },
   "fcx:gift_decor_block": {
     "sound": "cloth"
+  },
+  "fcx:nutcracker_decor": {
+    "sound": "wood"
+  },
+  "fcx:snowman_decor": {
+    "sound": "snow"
+  },
+  "fcx:candy_cane_lamp": {
+    "sound": "glass"
+  },
+  "fcx:candle_centerpiece": {
+    "sound": "wood"
   }
 }

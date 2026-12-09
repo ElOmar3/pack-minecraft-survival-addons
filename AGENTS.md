@@ -78,15 +78,15 @@ Cualquier cambio en estos módulos requiere validación explícita con sus scrip
 
 El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
 
-### Resource Pack (`resource_packs/christmas_event_rp/`, v1.2.0)
-- **Peso total:** `< 1.5 MB` (~1.44 MB optimizado) y **cero toggles experimentales**.
+### Resource Pack (`resource_packs/christmas_event_rp/`, v1.3.0)
+- **Peso total:** `< 2.0 MB` (~1.62 MB optimizado) y **cero toggles experimentales**.
 - **Accesorios 3D reales sobre 62 mobs vanilla (Overlay por 2.º Render Controller):**
   - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d`, `controller.render.fcx_xmas_3d_adult` y `controller.render.fcx_xmas_3d_climate`) usando `part_visibility` interno (`!query.is_invisible` / `!query.is_invisible && !query.is_baby`) y soporte nativo para variantes climáticas 1.26 (`Array.fcx_geos[v.index]` en `chicken` y `cow` para `temperate`/`warm`/`cold`), con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas pixel-art `textures/entity/fcx/mob_christmas_accessories.png` (`128x128`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (geometrías acopladas a la cadena exacta de huesos vanilla con holgura real para capas `hat` infladas y Enderman sin clipping).
   - Incluye 35 mobs con **Gorro de Santa 3D**, 5 con **Moño de Regalo 3D** (`creeper` con cintas laterales, `ghast`, `slime`, `magma_cube`, `shulker`), 21 con **Cuernos de Reno + Nariz Roja 3D** (incluyendo `rabbit`, `wolf`, `cow` en 3 variantes climáticas, `pig`, `sheep`, `fox`, `cat`, `horse_v3`, `donkey_v3`, `mule_v3`, `llama`, `camel`, `goat`, etc.) y 1 diseño festivo de acebo/moño para `witch`.
 - **Política anti-skins rotas en `textures/entity/`:** prohibido pintar UVs heurísticos; todos los animales y mobs emisivos/secundarios conservan su textura vanilla 100% intacta y solo lucen su accesorio 3D. Se conservan los 4 cofres festivos (`chest/*`) y 10 bufandas/cintas corporales verificadas matemáticamente contra el cubo `"body"` de su `.geo.json`.
-- **5 Bloques Decorativos 3D Colocables (`format_version: "1.21.50"`, rotables en 4 direcciones):**
-  - `fcx:christmas_tree` (Árbol de Navidad 3D iluminado, `light_emission: 10`), `fcx:christmas_lights` (Luces Navideñas 3D, `light_emission: 13`, sin colisión), `fcx:christmas_wreath` (Corona Navideña 3D, `light_emission: 4`), `fcx:christmas_stocking` (Bota Navideña 3D) y `fcx:gift_decor_block` (Regalo Decorativo 3D, `light_emission: 2`).
-  - Geometrías en `models/blocks/*.geo.json` estrictamente dentro de `X/Z [-15..15]`, `Y [0..23]`, `collision_box`/`selection_box` dentro de `[-8..8, 0..16, -8..8]`, `minecraft:geometry: { identifier }`, `minecraft:display_name`, registradas en `textures/terrain_texture.json` y `blocks.json`.
+- **9 Bloques Decorativos 3D Colocables (`format_version: "1.21.50"`, rotables en 4 direcciones):**
+  - `fcx:christmas_tree` (Árbol de Navidad 3D iluminado, `light_emission: 10`), `fcx:christmas_lights` (Luces Navideñas 3D, `light_emission: 13`, sin colisión), `fcx:christmas_wreath` (Corona Navideña 3D, `light_emission: 4`), `fcx:christmas_stocking` (Bota Navideña 3D), `fcx:gift_decor_block` (Regalo Decorativo 3D, `light_emission: 2`), `fcx:nutcracker_decor` (Cascanueces 3D), `fcx:snowman_decor` (Muñeco de Nieve Mini 3D, `light_emission: 2`), `fcx:candy_cane_lamp` (Poste de Bastón Luminoso, `light_emission: 14`) y `fcx:candle_centerpiece` (Centro de Mesa con Velas, `light_emission: 10`).
+  - Geometrías en `models/blocks/*.geo.json` estrictamente dentro de `X/Z [-15..15]`, `Y [0..23]`, `collision_box`/`selection_box` dentro de `[-8..8, 0..16, -8..8]`, `minecraft:geometry: { identifier }`, `minecraft:display_name` (string plano), registradas en `textures/terrain_texture.json` y `blocks.json`.
 - **Atmósfera Navideña del Mundo:** faroles festivos (`lantern.png`, `soul_lantern.png` preservando los 3 frames verticales `16x48`), pastel navideño con acebo (`cake_*.png`), galleta vanilla con chispas (`items/cookie.png`), hojas de abeto escarchadas (`leaves_spruce*.tga/.png` compatibles con biome tint), copos de nieve definidos (`environment/weather.png`) y halo invernal en luna llena (`environment/moon_phases.png`).
 - **Modelos 3D y entidades cliente propias:**
   - `fcx:santa_hat`: geometría 3D + attachable equipable en cabeza (`models/entity/fcx_santa_hat.geo.json`, `attachables/fcx_santa_hat.attachable.json`).
@@ -94,7 +94,8 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
   - `fcx:santa_npc`: NPC Santa Claus 3D con barba, gorro y saco en espalda, más animaciones idle/look.
   - `fcx:frost_golem_boss`: Mini-Jefe 3D "Rey de la Escarcha" (~2.8 bloques de alto, `128x128` pixel-art, 7 huesos jerárquicos, núcleo cristalino, bufanda navideña 3D, barba de carámbanos, corona de hielo + gorro de Santa 3D y animaciones `idle`/`walk`/`attack`).
   - `fcx:firework_prop`: Entidad 3D ligera multipropósito para Pirotecnia Mexicana y Cohetes Navideños (4 variantes por `query.variant`: Cebollita, Paloma/Cohetón, Cohete Navideño y Castillo Pirotécnico con ruedas giratorias) + 6 partículas custom (`.particle.json` `1.10.0`) usando `textures/particle/fcx_spark.png`.
-- **9 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item`, `fcx:cebollita`, `fcx:luz_bengala`, `fcx:coheton_mexicano`, `fcx:christmas_firework`, `fcx:castillo_pirotecnico` (`textures/items/` + `textures/item_texture.json`), todos con `minecraft:display_name`.
+  - `fcx:pinata_estrella`: Piñata Mexicana de 7 Picos colgante 3D con animación `idle` de balanceo y `hit` de sacudida (`query.variant`).
+- **16 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item`, `fcx:cebollita`, `fcx:luz_bengala`, `fcx:coheton_mexicano`, `fcx:christmas_firework`, `fcx:castillo_pirotecnico`, `fcx:pinata_estrella`, `fcx:ponche_navideno`, `fcx:chocolate_caliente`, `fcx:bunuelo`, `fcx:tamal_navideno`, `fcx:pavo_horneado`, `fcx:rosca_reyes` (`textures/items/` + `textures/item_texture.json`), todos con `minecraft:display_name`.
 - **Traducciones (RP y BP, UTF-8 sin BOM):** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang` con claves duales (`item.fcx:xxx` y `item.fcx:xxx.name`, `tile.fcx:xxx.name`, `entity.fcx:xxx.name`).
 
 ### Generadores reproducibles
@@ -105,6 +106,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - `tools/generate-christmas-world-textures.py`: genera las texturas de atmósfera invernal del mundo (faroles, pastel, galleta, hojas de abeto escarchadas biome-tint safe, nieve y luna invernal) desde `bedrock-samples`.
 - `tools/generate-christmas-boss.py`: genera el Mini-Jefe 3D `fcx:frost_golem_boss` (BP `entities/fcx_frost_golem_boss.json`, RP geometría `128x128`, textura pixel-art, animaciones, render controller y entidad cliente).
 - `tools/generate-christmas-fireworks.py`: genera los 5 ítems de Pirotecnia Mexicana + Cohetes Navideños, 6 partículas `.particle.json`, entidad 3D `fcx:firework_prop` (4 variantes), 5 recetas de crafteo y traducciones.
+- `tools/generate-christmas-posada-assets.py`: genera la Piñata de 7 Picos (`fcx:pinata_estrella`), 4 bloques decorativos 3D (`nutcracker_decor`, `snowman_decor`, `candy_cane_lamp`, `candle_centerpiece`), 6 comidas de Posada Mexicana, 11 recetas de crafteo y traducciones.
 
 ### Behavior Pack (`behavior_packs/christmas_event_addon/`)
 - **Economía aislada:** scoreboard `candy_canes` independiente de `money` y `emission_earned`, con tope diario anti-granjas AFK (`150`/día) en drops de combate.
@@ -117,6 +119,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - **Sistema Social "Amigo Secreto / Buzón" (`christmas_mailbox_v1`):** envío/recepción de regalos envueltos con dedicatoria (opción anónima), límite de 20 pendientes por buzón, cooldown de 30s, blindaje anti-dupeo (bloquea shulkers, bundles, cheques y llaves) y entrega/descuento atómicos.
 - **Jingles Navideños y Nevada Global Opcional:** villancicos con `note.bell`/`note.chime` (0 KB extra) para regalos, adviento y victoria de jefe; nieve personal de 3 niveles en SQLite (`OFF` / `Eventos y Spawn` / `Nevada Global` al aire libre en Overworld).
 - **Pirotecnia Mexicana + Cohetes Navideños (100% no destructivos):** 5 ítems (`fcx:cebollita`, `fcx:luz_bengala`, `fcx:coheton_mexicano`, `fcx:christmas_firework`, `fcx:castillo_pirotecnico`) con límite anti-lag global (`MAX_ACTIVE_FIREWORKS = 4`), cooldowns por jugador, consumo atómico con rollback, venta en `shop_addon` + Tienda de Bastones y 5 recetas de crafteo.
+- **Posada Mexicana (Piñata de 7 Picos + 6 Comidas):** Piñata colgante rompible a 6 golpes (`MAX_ACTIVE_PINATAS = 4`, cooldown 10s, lluvia de dulces + bono `15–25` bastones en radio 8, expiración 5 min) y 6 comidas con buffs nativos (`ponche_navideno`, `chocolate_caliente`, `bunuelo`, `tamal_navideno`, `pavo_horneado`, `rosca_reyes` con 25% de probabilidad de "Muñequito" + anuncio global + tamal + 10 bastones con cooldown 20s).
 
 ### Contratos `scriptevent`
 - `navidad:open_menu`: abre el Hub Navideño para el jugador indicado (disparado por `core_commands_addon` y `home_spawn_addon`).
@@ -127,8 +130,8 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
    - `behavior_packs/core_commands_addon/scripts/main.js` (botón y ruta `/s:navidad` en el menú principal).
    - `behavior_packs/home_spawn_addon/scripts/main.js` (saludo navideño al primer spawn y enrutamiento de NPCs con `"santa"`).
    - `behavior_packs/crates_addon/scripts/main.js` (tipo de cofre/llave `"navidad"` y listener `crates:give_navidad_key`).
-   - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` / `fcx:frost_golem_boss` / `fcx:firework_prop` e ítems `fcx:*`).
-   - `behavior_packs/shop_addon/scripts/main.js` (categoría `"Navidad"` solo compra con los 14 ítems/bloques/pirotecnia `fcx:*`).
+   - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` / `fcx:frost_golem_boss` / `fcx:firework_prop` / `fcx:pinata_estrella` e ítems `fcx:*`).
+   - `behavior_packs/shop_addon/scripts/main.js` (categoría `"Navidad"` solo compra con los 25 ítems/bloques/pirotecnia/posada `fcx:*`).
 2. **Retirar el BP y RP del mundo** (sin afectar al resto de los 26 addons):
    - Quitar la entrada de `christmas_event_addon` (`b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7`) de `world_config/world_behavior_packs.json`.
    - Quitar la entrada de `christmas_event_rp` (`d4e4083d-a51a-4e31-944d-287d76d882c7`) de `world_config/world_resource_packs.json`.

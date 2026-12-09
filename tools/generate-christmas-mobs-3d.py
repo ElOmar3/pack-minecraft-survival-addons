@@ -43,6 +43,7 @@ CUSTOM_ENTITY_FILES = {
     "fcx_santa_npc.entity.json",
     "fcx_frost_golem_boss.entity.json",
     "fcx_firework_prop.entity.json",
+    "fcx_pinata_estrella.entity.json",
 }
 
 
@@ -566,7 +567,7 @@ def make_santa_hat_cubes(bounds, mob_key, all_bones=None):
     if has_inflated_hat:
         clearance = max(clearance, 0.68)
     if mob_key == "enderman":
-        clearance = 0.65
+        clearance = 0.75
 
     fur_uv = tile_uv(0, 0)
     red_uv = tile_uv(1, 0)
@@ -578,8 +579,8 @@ def make_santa_hat_cubes(bounds, mob_key, all_bones=None):
     bd = d + 2.0 * clearance
     bh = max(1.0, 2.1 * scale)
     if mob_key == "enderman":
-        # Enderman: apoyar estrictamente POR ENCIMA de max_y (32.0) para 0 clipping negro incluso al abrir boca
-        by = top_y + 0.15
+        # Enderman: apoyar al ras superior de head (top_y + 0.05 = 32.05, -> 46.05 en base_pose) con holgura lateral +0.75 (0 clipping, 0 flotación)
+        by = top_y + 0.05
     elif has_inflated_hat:
         # Humanoides con capa hat inflada (+0.5): apoyar justo sobre la coronilla sin z-fighting
         by = top_y - 0.15

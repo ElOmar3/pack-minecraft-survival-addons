@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:ponche_navideno",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:display_name": {
+        "value": "Ponche Navideño"
+      },
+      "minecraft:max_stack_size": 16,
+      "minecraft:icon": "fcx_ponche_navideno",
+      "minecraft:use_modifiers": {
+        "use_duration": 1.3,
+        "movement_modifier": 0.35
+      },
+      "minecraft:use_animation": "drink",
+      "minecraft:food": {
+        "nutrition": 4,
+        "saturation_modifier": 0.6,
+        "can_always_eat": true
+      }
+    }
+  }
+}

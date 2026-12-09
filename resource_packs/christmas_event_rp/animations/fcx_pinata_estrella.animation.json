@@ -1,0 +1,29 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_pinata_estrella.idle": {
+      "loop": true,
+      "bones": {
+        "pinata": {
+          "rotation": [
+            "math.sin(query.life_time * 130) * 5.5",
+            "query.life_time * 24",
+            "math.cos(query.life_time * 110) * 5.5"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pinata_estrella.hit": {
+      "loop": true,
+      "bones": {
+        "pinata": {
+          "rotation": [
+            "math.sin(query.life_time * 1600) * 22.0",
+            "query.life_time * 180",
+            "math.cos(query.life_time * 1450) * 24.0"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -28,6 +28,26 @@
       "textures": [
         "textures/blocks/fcx/gift_decor_block"
       ]
+    },
+    "fcx_nutcracker_decor": {
+      "textures": [
+        "textures/blocks/fcx/nutcracker_decor"
+      ]
+    },
+    "fcx_snowman_decor": {
+      "textures": [
+        "textures/blocks/fcx/snowman_decor"
+      ]
+    },
+    "fcx_candy_cane_lamp": {
+      "textures": [
+        "textures/blocks/fcx/candy_cane_lamp"
+      ]
+    },
+    "fcx_candle_centerpiece": {
+      "textures": [
+        "textures/blocks/fcx/candle_centerpiece"
+      ]
     }
   }
 }

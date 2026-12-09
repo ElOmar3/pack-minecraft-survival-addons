@@ -46,6 +46,41 @@
       "textures": [
         "textures/items/fcx_castillo_pirotecnico"
       ]
+    },
+    "fcx_pinata_estrella": {
+      "textures": [
+        "textures/items/fcx_pinata_estrella"
+      ]
+    },
+    "fcx_ponche_navideno": {
+      "textures": [
+        "textures/items/fcx_ponche_navideno"
+      ]
+    },
+    "fcx_chocolate_caliente": {
+      "textures": [
+        "textures/items/fcx_chocolate_caliente"
+      ]
+    },
+    "fcx_bunuelo": {
+      "textures": [
+        "textures/items/fcx_bunuelo"
+      ]
+    },
+    "fcx_tamal_navideno": {
+      "textures": [
+        "textures/items/fcx_tamal_navideno"
+      ]
+    },
+    "fcx_pavo_horneado": {
+      "textures": [
+        "textures/items/fcx_pavo_horneado"
+      ]
+    },
+    "fcx_rosca_reyes": {
+      "textures": [
+        "textures/items/fcx_rosca_reyes"
+      ]
     }
   }
 }

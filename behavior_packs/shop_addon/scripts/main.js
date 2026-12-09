@@ -1245,7 +1245,18 @@ if (CHRISTMAS_EVENT_ENABLED) {
       { name: "Luz de Bengala (Chispita)", id: "fcx:luz_bengala", buyPrice: 30, sellPrice: 0, searchAliases: "navidad pirotecnia bengala chispita sparkler mexico" },
       { name: "Paloma / Cohetón", id: "fcx:coheton_mexicano", buyPrice: 40, sellPrice: 0, searchAliases: "navidad pirotecnia paloma coheton cuete mexico" },
       { name: "Cohete Navideño", id: "fcx:christmas_firework", buyPrice: 50, sellPrice: 0, searchAliases: "navidad pirotecnia cohete firework rocket" },
-      { name: "Castillo Pirotécnico", id: "fcx:castillo_pirotecnico", buyPrice: 350, sellPrice: 0, searchAliases: "navidad pirotecnia castillo torre show mexico" }
+      { name: "Castillo Pirotécnico", id: "fcx:castillo_pirotecnico", buyPrice: 350, sellPrice: 0, searchAliases: "navidad pirotecnia castillo torre show mexico" },
+      { name: "Piñata de Posada (7 Picos)", id: "fcx:pinata_estrella", buyPrice: 220, sellPrice: 0, searchAliases: "navidad posada pinata estrella dulces mexico" },
+      { name: "Cascanueces 3D", id: "fcx:nutcracker_decor", buyPrice: 160, sellPrice: 0, searchAliases: "navidad decoracion cascanueces soldado nutcracker" },
+      { name: "Muñeco de Nieve Mini 3D", id: "fcx:snowman_decor", buyPrice: 150, sellPrice: 0, searchAliases: "navidad decoracion muneco nieve snowman" },
+      { name: "Poste de Bastón Luminoso", id: "fcx:candy_cane_lamp", buyPrice: 180, sellPrice: 0, searchAliases: "navidad decoracion poste baston lampara luz lamp" },
+      { name: "Centro de Mesa con Velas", id: "fcx:candle_centerpiece", buyPrice: 130, sellPrice: 0, searchAliases: "navidad decoracion velas centro mesa candle" },
+      { name: "Ponche Navideño", id: "fcx:ponche_navideno", buyPrice: 55, sellPrice: 0, searchAliases: "navidad posada comida bebida ponche fruta mexico" },
+      { name: "Chocolate Caliente", id: "fcx:chocolate_caliente", buyPrice: 55, sellPrice: 0, searchAliases: "navidad posada bebida chocolate caliente cacao" },
+      { name: "Buñuelo con Miel", id: "fcx:bunuelo", buyPrice: 45, sellPrice: 0, searchAliases: "navidad posada comida postre bunuelo miel mexico" },
+      { name: "Tamal Navideño", id: "fcx:tamal_navideno", buyPrice: 70, sellPrice: 0, searchAliases: "navidad posada comida tamal mexico" },
+      { name: "Pavo Horneado", id: "fcx:pavo_horneado", buyPrice: 95, sellPrice: 0, searchAliases: "navidad cena comida pavo horneado turkey" },
+      { name: "Rosca de Reyes", id: "fcx:rosca_reyes", buyPrice: 80, sellPrice: 0, searchAliases: "navidad posada reyes comida rosca munequito mexico" }
     ]
   });
 }

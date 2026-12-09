@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:snowman_decor"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " B ",
+      "CSC",
+      " S "
+    ],
+    "key": {
+      "B": {
+        "item": "minecraft:black_wool"
+      },
+      "C": {
+        "item": "minecraft:carrot"
+      },
+      "S": {
+        "item": "minecraft:snow"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:snow"
+      }
+    ],
+    "result": {
+      "item": "fcx:snowman_decor",
+      "count": 1
+    }
+  }
+}

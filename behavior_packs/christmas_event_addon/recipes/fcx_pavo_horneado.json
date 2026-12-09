@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:pavo_horneado"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " A ",
+      "CCC",
+      " B "
+    ],
+    "key": {
+      "A": {
+        "item": "minecraft:apple"
+      },
+      "C": {
+        "item": "minecraft:cooked_chicken"
+      },
+      "B": {
+        "item": "minecraft:bread"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:cooked_chicken"
+      }
+    ],
+    "result": {
+      "item": "fcx:pavo_horneado",
+      "count": 1
+    }
+  }
+}

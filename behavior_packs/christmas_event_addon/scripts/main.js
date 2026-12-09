@@ -287,6 +287,42 @@ const ITEM_COHETON = "fcx:coheton_mexicano";
 const ITEM_XMAS_FIREWORK = "fcx:christmas_firework";
 const ITEM_CASTILLO = "fcx:castillo_pirotecnico";
 
+// Fase 7B: Piñata Interactiva, 4 Bloques Decorativos 3D y 6 Comidas de Posada
+const ITEM_PINATA = "fcx:pinata_estrella";
+const ENTITY_PINATA = "fcx:pinata_estrella";
+const BLOCK_NUTCRACKER = "fcx:nutcracker_decor";
+const BLOCK_SNOWMAN_DECOR = "fcx:snowman_decor";
+const BLOCK_CANDY_CANE_LAMP = "fcx:candy_cane_lamp";
+const BLOCK_CANDLE_CENTER = "fcx:candle_centerpiece";
+const ITEM_PONCHE = "fcx:ponche_navideno";
+const ITEM_CHOCOLATE = "fcx:chocolate_caliente";
+const ITEM_BUNUELO = "fcx:bunuelo";
+const ITEM_TAMAL = "fcx:tamal_navideno";
+const ITEM_PAVO = "fcx:pavo_horneado";
+const ITEM_ROSCA = "fcx:rosca_reyes";
+
+const MAX_ACTIVE_PINATAS = 4;
+const PINATA_COOLDOWN_MS = 10000;
+const PINATA_TTL_MS = 5 * 60 * 1000;
+const PINATA_HITS_REQUIRED = 6;
+const ROSCA_COOLDOWN_MS = 20000;
+
+const SHOP_PRICE_DECOR_NUTCRACKER = 35;
+const SHOP_PRICE_DECOR_SNOWMAN = 30;
+const SHOP_PRICE_DECOR_LAMP = 40;
+const SHOP_PRICE_DECOR_CANDLES = 28;
+const SHOP_PRICE_POSADA_PINATA = 55;
+const SHOP_PRICE_POSADA_PONCHE = 16;
+const SHOP_PRICE_POSADA_CHOCO = 16;
+const SHOP_PRICE_POSADA_BUNUELO = 14;
+const SHOP_PRICE_POSADA_TAMAL = 20;
+const SHOP_PRICE_POSADA_PAVO = 28;
+const SHOP_PRICE_POSADA_ROSCA = 24;
+
+const activePinatas = new Map(); // entityId -> { id, dimId, hits, spawnedAt, lastHitTick }
+const pinataCooldowns = new Map(); // playerKey -> timestampMs
+const roscaCooldowns = new Map(); // playerKey -> timestampMs
+
 const FIREWORK_ITEM_IDS = new Set([
   ITEM_CEBOLLITA,
   ITEM_LUZ_BENGALA,
@@ -908,8 +944,9 @@ function openCandyShop(player) {
     .button(`§cGorro de Santa 3D\n§7Costo: §e${SHOP_PRICE_SANTA_HAT} Bastones`)
     .button(`§6Caja de Regalo Sorpresa\n§7Costo: §e${SHOP_PRICE_GIFT_ITEM} Bastones`)
     .button(`§bLlave Cofre Navideño\n§7Costo: §e${SHOP_PRICE_NAVIDAD_KEY} Bastones`)
-    .button(`§2§lDecoración 3D Colocable\n§7Árbol, Luces, Corona, Bota y Regalo`)
+    .button(`§2§lDecoración 3D Colocable\n§7Árbol, Luces, Cascanueces, Muñeco y más`)
     .button(`§6§lPirotecnia Mexicana y Cohetes\n§7Cebollitas, Bengala, Cohetón y Castillo`)
+    .button(`§d§lComida de Posada y Piñata\n§7Piñata 7 Picos, Ponche, Tamal, Pavo y Rosca`)
     .button(`§ePack 4x Galletas Navideñas\n§7Costo: §e${SHOP_PRICE_COOKIES_PACK} Bastones`)
     .button(`§fPack 4x Bastones Físicos\n§7Costo: §e${SHOP_PRICE_CANDY_PACK} Bastones`)
     .button(`§aCanjear Bastones Físicos -> Saldo\n§7${EXCHANGE_CANDY_TO_SCORE} Bastones c/u (tienes ${physicalCanes})`)
@@ -928,15 +965,58 @@ function openCandyShop(player) {
     } else if (idx === 4) {
       openFireworksShop(player);
     } else if (idx === 5) {
-      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
+      openPosadaShop(player);
     } else if (idx === 6) {
-      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
     } else if (idx === 7) {
+      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+    } else if (idx === 8) {
       exchangePhysicalCandyCanes(player);
     } else {
       openChristmasHub(player);
     }
   });
+}
+
+function openPosadaShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+
+  const form = new ActionFormData()
+    .title("§d§lPosada Mexicana y Piñata")
+    .body(
+      `§7Tu saldo actual: §c§l${balance} Bastones\n` +
+      `§7Celebra posadas con piñata interactiva y comidas con buffs:`
+    )
+    .button(`§e§l1x Piñata de Posada (7 Picos)\n§7Costo: §e${SHOP_PRICE_POSADA_PINATA} Bastones §8(Rompible a 6 golpes)`)
+    .button(`§c2x Ponche Navideño\n§7Costo: §e${SHOP_PRICE_POSADA_PONCHE} Bastones §8(Res. Fuego + Regen)`)
+    .button(`§62x Chocolate Caliente\n§7Costo: §e${SHOP_PRICE_POSADA_CHOCO} Bastones §8(Velocidad + Regen)`)
+    .button(`§e3x Buñuelo con Miel\n§7Costo: §e${SHOP_PRICE_POSADA_BUNUELO} Bastones §8(Velocidad + Salto)`)
+    .button(`§a2x Tamal Navideño\n§7Costo: §e${SHOP_PRICE_POSADA_TAMAL} Bastones §8(Fuerza + Saturación)`)
+    .button(`§61x Pavo Horneado\n§7Costo: §e${SHOP_PRICE_POSADA_PAVO} Bastones §8(Absorción + Regen)`)
+    .button(`§d2x Rosca de Reyes\n§7Costo: §e${SHOP_PRICE_POSADA_ROSCA} Bastones §8(25% Muñequito + Premio)`)
+    .button("§7Volver a Tienda de Bastones");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) {
+      buyShopItem(player, "Piñata de Posada (7 Picos)", SHOP_PRICE_POSADA_PINATA, () => giveItemSafe(player, ITEM_PINATA, 1), 1);
+    } else if (idx === 1) {
+      buyShopItem(player, "2x Ponche Navideño", SHOP_PRICE_POSADA_PONCHE, () => giveItemSafe(player, ITEM_PONCHE, 2), 1);
+    } else if (idx === 2) {
+      buyShopItem(player, "2x Chocolate Caliente", SHOP_PRICE_POSADA_CHOCO, () => giveItemSafe(player, ITEM_CHOCOLATE, 2), 1);
+    } else if (idx === 3) {
+      buyShopItem(player, "3x Buñuelo con Miel", SHOP_PRICE_POSADA_BUNUELO, () => giveItemSafe(player, ITEM_BUNUELO, 3), 1);
+    } else if (idx === 4) {
+      buyShopItem(player, "2x Tamal Navideño", SHOP_PRICE_POSADA_TAMAL, () => giveItemSafe(player, ITEM_TAMAL, 2), 1);
+    } else if (idx === 5) {
+      buyShopItem(player, "1x Pavo Horneado", SHOP_PRICE_POSADA_PAVO, () => giveItemSafe(player, ITEM_PAVO, 1), 1);
+    } else if (idx === 6) {
+      buyShopItem(player, "2x Rosca de Reyes", SHOP_PRICE_POSADA_ROSCA, () => giveItemSafe(player, ITEM_ROSCA, 2), 1);
+    } else {
+      openCandyShop(player);
+    }
+  }, () => openCandyShop(player));
 }
 
 function openFireworksShop(player) {
@@ -989,6 +1069,10 @@ function openDecorShop(player) {
     .button(`§aCorona Navideña 3D\n§7Costo: §e${SHOP_PRICE_DECOR_WREATH} Bastones §8(Pared/Puerta)`)
     .button(`§cBota Navideña 3D\n§7Costo: §e${SHOP_PRICE_DECOR_STOCKING} Bastones §8(Chimenea)`)
     .button(`§62x Caja de Regalo Decorativa\n§7Costo: §e${SHOP_PRICE_DECOR_GIFT} Bastones §8(Bloque 3D)`)
+    .button(`§cCascanueces 3D\n§7Costo: §e${SHOP_PRICE_DECOR_NUTCRACKER} Bastones §8(Soldadito 3D)`)
+    .button(`§fMuñeco de Nieve Mini 3D\n§7Costo: §e${SHOP_PRICE_DECOR_SNOWMAN} Bastones §8(Luz 2)`)
+    .button(`§ePoste de Bastón Luminoso\n§7Costo: §e${SHOP_PRICE_DECOR_LAMP} Bastones §8(Luz 14)`)
+    .button(`§6Centro de Mesa con Velas\n§7Costo: §e${SHOP_PRICE_DECOR_CANDLES} Bastones §8(Luz 10)`)
     .button("§7Volver a Tienda de Bastones");
 
   safeOpenForm(form, player, (res) => {
@@ -1003,6 +1087,14 @@ function openDecorShop(player) {
       buyShopItem(player, "Bota Navideña 3D", SHOP_PRICE_DECOR_STOCKING, () => giveItemSafe(player, BLOCK_CHRISTMAS_STOCKING, 1), 1);
     } else if (idx === 4) {
       buyShopItem(player, "2x Caja de Regalo Decorativa", SHOP_PRICE_DECOR_GIFT, () => giveItemSafe(player, BLOCK_GIFT_DECOR, 2), 1);
+    } else if (idx === 5) {
+      buyShopItem(player, "Cascanueces 3D", SHOP_PRICE_DECOR_NUTCRACKER, () => giveItemSafe(player, BLOCK_NUTCRACKER, 1), 1);
+    } else if (idx === 6) {
+      buyShopItem(player, "Muñeco de Nieve Mini 3D", SHOP_PRICE_DECOR_SNOWMAN, () => giveItemSafe(player, BLOCK_SNOWMAN_DECOR, 1), 1);
+    } else if (idx === 7) {
+      buyShopItem(player, "Poste de Bastón Luminoso", SHOP_PRICE_DECOR_LAMP, () => giveItemSafe(player, BLOCK_CANDY_CANE_LAMP, 1), 1);
+    } else if (idx === 8) {
+      buyShopItem(player, "Centro de Mesa con Velas", SHOP_PRICE_DECOR_CANDLES, () => giveItemSafe(player, BLOCK_CANDLE_CENTER, 1), 1);
     } else {
       openCandyShop(player);
     }
@@ -1083,6 +1175,71 @@ world.afterEvents.itemCompleteUse.subscribe((event) => {
           z: loc.z + (Math.random() - 0.5) * 1.2,
         });
       }
+      return;
+    }
+
+    if (item.typeId === ITEM_PONCHE) {
+      player.addEffect("fire_resistance", 600, { amplifier: 0, showParticles: true });
+      player.addEffect("regeneration", 160, { amplifier: 0, showParticles: true });
+      playSoundSafe(player, "random.drink", { volume: 0.75, pitch: 1.15 });
+      const loc = player.location;
+      for (let i = 0; i < 5; i++) {
+        spawnParticleSafe(player.dimension, "minecraft:lava_particle", {
+          x: loc.x + (Math.random() - 0.5) * 0.9,
+          y: loc.y + 1.3 + Math.random() * 0.5,
+          z: loc.z + (Math.random() - 0.5) * 0.9,
+        });
+      }
+      return;
+    }
+
+    if (item.typeId === ITEM_CHOCOLATE) {
+      player.addEffect("speed", 400, { amplifier: 0, showParticles: true });
+      player.addEffect("regeneration", 160, { amplifier: 0, showParticles: true });
+      playSoundSafe(player, "random.orb", { volume: 0.7, pitch: 1.3 });
+      return;
+    }
+
+    if (item.typeId === ITEM_BUNUELO) {
+      player.addEffect("speed", 300, { amplifier: 0, showParticles: true });
+      player.addEffect("jump_boost", 300, { amplifier: 0, showParticles: true });
+      playSoundSafe(player, "random.orb", { volume: 0.75, pitch: 1.4 });
+      return;
+    }
+
+    if (item.typeId === ITEM_TAMAL) {
+      player.addEffect("strength", 300, { amplifier: 0, showParticles: true });
+      player.addEffect("saturation", 40, { amplifier: 0, showParticles: false });
+      playSoundSafe(player, "random.burp", { volume: 0.65, pitch: 0.95 });
+      return;
+    }
+
+    if (item.typeId === ITEM_PAVO) {
+      player.addEffect("absorption", 600, { amplifier: 0, showParticles: true });
+      player.addEffect("regeneration", 200, { amplifier: 0, showParticles: true });
+      playSoundSafe(player, "random.levelup", { volume: 0.6, pitch: 1.25 });
+      return;
+    }
+
+    if (item.typeId === ITEM_ROSCA) {
+      player.addEffect("regeneration", 160, { amplifier: 0, showParticles: true });
+      playSoundSafe(player, "random.burp", { volume: 0.6, pitch: 1.15 });
+      const pKey = String(player.id || player.name).toLowerCase();
+      const now = Date.now();
+      const lastRosca = roscaCooldowns.get(pKey) || 0;
+      if (Math.random() < 0.25 && (now - lastRosca >= ROSCA_COOLDOWN_MS)) {
+        roscaCooldowns.set(pKey, now);
+        addCandyCanes(player, 10);
+        if (getEmptyInventorySlots(player) >= 1) {
+          giveItemSafe(player, ITEM_TAMAL, 1);
+        }
+        try {
+          world.sendMessage(`§e§l[Rosca de Reyes] §f¡A §b${player.name} §fle salió el muñequito! §6¡Le tocan los tamales!`);
+        } catch (e) {}
+        playJingle(player, "gift");
+        player.sendMessage(`${PREFIX} §e¡Te salió el muñequito! Recibiste §c+10 Bastones §ey §a1x Tamal Navideño§e.`);
+      }
+      return;
     }
   } catch (e) {
     console.warn(`[FCX Navidad] Error en itemCompleteUse: ${e}`);
@@ -1490,11 +1647,191 @@ function handleFireworkItemUse(player, item) {
   fireworkCooldowns.set(playerKey, cdRec);
 }
 
+// =========================================================================
+// 5C. PIÑATA MEXICANA DE 7 PICOS INTERACTIVA (FASE 7B)
+// =========================================================================
+
+function spawnPinataFromItem(player) {
+  if (!isValidPlayer(player)) return;
+  const pKey = String(player.id || player.name).toLowerCase();
+  const now = Date.now();
+  const lastUse = pinataCooldowns.get(pKey) || 0;
+  if (now - lastUse < PINATA_COOLDOWN_MS) {
+    const waitSec = Math.ceil((PINATA_COOLDOWN_MS - (now - lastUse)) / 1000);
+    player.sendMessage(`${PREFIX} §eEspera §f${waitSec}s §eantes de colgar otra Piñata.`);
+    return;
+  }
+  if (activePinatas.size >= MAX_ACTIVE_PINATAS) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_PINATAS} §epiñatas activas en el servidor. ¡Rómpanlas primero!`);
+    return;
+  }
+
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  const slot = player.selectedSlotIndex;
+  const held = inv?.getItem(slot);
+  if (!inv || !held || held.typeId !== ITEM_PINATA) return;
+
+  // Consumo atómico con rollback
+  const prevAmount = held.amount;
+  if (held.amount > 1) {
+    held.amount -= 1;
+    inv.setItem(slot, held);
+  } else {
+    inv.setItem(slot, undefined);
+  }
+
+  try {
+    const dim = player.dimension;
+    const view = player.getViewDirection();
+    const loc = player.location;
+    const tx = loc.x + view.x * 2.3;
+    const tz = loc.z + view.z * 2.3;
+    const ty = loc.y + 1.7;
+    const spawnLoc = { x: tx, y: ty, z: tz };
+    const ent = dim.spawnEntity(ENTITY_PINATA, spawnLoc);
+    ent.nameTag = `§e§lPiñata de Posada §f[0/${PINATA_HITS_REQUIRED}]`;
+    activePinatas.set(ent.id, {
+      id: ent.id,
+      dimId: dim.id,
+      hits: 0,
+      spawnedAt: now,
+      lastHitTick: -999,
+    });
+    pinataCooldowns.set(pKey, now);
+    playSoundSafe(player, "block.bamboo.place", { volume: 0.9, pitch: 1.2 });
+    player.sendMessage(`${PREFIX} §e¡Piñata de 7 Picos colgada! §7Golpéala §f${PINATA_HITS_REQUIRED} veces §7para romperla y soltar dulces.`);
+  } catch (e) {
+    try {
+      const rollback = new ItemStack(ITEM_PINATA, prevAmount);
+      inv.setItem(slot, rollback);
+    } catch (e2) {}
+    player.sendMessage(`${PREFIX} §cNo se pudo colgar la piñata aquí. Intenta en un espacio más abierto.`);
+  }
+}
+
+function handlePinataHit(player, entity) {
+  try {
+    if (!isValidPlayer(player) || !entity || !entity.isValid || entity.typeId !== ENTITY_PINATA) return;
+    let state = activePinatas.get(entity.id);
+    if (!state) {
+      state = { id: entity.id, dimId: entity.dimension.id, hits: 0, spawnedAt: Date.now(), lastHitTick: -999 };
+      activePinatas.set(entity.id, state);
+    }
+    const nowTick = system.currentTick;
+    if (nowTick - state.lastHitTick < 8) return;
+    state.lastHitTick = nowTick;
+    state.hits += 1;
+
+    const dim = entity.dimension;
+    const loc = entity.location;
+
+    if (state.hits < PINATA_HITS_REQUIRED) {
+      try { entity.nameTag = `§e§lPiñata de Posada §f[${state.hits}/${PINATA_HITS_REQUIRED}]`; } catch (e) {}
+      try { entity.triggerEvent("fcx:shake_on"); } catch (e) {}
+      const eid = entity.id;
+      system.runTimeout(() => {
+        try {
+          const ent = world.getEntity(eid);
+          if (ent && ent.isValid) ent.triggerEvent("fcx:shake_off");
+        } catch (e) {}
+      }, 10);
+
+      playSoundSafe(player, "block.bamboo.hit", { volume: 0.9, pitch: 0.9 + state.hits * 0.1 });
+      playSoundSafe(player, "note.bass", { volume: 0.6, pitch: 0.8 + state.hits * 0.12 });
+      for (let i = 0; i < 6; i++) {
+        spawnParticleSafe(dim, "fcx:cebollita_spark", {
+          x: loc.x + (Math.random() - 0.5) * 1.1,
+          y: loc.y + 0.6 + Math.random() * 0.8,
+          z: loc.z + (Math.random() - 0.5) * 1.1,
+        });
+      }
+      return;
+    }
+
+    // 6.º golpe: ¡Romper piñata y soltar lluvia de dulces!
+    activePinatas.delete(entity.id);
+    try { entity.remove(); } catch (e) {}
+
+    for (let i = 0; i < 16; i++) {
+      spawnParticleSafe(dim, "fcx:cebollita_spark", {
+        x: loc.x + (Math.random() - 0.5) * 2.2,
+        y: loc.y + 0.5 + Math.random() * 1.4,
+        z: loc.z + (Math.random() - 0.5) * 2.2,
+      });
+    }
+    spawnParticleSafe(dim, "minecraft:totem_particle", { x: loc.x, y: loc.y + 0.8, z: loc.z });
+
+    const candyDrops = [
+      { id: ITEM_CANDY_CANE, count: 2 },
+      { id: ITEM_COOKIE, count: 2 },
+      { id: ITEM_BUNUELO, count: 2 },
+      { id: ITEM_CHOCOLATE, count: 1 },
+    ];
+    for (const drop of candyDrops) {
+      try {
+        dim.spawnItem(new ItemStack(drop.id, drop.count), {
+          x: loc.x + (Math.random() - 0.5) * 1.6,
+          y: loc.y + 0.6,
+          z: loc.z + (Math.random() - 0.5) * 1.6,
+        });
+      } catch (e) {}
+    }
+
+    // Bono directo de 15-25 candy_canes a jugadores cercanos en radio 8
+    const nearby = dim.getPlayers({ location: loc, maxDistance: 8 });
+    for (const p of nearby) {
+      if (!isValidPlayer(p)) continue;
+      const bonus = 15 + Math.floor(Math.random() * 11);
+      addCandyCanes(p, bonus);
+      playSoundSafe(p, "firework.twinkle", { volume: 0.9, pitch: 1.2 });
+      playJingle(p, "gift");
+      p.sendMessage(`${PREFIX} §e§l¡DALE, DALE, DALE! §a${player.name} §frompió la Piñata. Recibiste §c+${bonus} Bastones §fy lluvia de dulces.`);
+    }
+  } catch (e) {
+    console.warn(`[FCX Navidad] Error en handlePinataHit: ${e}`);
+  }
+}
+
+world.afterEvents.entityHitEntity.subscribe((event) => {
+  try {
+    const damager = event?.damagingEntity;
+    const hit = event?.hitEntity;
+    if (!damager || damager.typeId !== "minecraft:player") return;
+    if (!hit || !hit.isValid || hit.typeId !== ENTITY_PINATA) return;
+    system.run(() => handlePinataHit(damager, hit));
+  } catch (e) {}
+});
+
+system.runInterval(() => {
+  if (activePinatas.size === 0) return;
+  const now = Date.now();
+  for (const [id, st] of activePinatas.entries()) {
+    try {
+      const ent = world.getEntity(id);
+      if (!ent || !ent.isValid) {
+        activePinatas.delete(id);
+        continue;
+      }
+      if (now - st.spawnedAt >= PINATA_TTL_MS) {
+        ent.remove();
+        activePinatas.delete(id);
+      }
+    } catch (e) {
+      activePinatas.delete(id);
+    }
+  }
+}, 200);
+
 world.afterEvents.itemUse.subscribe((event) => {
   try {
     const player = event?.source;
     const item = event?.itemStack;
     if (!isValidPlayer(player) || !item) return;
+
+    if (item.typeId === ITEM_PINATA) {
+      spawnPinataFromItem(player);
+      return;
+    }
 
     if (FIREWORK_ITEM_IDS.has(item.typeId)) {
       handleFireworkItemUse(player, item);
@@ -2629,6 +2966,8 @@ function openAdminGiveForm(admin) {
     "Regalo Decorativo 3D (fcx:gift_decor_block)",
     "Pack Completo Decoración 3D (1 de c/u)",
     "Pack Pirotecnia Mexicana (4 Cebollitas, 4 Bengala, 2 Cohetón, 3 Cohetes, 1 Castillo)",
+    "Pack Posada + Piñata (Piñata 7 Picos + 6 Comidas de Posada)",
+    "Pack Decoración Posada 3D (Cascanueces, Muñeco, Poste, Velas)",
   ];
 
   const form = new ModalFormData()
@@ -2698,6 +3037,23 @@ function openAdminGiveForm(admin) {
       giveItemSafe(target, ITEM_XMAS_FIREWORK, count * 3);
       giveItemSafe(target, ITEM_CASTILLO, count);
       admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Pirotecnia Mexicana a §f${target.name}§a.`);
+    } else if (choiceIdx === 13) {
+      const count = Math.min(amount, 8);
+      giveItemSafe(target, ITEM_PINATA, count);
+      giveItemSafe(target, ITEM_PONCHE, count * 2);
+      giveItemSafe(target, ITEM_CHOCOLATE, count * 2);
+      giveItemSafe(target, ITEM_BUNUELO, count * 3);
+      giveItemSafe(target, ITEM_TAMAL, count * 2);
+      giveItemSafe(target, ITEM_PAVO, count);
+      giveItemSafe(target, ITEM_ROSCA, count * 2);
+      admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Posada + Piñata a §f${target.name}§a.`);
+    } else if (choiceIdx === 14) {
+      const count = Math.min(amount, 16);
+      giveItemSafe(target, BLOCK_NUTCRACKER, count);
+      giveItemSafe(target, BLOCK_SNOWMAN_DECOR, count);
+      giveItemSafe(target, BLOCK_CANDY_CANE_LAMP, count);
+      giveItemSafe(target, BLOCK_CANDLE_CENTER, count);
+      admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Decoración Posada 3D a §f${target.name}§a.`);
     }
   }, () => openChristmasAdminMenu(admin));
 }
@@ -2919,6 +3275,11 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
 
     if (target.typeId === ENTITY_GIFT) {
       system.run(() => claimAirdropEntity(player, target));
+      return;
+    }
+
+    if (target.typeId === ENTITY_PINATA) {
+      system.run(() => handlePinataHit(player, target));
     }
   } catch (e) {
     console.warn(`[FCX Navidad] Error en playerInteractWithEntity: ${e}`);
