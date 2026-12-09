@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:krampus_boss",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/krampus_boss"
+      },
+      "geometry": {
+        "default": "geometry.fcx_krampus_boss"
+      },
+      "animations": {
+        "idle": "animation.fcx_krampus_boss.idle",
+        "walk": "animation.fcx_krampus_boss.walk",
+        "attack": "animation.fcx_krampus_boss.attack",
+        "look_at_target": "animation.fcx_krampus_boss.look_at_target"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          "walk",
+          {
+            "attack": "variable.attack_time > 0.0"
+          },
+          "look_at_target"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_krampus_boss"
+      ],
+      "spawn_egg": {
+        "base_color": "#3A1C1E",
+        "overlay_color": "#C8202A"
+      }
+    }
+  }
+}

@@ -118,14 +118,25 @@ def paint_tile(px, ox, oy, w, h, fn):
 
 
 def paint_crepe(px, ox, oy, w, h, rgb, seed, accent_rgb=None):
-    """Textura de papel crepé mexicano con flecos horizontales, brillos y AO."""
+    """Textura de papel crepé mexicano con flecos horizontales nítidos, brillos en puntas y AO."""
     def fn(x, y, ww, hh):
         n = hnoise(x, y, seed)
         row = y % 3
-        ruffle = 1.09 if row == 0 else (0.98 if row == 1 else 0.80)
-        if accent_rgb and (y in (hh // 2, hh // 2 - 1)):
-            return shade(accent_rgb, 0.94 + (n % 5) * 0.03)
-        ao = 0.72 if y >= hh - 2 else (1.06 if y <= 1 else 1.0)
+        # Línea oscura entre tiras de papel crepé + borde brillante superior
+        if row == 0:
+            ruffle = 1.18
+        elif row == 1:
+            ruffle = 0.96
+        else:
+            ruffle = 0.68
+        # Flecos cortados verticalmente en la fila inferior de cada tira
+        if row == 2 and (x % 2 == 0):
+            ruffle = 0.58
+        if accent_rgb and y in (hh // 2 - 1, hh // 2):
+            return shade(accent_rgb, (1.12 if y == hh // 2 - 1 else 0.88) * (0.95 + (n % 5) * 0.02))
+        if y <= 1:
+            return shade(blend(rgb, (255, 250, 225), 0.35), 1.05)
+        ao = 0.70 if y >= hh - 2 else (0.86 if x in (0, ww - 1) else 1.0)
         return shade(rgb, ruffle * ao * (0.94 + (n % 7) * 0.02))
     paint_tile(px, ox, oy, w, h, fn)
 
@@ -490,92 +501,121 @@ def build_nutcracker():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     px = img.load()
 
-    # (0,0) 16x16: Base de madera nogal con filo dorado
+    # (0,0) 16x16: Base de madera nogal con vetas marcadas y filo dorado
     paint_wood(px, 0, 0, 16, 16, (108, 60, 32), 201)
     for x in range(16):
-        px[x, 2] = (242, 198, 52, 255)
-        px[x, 3] = (196, 142, 24, 255)
+        px[x, 0] = (146, 92, 52, 255)
+        px[x, 2] = (252, 212, 64, 255)
+        px[x, 3] = (182, 128, 20, 255)
+        px[x, 15] = (64, 34, 16, 255)
 
-    # (16,0) 16x16: Botas negras brillantes con reflejo
+    # (16,0) 16x16: Botas negras brillantes con reflejo y suela
     def boot_fn(x, y, ww, hh):
         n = hnoise(x, y, 202)
-        hi = 1.35 if (x in (4, 5) and y < 12) else 1.0
-        if y == 1:
-            return (242, 196, 48, 255)
-        return shade((34, 36, 42), hi * (0.94 + (n % 5) * 0.02))
+        if y in (0, 1):
+            return (248, 204, 56, 255) if y == 1 else (188, 138, 22, 255)
+        if y >= 14:
+            return (18, 18, 22, 255)
+        hi = 1.55 if (x in (4, 5) and 3 <= y <= 11) else (0.82 if x in (0, 15) else 1.0)
+        return shade((36, 38, 46), hi * (0.94 + (n % 5) * 0.02))
     paint_tile(px, 16, 0, 16, 16, boot_fn)
 
     # (32,0) 16x16: Pantalón blanco crema con costura dorada
     def pants_fn(x, y, ww, hh):
         n = hnoise(x, y, 203)
         if x in (7, 8):
-            return (236, 190, 44, 255)
-        ao = 0.80 if y >= hh - 2 else 1.0
-        return shade((236, 232, 222), ao * (0.96 + (n % 4) * 0.015))
+            return (244, 198, 48, 255) if y % 2 == 0 else (196, 146, 24, 255)
+        ao = 0.76 if y >= hh - 2 else (0.88 if x in (0, 15) else 1.0)
+        return shade((238, 232, 220), ao * (0.96 + (n % 4) * 0.015))
     paint_tile(px, 32, 0, 16, 16, pants_fn)
 
-    # (48,0) 16x16: Uniforme rojo frente (botones dorados + cinturón negro + hebilla)
+    # (48,0) 16x16: Uniforme rojo frente (alamares dorados, botones, cinturón negro y hebilla)
     def coat_front(x, y, ww, hh):
         n = hnoise(x, y, 204)
+        # Cinturón negro con hebilla dorada brillante
         if y in (11, 12, 13):
-            if 6 <= x <= 9:
-                return (252, 212, 66, 255) if (x in (6, 9) or y in (11, 13)) else (42, 42, 48, 255)
-            return (28, 28, 34, 255)
-        if y in (2, 5, 8) and (3 <= x <= 12):
-            return (248, 204, 54, 255) if (x in (4, 5, 10, 11) or y == 5) else (196, 146, 22, 255)
-        ao = 0.78 if (x in (0, 15) or y in (0, 15)) else 1.0
-        return shade((198, 24, 34), ao * (0.95 + (n % 5) * 0.02))
+            if 5 <= x <= 10:
+                if x in (5, 10) or y in (11, 13):
+                    return (255, 224, 86, 255) if y == 11 else (228, 174, 34, 255)
+                return (38, 38, 46, 255)
+            return (22, 22, 28, 255) if y != 12 else (40, 40, 48, 255)
+        # Alamares y botones dorados militares
+        if y in (2, 5, 8) and (2 <= x <= 13):
+            if x in (3, 4, 11, 12):
+                return (255, 234, 112, 255)
+            return (224, 172, 32, 255)
+        if y in (3, 6, 9) and x in (3, 4, 11, 12):
+            return (168, 114, 16, 255)
+        # Solapa central vertical
+        if x in (7, 8) and y < 11:
+            return (148, 16, 24, 255)
+        ao = 0.74 if (x in (0, 15) or y in (0, 15)) else 1.0
+        return shade((204, 24, 34), ao * (0.94 + (n % 5) * 0.02))
     paint_tile(px, 48, 0, 16, 16, coat_front)
 
-    # (0,16) 16x16: Uniforme rojo espalda/lados
+    # (0,16) 16x16: Uniforme rojo espalda/lados con cinturón y galón dorado
     def coat_side(x, y, ww, hh):
         n = hnoise(x, y, 205)
         if y in (11, 12, 13):
-            return (28, 28, 34, 255)
+            return (24, 24, 30, 255)
         if y in (14, 15):
-            return (242, 196, 48, 255)
-        ao = 0.80 if (x in (0, 15) or y == 0) else 1.0
-        return shade((188, 22, 32), ao * (0.95 + (n % 5) * 0.02))
+            return (246, 202, 52, 255) if y == 14 else (186, 134, 20, 255)
+        ao = 0.76 if (x in (0, 15) or y == 0) else 1.0
+        return shade((190, 22, 32), ao * (0.94 + (n % 5) * 0.02))
     paint_tile(px, 0, 16, 16, 16, coat_side)
 
-    # (16,16) 16x16: Rostro del cascanueces (piel, ojos expresivos, mejillas rosadas, boca dientes)
+    # (16,16) 16x16: Rostro del cascanueces (ojos expresivos, cejas, mejillas rosadas, dientes)
     def face_fn(x, y, ww, hh):
         n = hnoise(x, y, 206)
-        c = shade((238, 198, 162), 0.96 + (n % 4) * 0.015)
-        # Cejas negras
-        if y == 3 and (3 <= x <= 5 or 10 <= x <= 12):
-            return (38, 34, 34, 255)
-        # Ojos
-        if y in (5, 6) and x in (3, 4, 11, 12):
-            return (248, 250, 255, 255) if (y == 5 and x in (3, 11)) else (22, 28, 42, 255)
-        # Mejillas rosadas
-        if y in (8, 9) and x in (2, 3, 12, 13):
-            return (236, 118, 122, 255)
-        # Boca cascanueces con dientes blancos
-        if y in (12, 13) and (5 <= x <= 10):
-            return (248, 248, 252, 255) if (x % 2 == 0) else (44, 26, 26, 255)
+        ao = 0.86 if (x in (0, 15) or y in (0, 15)) else 1.0
+        c = shade((242, 202, 164), ao * (0.96 + (n % 4) * 0.015))
+        # Cejas oscuras marcadas
+        if y in (2, 3) and (2 <= x <= 5 or 10 <= x <= 13):
+            return (34, 28, 28, 255)
+        # Ojos expresivos (esclerótica blanca + pupila azul oscuro + brillo)
+        if y in (5, 6, 7) and (2 <= x <= 5 or 10 <= x <= 13):
+            if y == 5 and x in (2, 10):
+                return (255, 255, 255, 255)
+            if x in (3, 4, 11, 12) and y in (5, 6):
+                return (18, 28, 52, 255)
+            return (242, 246, 252, 255)
+        # Nariz sombreada
+        if y in (7, 8, 9) and x in (7, 8):
+            return (214, 158, 120, 255)
+        # Mejillas rosadas festivas
+        if y in (8, 9, 10) and (1 <= x <= 3 or 12 <= x <= 14):
+            return (240, 108, 118, 255)
+        # Boca cascanueces con dientes blancos nítidos
+        if y in (12, 13, 14) and (4 <= x <= 11):
+            if y == 13 and (x % 2 == 0):
+                return (252, 252, 255, 255)
+            return (42, 20, 22, 255)
         return c
     paint_tile(px, 16, 16, 16, 16, face_fn)
 
     # (32,16) 16x16: Piel lateral/nuca + cabello blanco
     def head_side(x, y, ww, hh):
         n = hnoise(x, y, 207)
-        if y >= 8:
-            return shade((242, 244, 248), 0.94 + (n % 5) * 0.02)
-        return shade((228, 186, 150), 0.95 + (n % 4) * 0.02)
+        if y >= 6:
+            return shade((244, 246, 252), 0.92 + (n % 5) * 0.02)
+        return shade((230, 188, 150), 0.94 + (n % 4) * 0.02)
     paint_tile(px, 32, 16, 16, 16, head_side)
 
     # (48,16) 16x16: Barba/bigote blanco esponjoso
     paint_snow(px, 48, 16, 16, 16, 208)
 
-    # (0,32) 16x16: Sombrero alto negro con cinta dorada y emblema
+    # (0,32) 16x16: Sombrero alto negro con cinta dorada y emblema estrella
     def hat_front(x, y, ww, hh):
         n = hnoise(x, y, 209)
         if y in (12, 13):
-            return (248, 204, 52, 255)
-        if y in (4, 5, 6) and (6 <= x <= 9):
-            return (255, 224, 88, 255) if (x in (7, 8) and y == 5) else (208, 152, 24, 255)
-        return shade((32, 34, 42), 0.92 + (n % 6) * 0.025)
+            return (255, 216, 68, 255) if y == 12 else (206, 152, 24, 255)
+        if y in (3, 4, 5, 6, 7) and (5 <= x <= 10):
+            if (x in (7, 8) and 4 <= y <= 6) or (y == 5 and 6 <= x <= 9):
+                return (255, 238, 116, 255)
+            if x in (6, 9) and y in (4, 6):
+                return (226, 168, 30, 255)
+        ao = 0.78 if x in (0, 15) else 1.0
+        return shade((32, 34, 44), ao * (0.92 + (n % 6) * 0.025))
     paint_tile(px, 0, 32, 16, 16, hat_front)
 
     # (16,32) 16x16: Sombrero negro lados
@@ -650,55 +690,67 @@ def build_snowman():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     px = img.load()
 
-    # (0,0) 16x16: Nieve cuerpo base
+    # (0,0) 16x16: Nieve cuerpo base con sombreado azulado/escarchado
     paint_snow(px, 0, 0, 16, 16, 301)
 
-    # (16,0) 16x16: Nieve frente cuerpo con 3 botones de carbón
+    # (16,0) 16x16: Nieve frente cuerpo con 3 botones de carbón bien marcados + sombra
     paint_snow(px, 16, 0, 16, 16, 302)
-    for by in (3, 7, 11):
-        for dy in (0, 1):
-            for dx in (0, 1):
-                px[16 + 7 + dx, by + dy] = (34, 36, 42, 255)
+    for by in (2, 7, 12):
+        for dy in (0, 1, 2):
+            for dx in (-1, 0, 1):
+                if abs(dx) == 1 and dy in (0, 2):
+                    continue
+                px[16 + 8 + dx, by + dy] = (24, 26, 32, 255)
+        px[16 + 7, by + 1] = (86, 94, 110, 255)
 
-    # (32,0) 16x16: Cara del muñeco de nieve (ojos carbón + sonrisa de piedritas)
+    # (32,0) 16x16: Cara del muñeco de nieve (ojos carbón nítidos, mejillas, sonrisa de piedritas)
     paint_snow(px, 32, 0, 16, 16, 303)
-    for ox in (4, 5, 10, 11):
-        for oy in (4, 5):
-            px[32 + ox, oy] = (28, 30, 36, 255)
-    px[32 + 4, 4] = (220, 232, 248, 255)
-    px[32 + 10, 4] = (220, 232, 248, 255)
-    for sx, sy in ((4, 11), (6, 12), (8, 12), (10, 12), (12, 11)):
-        px[32 + sx, sy] = (44, 46, 52, 255)
+    for ox in (3, 4, 5, 10, 11, 12):
+        for oy in (3, 4, 5):
+            if (ox in (3, 12) and oy == 3):
+                continue
+            px[32 + ox, oy] = (20, 22, 28, 255)
+    px[32 + 4, 4] = (232, 244, 255, 255)
+    px[32 + 11, 4] = (232, 244, 255, 255)
+    # Sonrisa amplia de carbón
+    for sx, sy in ((3, 10), (4, 11), (5, 12), (7, 12), (8, 12), (10, 12), (11, 11), (12, 10)):
+        px[32 + sx, sy] = (26, 28, 34, 255)
+        if sy + 1 < 16:
+            px[32 + sx, sy + 1] = (154, 178, 204, 255)
 
     # (48,0) 16x16: Zanahoria naranja con anillos
     def carrot_fn(x, y, ww, hh):
         n = hnoise(x, y, 304)
-        ring = 0.84 if (x % 4 == 0) else 1.04
-        return shade((242, 122, 24), ring * (0.95 + (n % 5) * 0.02))
+        ring = 0.78 if (x % 4 == 0) else 1.06
+        return shade((246, 120, 22), ring * (0.95 + (n % 5) * 0.02))
     paint_tile(px, 48, 0, 16, 16, carrot_fn)
 
-    # (0,16) 16x16: Bufanda roja/verde tejida
+    # (0,16) 16x16: Bufanda roja/verde tejida con textura de punto y flecos dorados
     def scarf_fn(x, y, ww, hh):
         n = hnoise(x, y, 305)
-        if (x // 3) % 2 == 0:
-            c = (206, 26, 36)
+        knit = 1.08 if ((x + y) % 2 == 0) else 0.88
+        if (x // 4) % 2 == 0:
+            c = (214, 24, 34)
         else:
-            c = (26, 146, 56)
-        if y in (0, hh - 1):
-            c = (248, 206, 54)
-        return shade(c, 0.94 + (n % 5) * 0.025)
+            c = (24, 148, 56)
+        if y in (0, 1, hh - 2, hh - 1):
+            c = (252, 210, 56) if (x % 2 == 0) else (204, 152, 24)
+        return shade(c, knit * (0.95 + (n % 5) * 0.02))
     paint_tile(px, 0, 16, 16, 16, scarf_fn)
 
-    # (16,16) 16x16: Sombrero de copa negro con cinta roja y acebo
+    # (16,16) 16x16: Sombrero de copa negro con cinta roja brillante y hoja de acebo + bayas
     def tophat_fn(x, y, ww, hh):
         n = hnoise(x, y, 306)
-        if y in (12, 13):
-            return (206, 28, 38, 255)
-        if y in (10, 11) and x in (11, 12, 13):
-            return (28, 152, 54, 255)
-        if y == 12 and x == 12:
-            return (252, 48, 56, 255)
-        return shade((32, 34, 40), 0.92 + (n % 6) * 0.025)
+        if y in (11, 12, 13):
+            if 10 <= x <= 14 and y in (11, 12):
+                return (32, 166, 58, 255)
+            if x in (11, 12) and y == 12:
+                return (255, 52, 62, 255)
+            return (218, 26, 38, 255) if y != 13 else (154, 16, 24, 255)
+        if y in (9, 10) and 10 <= x <= 13:
+            return (26, 142, 48, 255)
+        hi = 1.25 if x in (3, 4) else (0.78 if x in (0, 15) else 1.0)
+        return shade((32, 34, 42), hi * (0.92 + (n % 6) * 0.025))
     paint_tile(px, 16, 16, 16, 16, tophat_fn)
 
     # (32,16) 16x16: Ramitas de madera
@@ -762,54 +814,59 @@ def build_candy_cane_lamp():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     px = img.load()
 
-    # (0,0) 16x16: Bastón de caramelo franjas diagonales rojo/blanco nítidas
+    # (0,0) 32x32: Bastón de caramelo franjas diagonales rojo brillante + blanco nieve nítidas con sombreado cilíndrico
     def cane_fn(x, y, ww, hh):
         n = hnoise(x, y, 401)
-        band = (x + y) % 8
-        if band < 4:
-            c = (224, 28, 38)
+        band = (x + y) % 10
+        if band < 5:
+            c = (228, 22, 34) if band in (1, 2, 3) else (178, 14, 24)
         else:
-            c = (250, 250, 254)
-        # Sombreado cilíndrico
-        cyl = 0.82 + 0.24 * (1.0 - abs((x + 0.5) / ww - 0.35) * 1.4)
+            c = (254, 254, 255) if band in (6, 7, 8) else (216, 228, 244)
+        # Sombreado cilíndrico con brillo especular lateral
+        dx = abs((x + 0.5) / ww - 0.30)
+        cyl = 1.12 - dx * 0.45
         return shade(c, cyl * (0.97 + (n % 3) * 0.015))
-    paint_tile(px, 0, 0, 16, 16, cane_fn)
+    paint_tile(px, 0, 0, 32, 32, cane_fn)
 
-    # (16,0) 16x16: Base metálica oscura con nieve
+    # (32,0) 16x16: Base metálica oscura con nieve escarchada
     def base_fn(x, y, ww, hh):
         n = hnoise(x, y, 402)
-        if y <= 3:
-            return shade((238, 246, 255), 0.96 + (n % 4) * 0.015)
-        return shade((46, 50, 58), 0.90 + (n % 6) * 0.025)
-    paint_tile(px, 16, 0, 16, 16, base_fn)
+        if y <= 3 + (n % 2):
+            return shade((242, 248, 255), 0.96 + (n % 4) * 0.015)
+        ao = 0.78 if (x in (0, 15) or y == 15) else 1.0
+        return shade((44, 48, 58), ao * (0.90 + (n % 6) * 0.025))
+    paint_tile(px, 32, 0, 16, 16, base_fn)
 
-    # (32,0) 16x16: Farol cálido brillante (marco dorado + núcleo luz cálida)
+    # (48,0) 16x16: Farol dorado con vidrio brillante incandescente
     def lantern_fn(x, y, ww, hh):
         if x in (0, 1, 14, 15) or y in (0, 1, 14, 15) or x in (7, 8):
-            return (194, 138, 24, 255)
+            return (224, 166, 34, 255) if (x in (1, 7) or y == 1) else (152, 102, 16, 255)
         dx = abs((x + 0.5) / ww - 0.5) * 2.0
         dy = abs((y + 0.5) / hh - 0.5) * 2.0
         d = min(1.0, math.sqrt(dx * dx + dy * dy))
-        return blend((255, 254, 224), (255, 178, 42), d)
-    paint_tile(px, 32, 0, 16, 16, lantern_fn)
+        return blend((255, 255, 236), (255, 168, 28), d)
+    paint_tile(px, 48, 0, 16, 16, lantern_fn)
 
-    # (48,0) 16x16: Oro metálico
-    paint_gold(px, 48, 0, 16, 16, 403)
+    # (32,16) 16x16: Oro metálico
+    paint_gold(px, 32, 16, 16, 16, 403)
 
-    # (0,16) 16x16: Moño verde/rojo en el poste
+    # (48,16) 16x16: Hojas verdes con bayas rojas en el soporte
     def bow_fn(x, y, ww, hh):
         n = hnoise(x, y, 404)
-        c = (24, 148, 56) if ((x + y) % 5 != 0) else (242, 198, 48)
-        return shade(c, 0.94 + (n % 5) * 0.02)
-    paint_tile(px, 0, 16, 16, 16, bow_fn)
+        if (x in (3, 4) and y in (5, 6)) or (x in (11, 12) and y in (8, 9)) or (x in (7, 8) and y in (3, 4)):
+            return (255, 58, 66, 255) if (x % 2 == 1) else (196, 18, 28, 255)
+        tones = [(18, 102, 42), (28, 138, 56), (44, 168, 72), (14, 78, 32)]
+        ao = 0.78 if (y in (0, 15) or x in (0, 15)) else 1.0
+        return shade(tones[n % len(tones)], ao)
+    paint_tile(px, 48, 16, 16, 16, bow_fn)
 
     img.save(os.path.join(RP_BLOCKS_TEX, "candy_cane_lamp.png"), optimize=True)
 
-    cane_uv = uniform_uv(0, 0, 16, 16)
-    base_uv = uniform_uv(16, 0, 16, 16)
-    lant_uv = uniform_uv(32, 0, 16, 16)
-    gold_uv = uniform_uv(48, 0, 16, 16)
-    bow_uv = uniform_uv(0, 16, 16, 16)
+    cane_uv = uniform_uv(0, 0, 32, 32)
+    base_uv = uniform_uv(32, 0, 16, 16)
+    lant_uv = uniform_uv(48, 0, 16, 16)
+    gold_uv = uniform_uv(32, 16, 16, 16)
+    bow_uv = uniform_uv(48, 16, 16, 16)
 
     cubes = [
         # Base con nieve (Y=0..2.2)
@@ -858,41 +915,49 @@ def build_candle_centerpiece():
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     px = img.load()
 
-    # (0,0) 16x16: Follaje de pino con bayas rojas
+    # (0,0) 16x16: Follaje de pino en 4 tonos de verde con bayas rojas brillantes
     def pine_fn(x, y, ww, hh):
         n = hnoise(x, y, 501)
-        if (x in (3, 4) and y in (3, 4)) or (x in (11, 12) and y in (10, 11)):
-            return (236, 32, 42, 255) if (x % 2 == 1) else (168, 18, 26, 255)
-        tones = [(18, 86, 38), (28, 116, 52), (42, 146, 66), (14, 68, 30)]
+        if (x in (2, 3, 4) and y in (3, 4, 5)) or (x in (10, 11, 12) and y in (9, 10, 11)):
+            if (x == 3 and y == 3) or (x == 11 and y == 9):
+                return (255, 178, 178, 255)
+            return (242, 26, 36, 255) if ((x + y) % 2 == 0) else (174, 14, 22, 255)
+        tones = [(14, 72, 32), (24, 108, 46), (38, 142, 62), (56, 168, 76)]
         c = tones[n % len(tones)]
-        ao = 0.78 if y >= hh - 2 else 1.0
+        ao = 0.74 if (y >= hh - 2 or x in (0, 15)) else 1.0
         return shade(c, ao)
     paint_tile(px, 0, 0, 16, 16, pine_fn)
 
     # (16,0) 16x16: Bandeja dorada
     paint_gold(px, 16, 0, 16, 16, 502)
 
-    # (32,0) 16x16: Vela roja con gotas de cera arriba
-    def wax_fn(base_rgb, drip_rgb, seed):
+    # (32,0), (48,0), (0,16): Velas con cera derritiéndose + gradiente cálido cerca de la mecha
+    def wax_fn(base_rgb, drip_rgb, warm_rgb, seed):
         def fn(x, y, ww, hh):
             n = hnoise(x, y, seed)
-            drip_h = 3 + ((x * 5 + seed) % 4)
+            drip_h = 3 + ((x * 7 + seed) % 6)
+            if y <= 2:
+                return shade(warm_rgb, 1.04 - y * 0.05)
             if y < drip_h:
-                return shade(drip_rgb, 0.96 + (n % 4) * 0.015)
-            cyl = 0.85 + 0.20 * (1.0 - abs((x + 0.5) / ww - 0.35) * 1.4)
-            ao = 0.76 if y >= hh - 2 else 1.0
+                if y == drip_h - 1:
+                    return shade(drip_rgb, 0.78)  # borde sombreado de gota
+                return shade(drip_rgb, 1.02 + (n % 4) * 0.015)
+            cyl = 0.82 + 0.24 * (1.0 - abs((x + 0.5) / ww - 0.32) * 1.4)
+            ao = 0.72 if y >= hh - 2 else 1.0
             return shade(base_rgb, cyl * ao)
         return fn
-    paint_tile(px, 32, 0, 16, 16, wax_fn((208, 28, 38), (242, 92, 98), 503))
-    paint_tile(px, 48, 0, 16, 16, wax_fn((246, 238, 218), (255, 252, 242), 504))
-    paint_tile(px, 0, 16, 16, 16, wax_fn((232, 178, 42), (255, 224, 108), 505))
+    paint_tile(px, 32, 0, 16, 16, wax_fn((208, 24, 36), (248, 118, 122), (255, 210, 142), 503))
+    paint_tile(px, 48, 0, 16, 16, wax_fn((244, 234, 212), (255, 252, 244), (255, 240, 186), 504))
+    paint_tile(px, 0, 16, 16, 16, wax_fn((232, 174, 38), (255, 232, 126), (255, 248, 188), 505))
 
-    # (16,16) 16x16: Flama luminosa
+    # (16,16) 16x16: Flama con núcleo blanco incandescente
     def flame_fn(x, y, ww, hh):
         dx = abs((x + 0.5) / ww - 0.5) * 2.0
-        dy = abs((y + 0.5) / hh - 0.55) * 2.0
+        dy = abs((y + 0.5) / hh - 0.58) * 2.0
         d = min(1.0, math.sqrt(dx * dx + dy * dy))
-        return blend((255, 255, 232), (255, 138, 18), d)
+        if d < 0.35:
+            return (255, 255, 248, 255)
+        return blend((255, 232, 108), (255, 118, 12), (d - 0.35) / 0.65)
     paint_tile(px, 16, 16, 16, 16, flame_fn)
 
     img.save(os.path.join(RP_BLOCKS_TEX, "candle_centerpiece.png"), optimize=True)
@@ -1402,9 +1467,9 @@ def sample_face_color(img, uv_entry, tex_w, tex_h):
     return (rs // cnt, gs // cnt, bs // cnt)
 
 
-def render_model_tile(models_and_textures, width=220, height=220, yaw_deg=35, pitch_deg=22):
-    """models_and_textures: lista de (geo_dict, pil_img, bone_y_offsets_dict)."""
-    canvas = Image.new("RGBA", (width, height), (20, 24, 34, 255))
+def render_model_tile(models_and_textures, width=240, height=240, yaw_deg=35, pitch_deg=18):
+    """Renderizador 3D isométrico con mapeo de textura per-texel (sin promediado plano)."""
+    canvas = Image.new("RGBA", (width, height), (18, 22, 32, 255))
     draw = ImageDraw.Draw(canvas)
 
     yaw = math.radians(yaw_deg)
@@ -1420,19 +1485,20 @@ def render_model_tile(models_and_textures, width=220, height=220, yaw_deg=35, pi
         z2 = y * sp + z1 * cp
         return (x1, y2, z2)
 
-    all_polys = []
+    # Orden de vértices para que (u0,v0) sea esquina superior izquierda de cada cara
+    FACE_VERTS = {
+        "north": (3, 2, 1, 0),
+        "south": (6, 7, 4, 5),
+        "west":  (7, 3, 0, 4),
+        "east":  (2, 6, 5, 1),
+        "up":    (7, 6, 2, 3),
+        "down":  (0, 1, 5, 4),
+    }
+    FACE_SHADE = {"up": 1.06, "north": 0.98, "east": 0.90, "west": 0.82, "south": 0.76, "down": 0.64}
+
+    all_quads = []
     min_x = min_y = 1e9
     max_x = max_y = -1e9
-
-    FACE_IDX = {
-        "north": (0, 1, 2, 3),
-        "south": (5, 4, 7, 6),
-        "west":  (4, 0, 3, 7),
-        "east":  (1, 5, 6, 2),
-        "up":    (3, 2, 6, 7),
-        "down":  (4, 5, 1, 0),
-    }
-    FACE_SHADE = {"up": 1.08, "north": 0.96, "east": 0.88, "west": 0.80, "south": 0.74, "down": 0.62}
 
     for geo_dict, img, bone_offsets in models_and_textures:
         g = geo_dict["minecraft:geometry"][0] if "minecraft:geometry" in geo_dict else list(geo_dict.values())[1]
@@ -1461,43 +1527,74 @@ def render_model_tile(models_and_textures, width=220, height=220, yaw_deg=35, pi
                     min_x = min(min_x, v[0]); max_x = max(max_x, v[0])
                     min_y = min(min_y, v[1]); max_y = max(max_y, v[1])
                 uv = c.get("uv")
-                for fname, idxs in FACE_IDX.items():
+                for fname, idxs in FACE_VERTS.items():
                     pts = [cv[i] for i in idxs]
-                    # Backface culling en cámara
-                    e1 = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
-                    e2 = (pts[2][0] - pts[0][0], pts[2][1] - pts[0][1])
-                    if e1[0] * e2[1] - e1[1] * e2[0] < 0:
-                        pass
                     depth = sum(p[2] for p in pts) / 4.0
                     if isinstance(uv, dict) and fname in uv:
-                        col = sample_face_color(img, uv[fname], tw, th)
+                        u0, v0 = uv[fname]["uv"]
+                        us, vs = uv[fname]["uv_size"]
                     elif isinstance(uv, list):
-                        col = sample_face_color(img, {"uv": uv, "uv_size": [max(1, sx), max(1, sy_)]}, tw, th)
+                        # Box UV aproximado para mobs vanilla (ej. Enderman)
+                        u_base, v_base = uv
+                        isx, isy, isz = max(1, int(round(sx))), max(1, int(round(sy_))), max(1, int(round(sz)))
+                        if fname == "north":
+                            u0, v0, us, vs = u_base + isz, v_base + isz, isx, isy
+                        elif fname == "south":
+                            u0, v0, us, vs = u_base + isz + isx + isz, v_base + isz, isx, isy
+                        elif fname == "east":
+                            u0, v0, us, vs = u_base + isz + isx, v_base + isz, isz, isy
+                        elif fname == "west":
+                            u0, v0, us, vs = u_base, v_base + isz, isz, isy
+                        elif fname == "up":
+                            u0, v0, us, vs = u_base + isz, v_base, isx, isz
+                        else:
+                            u0, v0, us, vs = u_base + isz + isx, v_base, isx, isz
                     else:
-                        col = (180, 180, 180)
-                    if col is None:
                         continue
-                    sh = FACE_SHADE[fname]
-                    all_polys.append((depth, pts, (clamp(col[0] * sh), clamp(col[1] * sh), clamp(col[2] * sh), 255)))
+                    all_quads.append((depth, pts, img, (u0, v0, us, vs), tw, th, FACE_SHADE[fname]))
 
-    if not all_polys:
+    if not all_quads:
         return canvas
 
     span_x = max(1.0, max_x - min_x)
     span_y = max(1.0, max_y - min_y)
-    scale = min((width - 28) / span_x, (height - 36) / span_y)
+    scale = min((width - 24) / span_x, (height - 28) / span_y)
     cx = (min_x + max_x) * 0.5
     cy_m = (min_y + max_y) * 0.5
 
-    all_polys.sort(key=lambda t: t[0])
-    for _, pts, col in all_polys:
-        poly2d = [(width * 0.5 + (p[0] - cx) * scale, height * 0.5 - (p[1] - cy_m) * scale) for p in pts]
-        draw.polygon(poly2d, fill=col, outline=(clamp(col[0] * 0.72), clamp(col[1] * 0.72), clamp(col[2] * 0.72), 255))
+    all_quads.sort(key=lambda t: t[0])
+    for _, pts, img, (u0, v0, us, vs), tw, th, sh in all_quads:
+        p2 = [(width * 0.5 + (p[0] - cx) * scale, height * 0.5 - (p[1] - cy_m) * scale) for p in pts]
+        steps_u = max(4, min(16, abs(int(round(us)))))
+        steps_v = max(4, min(16, abs(int(round(vs)))))
+        sx_scale = img.width / tw
+        sy_scale = img.height / th
+        for iv in range(steps_v):
+            tv0 = iv / steps_v
+            tv1 = (iv + 1) / steps_v
+            for iu in range(steps_u):
+                tu0 = iu / steps_u
+                tu1 = (iu + 1) / steps_u
+
+                def bilerp(tu, tv):
+                    tx0 = p2[0][0] * (1 - tu) + p2[1][0] * tu
+                    ty0 = p2[0][1] * (1 - tu) + p2[1][1] * tu
+                    tx1 = p2[3][0] * (1 - tu) + p2[2][0] * tu
+                    ty1 = p2[3][1] * (1 - tu) + p2[2][1] * tu
+                    return (tx0 * (1 - tv) + tx1 * tv, ty0 * (1 - tv) + ty1 * tv)
+
+                su = max(0, min(img.width - 1, int((u0 + (tu0 + tu1) * 0.5 * us) * sx_scale)))
+                sv = max(0, min(img.height - 1, int((v0 + (tv0 + tv1) * 0.5 * vs) * sy_scale)))
+                r, g, b, a = img.getpixel((su, sv))
+                if a < 24:
+                    continue
+                poly = [bilerp(tu0, tv0), bilerp(tu1, tv0), bilerp(tu1, tv1), bilerp(tu0, tv1)]
+                draw.polygon(poly, fill=(clamp(r * sh), clamp(g * sh), clamp(b * sh), 255))
     return canvas
 
 
 def build_qa_sheet():
-    # 5 modelos (frontal + trasera) + Enderman corregido (frontal + trasera) + fila de 7 íconos 16x16
+    # 5 modelos pulidos (frontal + trasera + atlas 64x64) + Enderman verificado (frontal + trasera)
     models = [
         ("Piñata 7 Picos", os.path.join(RP_MODELS_ENT, "fcx_pinata_estrella.geo.json"), os.path.join(RP_ENTITY_TEX, "pinata_estrella.png")),
         ("Cascanueces 3D", os.path.join(RP_MODELS_BLK, "fcx_nutcracker_decor.geo.json"), os.path.join(RP_BLOCKS_TEX, "nutcracker_decor.png")),
@@ -1507,13 +1604,11 @@ def build_qa_sheet():
     ]
 
     cols = 6
-    tw, th = 220, 240
-    sheet = Image.new("RGBA", (cols * tw + 20, 3 * th + 40), (14, 17, 25, 255))
+    tw, th = 240, 260
+    sheet = Image.new("RGBA", (cols * tw + 20, 2 * th + 200), (14, 17, 25, 255))
     draw = ImageDraw.Draw(sheet)
-    draw.text((14, 10), "FCX Navidad Fase 7B - QA 3D (Frontal + Trasera, Enderman Fix y 7 Iconos 16x16)", fill=(246, 206, 78, 255))
+    draw.text((14, 10), "FCX Navidad Fase 7C - QA 3D Texturizado (4 Bloques Pulidos + Pinata + Enderman Base Pose)", fill=(246, 206, 78, 255))
 
-    # Fila 0: Frontales 3/4 + Enderman Frontal
-    # Fila 1: Traseras 3/4 + Enderman Trasera
     for idx, (label, geo_p, tex_p) in enumerate(models):
         g = json.load(open(geo_p, encoding="utf-8"))
         im = Image.open(tex_p).convert("RGBA")
@@ -1523,8 +1618,15 @@ def build_qa_sheet():
         draw.text((16 + idx * tw, 36 + th - 30), f"{label} (F)", fill=(230, 236, 246, 255))
         sheet.paste(back, (10 + idx * tw, 36 + th))
         draw.text((16 + idx * tw, 36 + 2 * th - 30), f"{label} (T)", fill=(180, 196, 220, 255))
+        # Atlas 64x64 escalado 2x (128x128)
+        at = im.resize((128, 128), Image.NEAREST)
+        ax = 10 + idx * tw + (tw - 140) // 2
+        ay = 36 + 2 * th + 12
+        draw.rectangle([ax - 4, ay - 4, ax + 132, ay + 132], fill=(24, 28, 40, 255), outline=(66, 76, 102, 255))
+        sheet.paste(at, (ax, ay), at)
+        draw.text((ax, ay + 136), f"Atlas {label}", fill=(196, 208, 226, 255))
 
-    # Columna 5: Enderman con base_pose aplicado (head +14 Y) + gorro 3D
+    # Columna 5: Enderman con pose real (head +14 Y en vanilla y overlay; hat ya en 38..45 -> offset 0)
     em_geo_p = os.path.join(ROOT, ".tmp", "bedrock-samples", "resource_pack", "models", "entity", "enderman.geo.json")
     em_tex_p = os.path.join(ROOT, ".tmp", "bedrock-samples", "resource_pack", "textures", "entity", "enderman", "enderman.tga")
     all_mobs_geo = json.load(open(os.path.join(RP_MODELS_ENT, "fcx_mobs_christmas_3d.geo.json"), encoding="utf-8"))
@@ -1534,36 +1636,16 @@ def build_qa_sheet():
     if os.path.exists(em_geo_p) and os.path.exists(em_tex_p):
         em_van = json.load(open(em_geo_p, encoding="utf-8"))
         em_im = Image.open(em_tex_p).convert("RGBA")
-        # En Bedrock animation.enderman.base_pose sube head +14.0 (para quedar en Y=38..46 sobre body Y=26..38)
-        em_f = render_model_tile([(em_van, em_im, {"head": 14.0}), (em_hat_geo, atlas_im, {"head": 14.0})], tw - 12, th - 36, yaw_deg=215, pitch_deg=16)
-        em_b = render_model_tile([(em_van, em_im, {"head": 14.0}), (em_hat_geo, atlas_im, {"head": 14.0})], tw - 12, th - 36, yaw_deg=35, pitch_deg=16)
+        em_f = render_model_tile([(em_van, em_im, {"head": 14.0}), (em_hat_geo, atlas_im, {"head": 14.0})], tw - 12, th - 36, yaw_deg=215, pitch_deg=14)
+        em_b = render_model_tile([(em_van, em_im, {"head": 14.0}), (em_hat_geo, atlas_im, {"head": 14.0})], tw - 12, th - 36, yaw_deg=35, pitch_deg=14)
         sheet.paste(em_f, (10 + 5 * tw, 36))
-        draw.text((16 + 5 * tw, 36 + th - 30), "Enderman Fix (F)", fill=(116, 232, 168, 255))
+        draw.text((16 + 5 * tw, 36 + th - 30), "Enderman BasePose (F)", fill=(116, 232, 168, 255))
         sheet.paste(em_b, (10 + 5 * tw, 36 + th))
-        draw.text((16 + 5 * tw, 36 + 2 * th - 30), "Enderman Fix (T)", fill=(116, 232, 168, 255))
+        draw.text((16 + 5 * tw, 36 + 2 * th - 30), "Enderman BasePose (T)", fill=(116, 232, 168, 255))
 
-    # Fila 2: Los 7 íconos 16x16 escalados 8x (128x128)
-    icons = [
-        ("Piñata", "fcx_pinata_estrella.png"),
-        ("Ponche", "fcx_ponche_navideno.png"),
-        ("Chocolate", "fcx_chocolate_caliente.png"),
-        ("Buñuelo", "fcx_bunuelo.png"),
-        ("Tamal", "fcx_tamal_navideno.png"),
-        ("Pavo", "fcx_pavo_horneado.png"),
-        ("Rosca", "fcx_rosca_reyes.png"),
-    ]
-    step_x = (cols * tw) // len(icons)
-    y_row = 36 + 2 * th + 20
-    for i, (lbl, fn) in enumerate(icons):
-        ic = Image.open(os.path.join(RP_ITEMS_TEX, fn)).convert("RGBA").resize((128, 128), Image.NEAREST)
-        bx = 24 + i * step_x
-        draw.rectangle([bx - 6, y_row - 6, bx + 134, y_row + 134], fill=(26, 31, 44, 255), outline=(64, 74, 98, 255))
-        sheet.paste(ic, (bx, y_row), ic)
-        draw.text((bx + 4, y_row + 140), lbl, fill=(232, 238, 248, 255))
-
-    out_qa = os.path.join(DOCS_QA, "phase7b_posada.png")
+    out_qa = os.path.join(DOCS_QA, "phase7c_posada_polish.png")
     sheet.save(out_qa, optimize=True)
-    print(f"[OK] Preview QA Fase 7B generado: {out_qa}")
+    print(f"[OK] Preview QA Fase 7C Posada Polish generado: {out_qa}")
 
 
 def main():

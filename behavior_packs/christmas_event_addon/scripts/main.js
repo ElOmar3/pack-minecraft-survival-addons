@@ -228,13 +228,49 @@ const BOSS_CONFIG_KEY = "christmas_boss_config_v1";
 const MAILBOX_KEY = "christmas_mailbox_v1";
 const KNOWN_PLAYERS_KEY = "christmas_known_players_v1";
 
-// Constantes del Mini-Jefe 3D: Rey de la Escarcha
+// Constantes de los 3 Mini-Jefes 3D Navideños (Rotación Unificada Fase 7C)
 const ENTITY_FROST_BOSS = "fcx:frost_golem_boss";
+const ENTITY_KRAMPUS_BOSS = "fcx:krampus_boss";
+const ENTITY_SNOW_COLOSSUS_BOSS = "fcx:snow_colossus_boss";
 const BOSS_INTERVAL_MS = 180 * 60 * 1000; // 180 minutos
 const BOSS_TTL_MS = 20 * 60 * 1000; // 20 minutos
-const BOSS_ABILITY_INTERVAL_TICKS = 140; // 7 segundos
 const BOSS_MIN_DAMAGE_REWARD = 20;
 const BOSS_MAX_STRAYS = 3;
+const BOSS_MAX_KRAMPUS_MINIONS = 2;
+
+const BOSS_ROSTER = [
+  {
+    typeId: ENTITY_FROST_BOSS,
+    name: "Rey de la Escarcha",
+    nameTag: "§b§lRey de la Escarcha §f[Jefe Navideño]",
+    color: "§b",
+    hpLabel: "450 HP",
+    abilityTicks: 140,
+    abilityRadius: 12,
+    retreatMsg: "§bEl Rey de la Escarcha se ha retirado entre la ventisca al pasar 20 minutos.",
+  },
+  {
+    typeId: ENTITY_KRAMPUS_BOSS,
+    name: "Krampus Navideño",
+    nameTag: "§4§lKrampus Navideño §f[Jefe Festivo]",
+    color: "§c",
+    hpLabel: "400 HP",
+    abilityTicks: 120,
+    abilityRadius: 12,
+    retreatMsg: "§cKrampus Navideño ha desaparecido entre las sombras al pasar 20 minutos.",
+  },
+  {
+    typeId: ENTITY_SNOW_COLOSSUS_BOSS,
+    name: "Coloso de Nieve",
+    nameTag: "§f§lColoso de Nieve §b[Jefe Invernal]",
+    color: "§f",
+    hpLabel: "500 HP",
+    abilityTicks: 140,
+    abilityRadius: 14,
+    retreatMsg: "§fEl Coloso de Nieve se ha desvanecido en la tormenta al pasar 20 minutos.",
+  },
+];
+const BOSS_ROSTER_BY_ID = new Map(BOSS_ROSTER.map((b) => [b.typeId, b]));
 
 // Constantes del Buzón / Amigo Secreto
 const MAILBOX_MAX_PENDING = 20;
@@ -480,6 +516,12 @@ const JINGLE_PATTERNS = {
     { tick: 22, sound: "note.chime", pitch: 1.50, volume: 0.65 },
     { tick: 27, sound: "note.chime", pitch: 1.78, volume: 0.72 },
   ],
+  welcome: [
+    { tick: 0, sound: "note.bell", pitch: 1.00, volume: 0.35 },
+    { tick: 5, sound: "note.chime", pitch: 1.26, volume: 0.38 },
+    { tick: 10, sound: "note.bell", pitch: 1.50, volume: 0.40 },
+    { tick: 16, sound: "note.chime", pitch: 1.78, volume: 0.42 },
+  ],
 };
 
 function playChristmasJingle(player, kind = "gift") {
@@ -681,8 +723,8 @@ world.afterEvents.entityDie.subscribe((event) => {
     const dead = event?.deadEntity;
     if (!dead) return;
 
-    // 1. Muerte del Mini-Jefe 3D: Rey de la Escarcha
-    if (dead.typeId === ENTITY_FROST_BOSS) {
+    // 1. Muerte de cualquiera de los 3 Mini-Jefes 3D Navideños
+    if (BOSS_ROSTER_BY_ID.has(dead.typeId)) {
       handleFrostBossDeath(dead, event?.damageSource?.damagingEntity);
       return;
     }
@@ -2078,24 +2120,31 @@ system.runInterval(() => {
 }, 100);
 
 // =========================================================================
-// 7. MINI-JEFE 3D: REY DE LA ESCARCHA (fcx:frost_golem_boss)
+// 7. SISTEMA UNIFICADO DE 3 MINI-JEFES 3D NAVIDEÑOS (ROTACIÓN FASE 7C)
 // =========================================================================
 
 function getBossConfig() {
   const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", BOSS_CONFIG_KEY);
   const parsed = globalThis.__sqlite_read_json_v3__(raw, null);
   if (!parsed || typeof parsed !== "object") {
-    return { autoEnabled: true };
+    return { autoEnabled: true, lastIndex: -1 };
   }
-  return { autoEnabled: parsed.autoEnabled !== false };
+  return {
+    autoEnabled: parsed.autoEnabled !== false,
+    lastIndex: Number.isInteger(parsed.lastIndex) ? parsed.lastIndex : -1,
+  };
 }
 
 function setBossConfig(config) {
+  const cur = getBossConfig();
   globalThis.__sqlite_set_prop_v2__(
     ADDON_ID,
     "world",
     BOSS_CONFIG_KEY,
-    JSON.stringify({ autoEnabled: Boolean(config.autoEnabled) })
+    JSON.stringify({
+      autoEnabled: config.autoEnabled !== undefined ? Boolean(config.autoEnabled) : cur.autoEnabled,
+      lastIndex: Number.isInteger(config.lastIndex) ? config.lastIndex : cur.lastIndex,
+    })
   );
 }
 
@@ -2104,11 +2153,21 @@ function clearActiveBossState() {
   bossDamageMap.clear();
 }
 
-function spawnFrostGolemBoss(preferredLocation = null, triggeredBy = "automático") {
+function pickNextBossSpec(requestedTypeId = null) {
+  if (requestedTypeId && BOSS_ROSTER_BY_ID.has(requestedTypeId)) {
+    const idx = BOSS_ROSTER.findIndex((b) => b.typeId === requestedTypeId);
+    return { spec: BOSS_ROSTER_BY_ID.get(requestedTypeId), idx };
+  }
+  const cfg = getBossConfig();
+  const nextIdx = (cfg.lastIndex + 1 + BOSS_ROSTER.length) % BOSS_ROSTER.length;
+  return { spec: BOSS_ROSTER[nextIdx], idx: nextIdx };
+}
+
+function spawnChristmasBoss(preferredLocation = null, triggeredBy = "automático", requestedTypeId = null) {
   if (activeBoss) {
     const existing = world.getEntity(activeBoss.id);
     if (existing && existing.isValid) {
-      return { ok: false, reason: "Ya hay un Rey de la Escarcha activo en el mundo." };
+      return { ok: false, reason: `Ya hay un jefe activo en el mundo (${activeBoss.name}).` };
     }
     clearActiveBossState();
   }
@@ -2145,34 +2204,41 @@ function spawnFrostGolemBoss(preferredLocation = null, triggeredBy = "automátic
     }
   }
 
+  const { spec, idx } = pickNextBossSpec(requestedTypeId);
+
   try {
-    const boss = dim.spawnEntity(ENTITY_FROST_BOSS, spawnLoc);
-    boss.nameTag = "§b§lRey de la Escarcha §f[Jefe Navideño]";
+    const boss = dim.spawnEntity(spec.typeId, spawnLoc);
+    boss.nameTag = spec.nameTag;
 
     const now = Date.now();
     activeBoss = {
       id: boss.id,
+      typeId: spec.typeId,
+      name: spec.name,
+      color: spec.color,
       x: Math.floor(spawnLoc.x),
       y: Math.floor(spawnLoc.y),
       z: Math.floor(spawnLoc.z),
       dimensionId: dim.id,
       spawnedAt: now,
       expiresAt: now + BOSS_TTL_MS,
+      nextAbilityTick: system.currentTick + spec.abilityTicks,
       enraged: false,
     };
     bossDamageMap.clear();
     nextScheduledBossAt = now + BOSS_INTERVAL_MS;
+    setBossConfig({ lastIndex: idx });
 
     world.sendMessage(
-      `${PREFIX} §b§l¡HA APARECIDO EL REY DE LA ESCARCHA! §fEn §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §7(Overworld). ¡Derrotadlo juntos para ganar recompensas por participación!`
+      `${PREFIX} ${spec.color}§l¡HA APARECIDO ${spec.name.toUpperCase()}! §fEn §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §7(Overworld). ¡Derrotadlo juntos para ganar recompensas por participación!`
     );
     for (const p of world.getAllPlayers()) {
-      playSoundSafe(p, "mob.wither.spawn", { volume: 0.55, pitch: 1.35 });
+      playSoundSafe(p, "mob.wither.spawn", { volume: 0.55, pitch: spec.typeId === ENTITY_KRAMPUS_BOSS ? 0.85 : 1.35 });
     }
-    console.warn(`[FCX Navidad] Rey de la Escarcha (${triggeredBy}) en ${activeBoss.x}, ${activeBoss.y}, ${activeBoss.z}`);
+    console.warn(`[FCX Navidad] ${spec.name} (${triggeredBy}) en ${activeBoss.x}, ${activeBoss.y}, ${activeBoss.z}`);
     return { ok: true, record: activeBoss };
   } catch (e) {
-    console.warn(`[FCX Navidad] Error invocando Rey de la Escarcha: ${e}`);
+    console.warn(`[FCX Navidad] Error invocando ${spec.name}: ${e}`);
     return { ok: false, reason: String(e) };
   }
 }
@@ -2189,9 +2255,8 @@ function tickFrostBossLifecycle(now) {
       if (entity && entity.isValid) {
         try { entity.remove(); } catch (e) {}
       }
-      world.sendMessage(
-        `${PREFIX} §bEl Rey de la Escarcha se ha retirado entre la ventisca al pasar 20 minutos.`
-      );
+      const spec = BOSS_ROSTER_BY_ID.get(activeBoss.typeId) || BOSS_ROSTER[0];
+      world.sendMessage(`${PREFIX} ${spec.retreatMsg}`);
       clearActiveBossState();
     }
     return;
@@ -2199,7 +2264,7 @@ function tickFrostBossLifecycle(now) {
 
   const cfg = getBossConfig();
   if (cfg.autoEnabled && now >= nextScheduledBossAt) {
-    const res = spawnFrostGolemBoss(null, "automático");
+    const res = spawnChristmasBoss(null, "automático");
     if (!res.ok) {
       // Reintentar en 5 minutos si faltan jugadores o chunk seguro
       nextScheduledBossAt = now + 5 * 60 * 1000;
@@ -2207,12 +2272,28 @@ function tickFrostBossLifecycle(now) {
   }
 }
 
-// Habilidades ligeras del Rey de la Escarcha cada 140 ticks (7s, TPS-safe)
+function applySafeKnockback(player, dx, dz, horiz, vert) {
+  const len = Math.sqrt(dx * dx + dz * dz) || 1;
+  try {
+    player.applyKnockback({ x: (dx / len) * horiz, z: (dz / len) * horiz }, vert);
+  } catch (e) {
+    try {
+      player.applyKnockback(dx / len, dz / len, horiz, vert);
+    } catch (e2) {}
+  }
+}
+
+// Habilidades ligeras unificadas de los 3 Jefes Navideños (check cada 20 ticks, cero lag sin jefe)
 system.runInterval(() => {
   try {
     if (!activeBoss) return;
+    if (system.currentTick < (activeBoss.nextAbilityTick || 0)) return;
+
     const boss = world.getEntity(activeBoss.id);
     if (!boss || !boss.isValid) return;
+
+    const spec = BOSS_ROSTER_BY_ID.get(activeBoss.typeId) || BOSS_ROSTER[0];
+    activeBoss.nextAbilityTick = system.currentTick + spec.abilityTicks;
 
     const loc = boss.location;
     const dim = boss.dimension;
@@ -2223,26 +2304,75 @@ system.runInterval(() => {
     const nearbyPlayers = dim.getEntities({
       type: "minecraft:player",
       location: loc,
-      maxDistance: 12,
+      maxDistance: spec.abilityRadius,
     });
     if (nearbyPlayers.length === 0) return;
 
-    // 1. Pulso de Escarcha (Slowness II por 4s + anillo de nieve + sonido)
-    for (const p of nearbyPlayers) {
-      if (!isValidPlayer(p)) continue;
-      try {
-        p.addEffect("slowness", 80, { amplifier: 1, showParticles: true });
-      } catch (e) {}
-      playSoundSafe(p, "mob.snowgolem.shoot", { volume: 0.7, pitch: 0.75 });
-      playSoundSafe(p, "random.glass", { volume: 0.45, pitch: 1.4 });
-    }
-    for (let i = 0; i < 12; i++) {
-      const ang = (Math.PI * 2 * i) / 12;
-      spawnParticleSafe(dim, "minecraft:snowflake_particle", {
-        x: loc.x + Math.cos(ang) * 3.2,
-        y: loc.y + 1.2 + (i % 3) * 0.4,
-        z: loc.z + Math.sin(ang) * 3.2,
-      });
+    // 1. Habilidad característica según el jefe
+    if (spec.typeId === ENTITY_KRAMPUS_BOSS) {
+      // Aullido de Carbón: humo oscuro + chispas rojas + weakness I / darkness breve
+      for (const p of nearbyPlayers) {
+        if (!isValidPlayer(p)) continue;
+        try {
+          p.addEffect("weakness", 80, { amplifier: 0, showParticles: true });
+          p.addEffect("darkness", 60, { amplifier: 0, showParticles: false });
+        } catch (e) {}
+        playSoundSafe(p, "mob.ravager.roar", { volume: 0.65, pitch: 0.78 });
+        playSoundSafe(p, "note.bass", { volume: 0.6, pitch: 0.6 });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        spawnParticleSafe(dim, "minecraft:basic_smoke_particle", {
+          x: loc.x + Math.cos(ang) * 2.8,
+          y: loc.y + 1.0 + (i % 3) * 0.4,
+          z: loc.z + Math.sin(ang) * 2.8,
+        });
+        if (i % 2 === 0) {
+          spawnParticleSafe(dim, "fcx:cebollita_sparks", {
+            x: loc.x + Math.cos(ang) * 2.2,
+            y: loc.y + 1.4,
+            z: loc.z + Math.sin(ang) * 2.2,
+          });
+        }
+      }
+    } else if (spec.typeId === ENTITY_SNOW_COLOSSUS_BOSS) {
+      // Ventisca Glacial: anillo denso de nieve + slowness II + leve empuje sin daño a bloques
+      for (const p of nearbyPlayers) {
+        if (!isValidPlayer(p)) continue;
+        try {
+          p.addEffect("slowness", 60, { amplifier: 1, showParticles: true });
+        } catch (e) {}
+        applySafeKnockback(p, p.location.x - loc.x, p.location.z - loc.z, 0.85, 0.28);
+        playSoundSafe(p, "weather.rain", { volume: 0.55, pitch: 0.75 });
+        playSoundSafe(p, "mob.snowgolem.shoot", { volume: 0.75, pitch: 0.7 });
+      }
+      for (let i = 0; i < 18; i++) {
+        const ang = (Math.PI * 2 * i) / 18;
+        const r = i % 2 === 0 ? 3.8 : 2.2;
+        spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+          x: loc.x + Math.cos(ang) * r,
+          y: loc.y + 1.0 + (i % 4) * 0.45,
+          z: loc.z + Math.sin(ang) * r,
+        });
+      }
+    } else {
+      // Rey de la Escarcha: Pulso de Escarcha
+      for (const p of nearbyPlayers) {
+        if (!isValidPlayer(p)) continue;
+        try {
+          p.addEffect("slowness", 80, { amplifier: 1, showParticles: true });
+        } catch (e) {}
+        playSoundSafe(p, "mob.snowgolem.shoot", { volume: 0.7, pitch: 0.75 });
+        playSoundSafe(p, "random.glass", { volume: 0.45, pitch: 1.4 });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+          x: loc.x + Math.cos(ang) * 3.2,
+          y: loc.y + 1.2 + (i % 3) * 0.4,
+          z: loc.z + Math.sin(ang) * 3.2,
+        });
+      }
     }
 
     // 2. Fase Enraged (< 50% HP, una sola vez por jefe)
@@ -2250,61 +2380,78 @@ system.runInterval(() => {
       const health = boss.getComponent("minecraft:health");
       if (health && health.effectiveMax > 0 && health.currentValue / health.effectiveMax < 0.5) {
         activeBoss.enraged = true;
-        world.sendMessage(
-          `${PREFIX} §b§l¡El Rey de la Escarcha entra en FURIA GLACIAL (<50% HP)! §7Invoca guardias de escarcha a su alrededor.`
-        );
-        // Invocar máximo 3 strays alrededor
-        for (let i = 0; i < BOSS_MAX_STRAYS; i++) {
-          const ang = (Math.PI * 2 * i) / BOSS_MAX_STRAYS;
+        if (spec.typeId === ENTITY_KRAMPUS_BOSS) {
+          world.sendMessage(
+            `${PREFIX} §c§l¡Krampus Navideño entra en FURIA OSCURA (<50% HP)! §7Acelera su paso e invoca secuaces del carbón.`
+          );
           try {
-            dim.spawnEntity("minecraft:stray", {
-              x: loc.x + Math.cos(ang) * 3.5,
-              y: loc.y + 0.5,
-              z: loc.z + Math.sin(ang) * 3.5,
-            });
+            boss.addEffect("speed", 200, { amplifier: 0, showParticles: true });
           } catch (e) {}
-        }
-        // Leve empuje de nieve a jugadores cercanos
-        for (const p of nearbyPlayers) {
-          if (!isValidPlayer(p)) continue;
-          const dx = p.location.x - loc.x;
-          const dz = p.location.z - loc.z;
-          const len = Math.sqrt(dx * dx + dz * dz) || 1;
-          try {
-            p.applyKnockback({ x: (dx / len) * 1.1, z: (dz / len) * 1.1 }, 0.35);
-          } catch (e) {
+          for (let i = 0; i < BOSS_MAX_KRAMPUS_MINIONS; i++) {
+            const ang = (Math.PI * 2 * i) / BOSS_MAX_KRAMPUS_MINIONS;
             try {
-              p.applyKnockback(dx / len, dz / len, 1.1, 0.35);
-            } catch (e2) {}
+              dim.spawnEntity("minecraft:husk", {
+                x: loc.x + Math.cos(ang) * 3.2,
+                y: loc.y + 0.5,
+                z: loc.z + Math.sin(ang) * 3.2,
+              });
+            } catch (e) {}
           }
-          playSoundSafe(p, "mob.irongolem.death", { volume: 0.7, pitch: 0.7 });
+          for (const p of nearbyPlayers) {
+            if (isValidPlayer(p)) playSoundSafe(p, "mob.wither.hurt", { volume: 0.75, pitch: 0.7 });
+          }
+        } else {
+          const furyLabel = spec.typeId === ENTITY_SNOW_COLOSSUS_BOSS ? "TORMENTA BLANCA" : "FURIA GLACIAL";
+          world.sendMessage(
+            `${PREFIX} ${spec.color}§l¡${spec.name} entra en ${furyLabel} (<50% HP)! §7Invoca guardias de escarcha a su alrededor.`
+          );
+          for (let i = 0; i < BOSS_MAX_STRAYS; i++) {
+            const ang = (Math.PI * 2 * i) / BOSS_MAX_STRAYS;
+            try {
+              dim.spawnEntity("minecraft:stray", {
+                x: loc.x + Math.cos(ang) * 3.5,
+                y: loc.y + 0.5,
+                z: loc.z + Math.sin(ang) * 3.5,
+              });
+            } catch (e) {}
+          }
+          for (const p of nearbyPlayers) {
+            if (!isValidPlayer(p)) continue;
+            applySafeKnockback(p, p.location.x - loc.x, p.location.z - loc.z, 1.1, 0.35);
+            playSoundSafe(p, "mob.irongolem.death", { volume: 0.7, pitch: 0.7 });
+          }
         }
       }
     }
   } catch (e) {
-    console.warn(`[FCX Navidad] Error en habilidades del Rey de la Escarcha: ${e}`);
+    console.warn(`[FCX Navidad] Error en habilidades de Jefe Navideño: ${e}`);
   }
-}, BOSS_ABILITY_INTERVAL_TICKS);
+}, 20);
 
-// Tracking de daño por jugador contra el Rey de la Escarcha
+// Tracking de daño por jugador contra cualquiera de los 3 Jefes Navideños
 world.afterEvents.entityHurt.subscribe((event) => {
   try {
     const hurt = event?.hurtEntity;
-    if (!hurt || hurt.typeId !== ENTITY_FROST_BOSS) return;
+    if (!hurt || !BOSS_ROSTER_BY_ID.has(hurt.typeId)) return;
     const attacker = event?.damageSource?.damagingEntity;
     if (!isValidPlayer(attacker)) return;
 
     // Si un admin invocó un jefe con /summon, adoptarlo automáticamente si no hay otro activo
     if (!activeBoss) {
+      const spec = BOSS_ROSTER_BY_ID.get(hurt.typeId);
       const now = Date.now();
       activeBoss = {
         id: hurt.id,
+        typeId: spec.typeId,
+        name: spec.name,
+        color: spec.color,
         x: Math.floor(hurt.location.x),
         y: Math.floor(hurt.location.y),
         z: Math.floor(hurt.location.z),
         dimensionId: hurt.dimension?.id || "minecraft:overworld",
         spawnedAt: now,
         expiresAt: now + BOSS_TTL_MS,
+        nextAbilityTick: system.currentTick + spec.abilityTicks,
         enraged: false,
       };
     }
@@ -2322,6 +2469,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
 });
 
 function handleFrostBossDeath(deadBoss, killer) {
+  const spec = BOSS_ROSTER_BY_ID.get(deadBoss?.typeId) || BOSS_ROSTER[0];
   try {
     if (isValidPlayer(killer)) {
       const kId = String(killer.id || killer.name);
@@ -2352,8 +2500,8 @@ function handleFrostBossDeath(deadBoss, killer) {
       const entry = qualifiers[rank];
       const player = onlineById.get(entry.pid) || onlineByName.get(entry.name.toLowerCase());
       const share = Math.min(1, entry.damage / totalDamage);
-      // 35..75 por contribución + bono MVP (+15 para Top 1, máx 90)
-      const candyReward = Math.min(90, Math.round(35 + share * 40 + (rank === 0 ? 15 : 0)));
+      // 35..80 por contribución + bono MVP (+15 para Top 1, máx 95)
+      const candyReward = Math.min(95, Math.round(35 + share * 45 + (rank === 0 ? 15 : 0)));
       const giftCount = rank === 0 ? 2 : 1;
 
       if (rank < 3) {
@@ -2368,20 +2516,34 @@ function handleFrostBossDeath(deadBoss, killer) {
       let extraText = "";
       let dropped = Boolean(giftRes.dropped);
 
+      // Extra temático garantizado por jefe
+      if (spec.typeId === ENTITY_KRAMPUS_BOSS) {
+        const kItem = Math.random() < 0.5 ? ITEM_COHETON : ITEM_TAMAL;
+        const kLbl = kItem === ITEM_COHETON ? "2x Cohetón Mexicano" : "2x Tamal Navideño";
+        if (giveItemSafe(player, kItem, 2).dropped) dropped = true;
+        extraText += ` + §e${kLbl}`;
+      } else if (spec.typeId === ENTITY_SNOW_COLOSSUS_BOSS) {
+        const cItem = Math.random() < 0.5 ? BLOCK_SNOWMAN_DECOR : ITEM_CHOCOLATE;
+        const cCnt = cItem === BLOCK_SNOWMAN_DECOR ? 1 : 2;
+        const cLbl = cItem === BLOCK_SNOWMAN_DECOR ? "1x Muñeco de Nieve Mini 3D" : "2x Chocolate Caliente";
+        if (giveItemSafe(player, cItem, cCnt).dropped) dropped = true;
+        extraText += ` + §b${cLbl}`;
+      }
+
       if (rank < 3) {
         if (Math.random() < 0.5) {
           sendNavidadCrateKey(player);
-          extraText = " + §c§l1x Llave Navideña";
+          extraText += " + §c§l1x Llave Navideña";
         } else {
           const treeRes = giveItemSafe(player, BLOCK_CHRISTMAS_TREE, 1);
           if (treeRes.dropped) dropped = true;
-          extraText = " + §21x Árbol de Navidad 3D";
+          extraText += " + §21x Árbol de Navidad 3D";
         }
       }
 
       playChristmasJingle(player, "boss");
       player.sendMessage(
-        `${PREFIX} §b§l¡Victoria contra el Rey de la Escarcha! §a(Puesto #${rank + 1}, ${entry.damage} daño) ` +
+        `${PREFIX} ${spec.color}§l¡Victoria contra ${spec.name}! §a(Puesto #${rank + 1}, ${entry.damage} daño) ` +
         `Recibiste §c+${candyReward} Bastones§a, §6${giftCount}x Caja de Regalo${extraText}§a.`
       );
       if (dropped) {
@@ -2391,13 +2553,13 @@ function handleFrostBossDeath(deadBoss, killer) {
 
     if (podiumLines.length > 0) {
       world.sendMessage(
-        `${PREFIX} §b§l¡El Rey de la Escarcha ha sido derrotado! §fPodio: ${podiumLines.join(" §8| ")}`
+        `${PREFIX} ${spec.color}§l¡${spec.name} ha sido derrotado! §fPodio: ${podiumLines.join(" §8| ")}`
       );
     } else {
-      world.sendMessage(`${PREFIX} §bEl Rey de la Escarcha ha caído.`);
+      world.sendMessage(`${PREFIX} ${spec.color}${spec.name} ha caído.`);
     }
   } catch (e) {
-    console.warn(`[FCX Navidad] Error procesando muerte del Rey de la Escarcha: ${e}`);
+    console.warn(`[FCX Navidad] Error procesando muerte de ${spec.name}: ${e}`);
   } finally {
     if (!activeBoss || activeBoss.id === deadBoss.id) {
       clearActiveBossState();
@@ -2922,17 +3084,17 @@ function openAirdropStatusMenu(player) {
   }
 
   lines.push("");
-  lines.push("§b§l--- Mini-Jefe: Rey de la Escarcha ---");
-  lines.push(`§7Aparición automática: ${bossCfg.autoEnabled ? "§aACTIVA" : "§cPAUSADA"}`);
+  lines.push("§b§l--- Jefes Navideños en Rotación (3) ---");
+  lines.push(`§7Rotación automática: ${bossCfg.autoEnabled ? "§aACTIVA" : "§cPAUSADA"} §8(Escarcha / Krampus / Coloso)`);
   if (activeBoss) {
     const minsLeft = Math.max(1, Math.ceil((activeBoss.expiresAt - now) / 60000));
-    lines.push(`§b§l¡ACTIVO AHORA! §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §8(~${minsLeft}m)`);
+    lines.push(`${activeBoss.color || "§b"}§l¡${activeBoss.name || "Jefe"} ACTIVO! §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §8(~${minsLeft}m)`);
     lines.push(`§7Participantes en combate: §f${bossDamageMap.size}`);
   } else {
     const minsBoss = Math.max(1, Math.ceil((nextScheduledBossAt - now) / 60000));
-    lines.push("§7Sin Rey de la Escarcha activo ahora.");
+    lines.push("§7Sin Jefe Navideño activo ahora.");
     if (bossCfg.autoEnabled) {
-      lines.push(`§7Próximo posible en: §e~${minsBoss}m §8(req. 2+ jugadores)`);
+      lines.push(`§7Próximo en rotación en: §e~${minsBoss}m §8(req. 2+ jugadores)`);
     }
   }
 
@@ -3058,6 +3220,40 @@ function openAdminGiveForm(admin) {
   }, () => openChristmasAdminMenu(admin));
 }
 
+function openAdminBossSelector(player) {
+  if (!isChristmasAdmin(player)) return;
+  const form = new ActionFormData()
+    .title("§c§lAdmin: Invocar Jefe 3D")
+    .body("§7Elige cuál de los 3 Jefes Navideños invocar en tu posición actual:")
+    .button("§b§lRey de la Escarcha\n§7450 HP | Pulso Glacial + Strays")
+    .button("§4§lKrampus Navideño\n§7400 HP | Ágil + Aullido de Carbón")
+    .button("§f§lColoso de Nieve\n§7500 HP | Tanque + Ventisca Glacial")
+    .button("§e§lSiguiente en Rotación / Aleatorio\n§7Alterna entre los 3 jefes")
+    .button("§7Volver al Panel Admin");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 4) {
+      openChristmasAdminMenu(player);
+      return;
+    }
+    const loc = {
+      dimension: player.dimension,
+      x: player.location.x,
+      y: player.location.y,
+      z: player.location.z,
+    };
+    let reqId = null;
+    if (idx === 0) reqId = ENTITY_FROST_BOSS;
+    else if (idx === 1) reqId = ENTITY_KRAMPUS_BOSS;
+    else if (idx === 2) reqId = ENTITY_SNOW_COLOSSUS_BOSS;
+    const result = spawnChristmasBoss(loc, `admin:${player.name}`, reqId);
+    if (!result.ok) {
+      player.sendMessage(`${PREFIX} §cNo se pudo invocar al jefe: ${result.reason}`);
+    }
+  }, () => openChristmasAdminMenu(player));
+}
+
 function openChristmasAdminMenu(player) {
   if (!isChristmasAdmin(player)) {
     player.sendMessage(`${PREFIX} §cSolo administradores autorizados pueden usar este panel.`);
@@ -3069,14 +3265,15 @@ function openChristmasAdminMenu(player) {
     .title("§c§lPanel Admin Navidad")
     .body(
       `§7Airdrops activos: §e${activeAirdrops.size} §8(${cfg.autoEnabled ? "§aAuto ON" : "§cAuto OFF"}§8)\n` +
-      `§7Rey de la Escarcha: ${activeBoss ? "§bACTIVO" : "§7Inactivo"} §8(${bossCfg.autoEnabled ? "§aAuto ON" : "§cAuto OFF"}§8)`
+      `§7Jefe Navideño: ${activeBoss ? `${activeBoss.color || "§b"}${activeBoss.name || "ACTIVO"}` : "§7Inactivo"} §8(${bossCfg.autoEnabled ? "§aRotación ON" : "§cRotación OFF"}§8)`
     )
     .button("§aInvocar NPC Santa Claus\n§7En tu posición actual")
     .button("§eLanzar Airdrop de Santa ahora\n§7Cerca de tu posición / Overworld")
-    .button("§b§lInvocar Rey de la Escarcha aquí\n§7Mini-Jefe 3D (450 HP)")
+    .button("§b§lInvocar Jefe Navideño aquí\n§7Elegir: Escarcha / Krampus / Coloso")
+    .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button(cfg.autoEnabled ? "§cPausar Airdrops automáticos" : "§aActivar Airdrops automáticos")
-    .button(bossCfg.autoEnabled ? "§cPausar Jefe automático (180m)" : "§aActivar Jefe automático (180m)")
+    .button(bossCfg.autoEnabled ? "§cPausar Rotación de Jefes (180m)" : "§aActivar Rotación de Jefes (180m)")
     .button("§7Volver al Hub Navideño");
 
   safeOpenForm(form, player, (res) => {
@@ -3097,27 +3294,30 @@ function openChristmasAdminMenu(player) {
         player.sendMessage(`${PREFIX} §cNo se pudo lanzar el Airdrop: ${result.reason}`);
       }
     } else if (idx === 2) {
-      const loc = {
-        dimension: player.dimension,
-        x: player.location.x,
-        y: player.location.y,
-        z: player.location.z,
-      };
-      const result = spawnFrostGolemBoss(loc, `admin:${player.name}`);
-      if (!result.ok) {
-        player.sendMessage(`${PREFIX} §cNo se pudo invocar al Rey de la Escarcha: ${result.reason}`);
-      }
+      openAdminBossSelector(player);
     } else if (idx === 3) {
-      openAdminGiveForm(player);
+      giveItemSafe(player, BLOCK_CHRISTMAS_TREE, 2);
+      giveItemSafe(player, BLOCK_CHRISTMAS_LIGHTS, 4);
+      giveItemSafe(player, BLOCK_CHRISTMAS_WREATH, 2);
+      giveItemSafe(player, BLOCK_CHRISTMAS_STOCKING, 2);
+      giveItemSafe(player, BLOCK_GIFT_DECOR, 4);
+      giveItemSafe(player, BLOCK_NUTCRACKER, 2);
+      giveItemSafe(player, BLOCK_SNOWMAN_DECOR, 2);
+      giveItemSafe(player, BLOCK_CANDY_CANE_LAMP, 4);
+      giveItemSafe(player, BLOCK_CANDLE_CENTER, 2);
+      player.sendMessage(`${PREFIX} §aRecibiste el §2Kit Rápido de Decoración 3D §a(los 9 bloques navideños).`);
+      playChristmasJingle(player, "gift");
     } else if (idx === 4) {
+      openAdminGiveForm(player);
+    } else if (idx === 5) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 5) {
+    } else if (idx === 6) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
-      player.sendMessage(`${PREFIX} §bRey de la Escarcha automático: ${nextBossEnabled ? "§aACTIVADO" : "§cPAUSADO"}§b.`);
+      player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);
       openChristmasAdminMenu(player);
     } else {
       openChristmasHub(player);
@@ -3151,7 +3351,7 @@ function openChristmasHub(player) {
     : "§7Envía o recibe regalos con dedicatoria";
 
   const eventsSub = activeBoss
-    ? `§b¡Rey de la Escarcha activo! §8(${activeAirdrops.size} airdrop)`
+    ? `${activeBoss.color || "§b"}¡${activeBoss.name || "Jefe"} activo! §8(${activeAirdrops.size} airdrop)`
     : activeAirdrops.size > 0
       ? `§a${activeAirdrops.size} Airdrop(s) activo(s)`
       : `§7Próximo Airdrop en ~${Math.max(1, Math.ceil((nextScheduledAirdropAt - Date.now()) / 60000))}m`;
@@ -3295,12 +3495,22 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 
     system.runTimeout(() => {
       if (!isValidPlayer(player)) return;
+      // Campanas de Bienvenida suaves (respetando toggle personal de ambiente)
+      const snowPref = getSnowModeForPlayer(player);
+      if (snowPref !== "off") {
+        playChristmasJingle(player, "welcome");
+        try {
+          player.onScreenDisplay.setActionBar("§c§l✦ §f¡Felices Fiestas! §7Usa §e/s:navidad §7para eventos y regalos §c§l✦");
+        } catch (e) {}
+      }
       const pending = getMailbox(player.name);
       if (pending.length > 0) {
         player.sendMessage(
           `${PREFIX} §d¡Tienes §e${pending.length} regalo(s) §dpendiente(s) en tu Buzón! Abre §f/s:navidad §dpara reclamarlos.`
         );
-        playSoundSafe(player, "note.bell", { volume: 0.65, pitch: 1.25 });
+        if (snowPref === "off") {
+          playSoundSafe(player, "note.bell", { volume: 0.55, pitch: 1.25 });
+        }
       }
     }, 60);
   } catch (e) {}
@@ -3309,7 +3519,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 world.afterEvents.worldLoad.subscribe(() => {
   try {
     getCandyCanesObjective();
-    console.warn("[FCX Navidad] christmas_event_addon listo (Fase 6B).");
+    console.warn("[FCX Navidad] christmas_event_addon listo (v1.4.0 - Fase 7C).");
   } catch (e) {
     console.warn(`[FCX Navidad] Error en worldLoad: ${e}`);
   }

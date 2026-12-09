@@ -44,3 +44,5 @@ item.fcx:pavo_horneado=Roasted Turkey
 item.fcx:pavo_horneado.name=Roasted Turkey
 item.fcx:rosca_reyes=Three Kings Bread
 item.fcx:rosca_reyes.name=Three Kings Bread
+entity.fcx:krampus_boss.name=Christmas Krampus
+entity.fcx:snow_colossus_boss.name=Snow Colossus

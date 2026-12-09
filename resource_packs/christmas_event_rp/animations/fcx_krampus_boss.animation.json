@@ -1,0 +1,114 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_krampus_boss.idle": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 95) * 0.4",
+            0
+          ],
+          "rotation": [
+            "math.sin(query.life_time * 48) * 1.8",
+            0,
+            0
+          ]
+        },
+        "right_arm": {
+          "rotation": [
+            "math.sin(query.life_time * 95) * 3.5",
+            0,
+            "4.5 + math.cos(query.life_time * 95) * 2.0"
+          ]
+        },
+        "left_arm": {
+          "rotation": [
+            "-math.sin(query.life_time * 95) * 3.5",
+            0,
+            "-4.5 - math.cos(query.life_time * 95) * 2.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_krampus_boss.walk": {
+      "loop": true,
+      "bones": {
+        "right_leg": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 42.0 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "left_leg": {
+          "rotation": [
+            "-math.cos(query.modified_distance_moved * 38.17) * 42.0 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "right_arm": {
+          "rotation": [
+            "-math.cos(query.modified_distance_moved * 38.17) * 34.0 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "left_arm": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 34.0 * query.modified_move_speed",
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.modified_distance_moved * 38.17) * 3.2 * query.modified_move_speed"
+          ]
+        }
+      }
+    },
+    "animation.fcx_krampus_boss.attack": {
+      "loop": true,
+      "bones": {
+        "right_arm": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180.0) * 108.0",
+            0,
+            0
+          ]
+        },
+        "left_arm": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180.0) * 108.0",
+            0,
+            0
+          ]
+        },
+        "body": {
+          "rotation": [
+            "math.sin(variable.attack_time * 180.0) * 15.0",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.fcx_krampus_boss.look_at_target": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "query.target_x_rotation",
+            "query.target_y_rotation",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

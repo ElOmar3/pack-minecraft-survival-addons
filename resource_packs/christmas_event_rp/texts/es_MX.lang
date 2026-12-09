@@ -44,3 +44,5 @@ item.fcx:pavo_horneado=Pavo Horneado
 item.fcx:pavo_horneado.name=Pavo Horneado
 item.fcx:rosca_reyes=Rosca de Reyes
 item.fcx:rosca_reyes.name=Rosca de Reyes
+entity.fcx:krampus_boss.name=Krampus Navideño
+entity.fcx:snow_colossus_boss.name=Coloso de Nieve

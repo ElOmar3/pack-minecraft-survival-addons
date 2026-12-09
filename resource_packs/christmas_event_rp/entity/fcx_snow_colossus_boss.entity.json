@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:snow_colossus_boss",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/snow_colossus_boss"
+      },
+      "geometry": {
+        "default": "geometry.fcx_snow_colossus_boss"
+      },
+      "animations": {
+        "idle": "animation.fcx_snow_colossus_boss.idle",
+        "walk": "animation.fcx_snow_colossus_boss.walk",
+        "attack": "animation.fcx_snow_colossus_boss.attack",
+        "look_at_target": "animation.fcx_snow_colossus_boss.look_at_target"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          "walk",
+          {
+            "attack": "variable.attack_time > 0.0"
+          },
+          "look_at_target"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_snow_colossus_boss"
+      ],
+      "spawn_egg": {
+        "base_color": "#EAF6FF",
+        "overlay_color": "#20A658"
+      }
+    }
+  }
+}

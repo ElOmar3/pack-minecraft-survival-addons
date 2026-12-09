@@ -42,6 +42,8 @@ CUSTOM_ENTITY_FILES = {
     "fcx_christmas_gift.entity.json",
     "fcx_santa_npc.entity.json",
     "fcx_frost_golem_boss.entity.json",
+    "fcx_krampus_boss.entity.json",
+    "fcx_snow_colossus_boss.entity.json",
     "fcx_firework_prop.entity.json",
     "fcx_pinata_estrella.entity.json",
 }
