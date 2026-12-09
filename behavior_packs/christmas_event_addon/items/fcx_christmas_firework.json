@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:christmas_firework",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_christmas_firework",
+      "minecraft:display_name": {
+        "value": "Cohete Navideño"
+      },
+      "minecraft:max_stack_size": 64,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

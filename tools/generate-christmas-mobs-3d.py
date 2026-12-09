@@ -42,6 +42,7 @@ CUSTOM_ENTITY_FILES = {
     "fcx_christmas_gift.entity.json",
     "fcx_santa_npc.entity.json",
     "fcx_frost_golem_boss.entity.json",
+    "fcx_firework_prop.entity.json",
 }
 
 
@@ -521,7 +522,7 @@ def copy_bone_skeleton(b, cubes=None):
 # CONSTRUCTORES DE ACCESORIOS 3D CON HOLGURA REAL (+0.40)
 # =========================================================================
 
-def make_santa_hat_cubes(bounds, mob_key):
+def make_santa_hat_cubes(bounds, mob_key, all_bones=None):
     min_x, max_x, min_y, max_y, min_z, max_z = bounds
     w = max_x - min_x
     d = max_z - min_z
@@ -535,24 +536,58 @@ def make_santa_hat_cubes(bounds, mob_key):
         d = 5.2
         cz = min_z + 2.8
 
+    # Chicken cold: ajustar al cubo superior de la cresta ([-3, 13, -6.015], [6, 3, 4] -> top_y=16.0)
+    if mob_key == "chicken_cold":
+        w = 5.6
+        d = 4.0
+        cx = 0.0
+        cz = -4.0
+        top_y = 16.0
+
+    # Detectar capa vanilla "hat" inflada (zombie, husk, drowned, skeleton, stray, wither_skeleton, bogged)
+    has_inflated_hat = False
+    if all_bones and mob_key != "enderman":
+        for b in all_bones:
+            if b.get("name") == "hat":
+                for c in b.get("cubes", []):
+                    if float(c.get("inflate", 0.0) or 0.0) > 0.05:
+                        has_inflated_hat = True
+                        break
+
     # Escala proporcional al tamaño de la cabeza/cuerpo
     ref = min(w, d)
     scale = max(0.35, min(2.0, ref / 8.0))
     if mob_key == "bee":
         scale = 0.52
+    elif mob_key == "chicken_cold":
+        scale = 0.54
+
     clearance = 0.45 * max(0.7, min(1.3, scale))
+    if has_inflated_hat:
+        clearance = max(clearance, 0.68)
+    if mob_key == "enderman":
+        clearance = 0.65
 
     fur_uv = tile_uv(0, 0)
     red_uv = tile_uv(1, 0)
     red_hi_uv = tile_uv(2, 0)
     pom_uv = tile_uv(3, 0)
 
-    # Banda blanca mullida sobresaliendo claramente fuera de la cabeza (+0.45 en X/Z)
+    # Banda blanca mullida sobresaliendo claramente fuera de la cabeza
     bw = w + 2.0 * clearance
     bd = d + 2.0 * clearance
     bh = max(1.0, 2.1 * scale)
-    # Empieza ligeramente por debajo de top_y para abrazar la frente sin z-fighting (sobresale +0.45)
-    by = top_y - bh * 0.35
+    if mob_key == "enderman":
+        # Enderman: apoyar estrictamente POR ENCIMA de max_y (32.0) para 0 clipping negro incluso al abrir boca
+        by = top_y + 0.15
+    elif has_inflated_hat:
+        # Humanoides con capa hat inflada (+0.5): apoyar justo sobre la coronilla sin z-fighting
+        by = top_y - 0.15
+    elif mob_key == "chicken_cold":
+        by = top_y - 0.20
+    else:
+        # Empieza ligeramente por debajo de top_y para abrazar la frente sin z-fighting
+        by = top_y - bh * 0.35
 
     # Nivel 1 de copa roja
     c1w = bw * 0.78
@@ -618,7 +653,7 @@ def make_gift_bow_cubes(bounds, mob_key):
     by = top_y + 0.15
     ky = by + band_h - 0.1
 
-    return [
+    cubes = [
         # Cintas cruzadas superiores
         cube([cx - band_w / 2, by, min_z - clearance], [band_w, band_h, d + 2 * clearance], ribbon_gold),
         cube([min_x - clearance, by, cz - band_w / 2], [w + 2 * clearance, band_h, band_w], ribbon_red),
@@ -630,6 +665,12 @@ def make_gift_bow_cubes(bounds, mob_key):
         cube([cx - loop_d / 2, ky + 0.3 * scale, cz - knot_s * 0.4 - loop_w], [loop_d, loop_h, loop_w], ribbon_gold, rot=[-22, 0, 0], piv=[cx, ky + 0.6 * scale, cz - knot_s * 0.4]),
         cube([cx - loop_d / 2, ky + 0.3 * scale, cz + knot_s * 0.4], [loop_d, loop_h, loop_w], ribbon_gold, rot=[22, 0, 0], piv=[cx, ky + 0.6 * scale, cz + knot_s * 0.4]),
     ]
+    # En Creeper añadimos caída corta de cintas laterales (sin tapar cara) para visibilidad desde abajo
+    if mob_key == "creeper":
+        drop_h = 2.4
+        cubes.append(cube([min_x - clearance - 0.1, by - drop_h + 0.2, cz - band_w / 2], [0.55, drop_h, band_w], ribbon_red))
+        cubes.append(cube([max_x + clearance - 0.45, by - drop_h + 0.2, cz - band_w / 2], [0.55, drop_h, band_w], ribbon_red))
+    return cubes
 
 
 def make_reindeer_cubes(bounds, mob_key, target_bone=None, all_bones=None):
@@ -662,8 +703,24 @@ def make_reindeer_cubes(bounds, mob_key, target_bone=None, all_bones=None):
     if valid_cubes:
         snout_cube = min(valid_cubes, key=lambda c: c["origin"][2] - float(c.get("inflate", 0.0) or 0.0))
 
-    # Ajustes precisos de cráneo para mobs de cuello largo o con orejas altas
-    if mob_key == "llama":
+    # Ajustes precisos de cráneo para mobs de cuello largo, cuernos o variantes climáticas 1.26
+    if mob_key in ("cow", "cow_warm", "cow_cold"):
+        # Cráneo real de vaca (ignorando cuernos vanilla): [-4, 16, -15] size [8, 8, 6]
+        min_x, max_x = -4.0, 4.0
+        min_y, max_y = 16.0, 24.0
+        min_z, max_z = -15.0, -9.0
+        cx, cz = 0.0, -12.0
+        top_y = 24.0
+        w, h, d = 8.0, 8.0, 6.0
+    elif mob_key == "pig":
+        # Cráneo real de cerdo v3 (ignorando hocico): [-4, 8, -15] size [8, 8, 8]
+        min_x, max_x = -4.0, 4.0
+        min_y, max_y = 8.0, 16.0
+        min_z, max_z = -15.0, -7.0
+        cx, cz = 0.0, -11.0
+        top_y = 16.0
+        w, h, d = 8.0, 8.0, 8.0
+    elif mob_key == "llama":
         # Cráneo real: [-4, 15, -12] size [8, 18, 6] -> top_y=33.0, cz=-9.0
         top_y = 33.0
         cz = -10.2
@@ -703,6 +760,12 @@ def make_reindeer_cubes(bounds, mob_key, target_bone=None, all_bones=None):
     x_off = max(1.1, w * 0.30)
     if mob_key == "llama":
         x_off = 2.0
+    elif mob_key == "cow_cold":
+        x_off = 1.75
+        z_antler = -11.5
+    elif mob_key in ("cow", "cow_warm"):
+        x_off = 2.05
+        z_antler = -11.5
     t_main = max(0.65, 0.95 * scale)
     h_main = max(2.4, 4.4 * scale)
     t_prong = max(0.55, 0.75 * scale)
@@ -768,7 +831,7 @@ def make_reindeer_cubes(bounds, mob_key, target_bone=None, all_bones=None):
     )
 
     # Cascabel dorado ajustado bajo el cuello solo en cuadrúpedos compactos (cero cascabeles flotantes)
-    if scale >= 0.65 and mob_key in ("cow", "mooshroom", "pig", "sheep", "panda", "polar_bear"):
+    if scale >= 0.65 and mob_key in ("cow", "cow_warm", "cow_cold", "mooshroom", "pig", "sheep", "panda", "polar_bear"):
         bs = max(1.0, 1.35 * scale)
         cubes.append(
             cube([cx - bs / 2, min_y - bs * 0.50, min_z + d * 0.48], [bs, bs, bs], bell_uv)
@@ -817,6 +880,8 @@ def write_render_controllers():
     Usa part_visibility dentro del render controller para que los entity.json
     solo necesiten un STRING plano en render_controllers — 100% compatible con
     format_version 1.8.0, 1.10.0 y 1.26.0.
+    Incluye controller.render.fcx_xmas_3d_climate para variantes climáticas 1.21.70+/1.26
+    (chicken y cow: temperate/warm/cold usando Array.fcx_geos[v.index]).
     """
     rc = {
         "format_version": "1.8.0",
@@ -829,6 +894,21 @@ def write_render_controllers():
             },
             "controller.render.fcx_xmas_3d_adult": {
                 "geometry": "Geometry.fcx_xmas_3d",
+                "materials": [{"*": "Material.fcx_xmas_3d"}],
+                "textures": ["Texture.fcx_xmas_3d"],
+                "part_visibility": [{"*": "!query.is_invisible && !query.is_baby"}],
+            },
+            "controller.render.fcx_xmas_3d_climate": {
+                "arrays": {
+                    "geometries": {
+                        "Array.fcx_geos": [
+                            "Geometry.fcx_xmas_3d",
+                            "Geometry.fcx_xmas_3d_warm",
+                            "Geometry.fcx_xmas_3d_cold",
+                        ]
+                    }
+                },
+                "geometry": "Array.fcx_geos[v.index]",
                 "materials": [{"*": "Material.fcx_xmas_3d"}],
                 "textures": ["Texture.fcx_xmas_3d"],
                 "part_visibility": [{"*": "!query.is_invisible && !query.is_baby"}],
@@ -1048,10 +1128,10 @@ def render_mob_tile(vanilla_bones, vanilla_tex, overlay_bones, atlas_img, tile_w
 
 def generate_contact_sheet(render_records, atlas_path):
     showcase_order = [
-        "zombie", "skeleton", "creeper", "villager_v2",
-        "witch", "iron_golem", "snow_golem", "enderman",
-        "wolf", "rabbit", "cow", "pig",
-        "sheep", "fox", "horse_v3", "spider",
+        "zombie", "creeper", "chicken", "chicken_cold",
+        "enderman", "cow", "cow_cold", "pig",
+        "rabbit", "horse_v3", "wolf", "villager_v2",
+        "skeleton", "spider", "bee", "warden",
     ]
     atlas_img = Image.open(atlas_path).convert("RGBA")
     cols, rows = 4, 4
@@ -1059,7 +1139,7 @@ def generate_contact_sheet(render_records, atlas_path):
     pad = 12
     sheet = Image.new("RGBA", (cols * tw + (cols + 1) * pad, rows * th + (rows + 1) * pad + 36), (14, 18, 28, 255))
     draw = ImageDraw.Draw(sheet)
-    draw.text((pad, 10), "FCX Navidad Fase 6C - Preview 3D Real (16 Mobs Clave: Vanilla + Accesorio 3D)", fill=(245, 224, 132, 255))
+    draw.text((pad, 10), "FCX Navidad Fase 7A - Preview 3D Real (16 Mobs + Variantes Climaticas 1.26)", fill=(245, 224, 132, 255))
 
     for idx, key in enumerate(showcase_order):
         rec = render_records.get(key)
@@ -1076,8 +1156,11 @@ def generate_contact_sheet(render_records, atlas_path):
         td.text((8, th - 20), f"{key} ({rec['acc_type']})", fill=(235, 242, 255, 255))
         sheet.paste(tile, (x0, y0))
 
-    out_png = os.path.join(DOCS_DIR, "christmas_mobs_3d_render.png")
+    qa_dir = os.path.join(DOCS_DIR, "qa_audit")
+    os.makedirs(qa_dir, exist_ok=True)
+    out_png = os.path.join(qa_dir, "phase7a_mobs.png")
     sheet.save(out_png, optimize=True)
+    sheet.save(os.path.join(DOCS_DIR, "christmas_mobs_3d_render.png"), optimize=True)
     return out_png
 
 
@@ -1130,7 +1213,7 @@ def main():
             continue
 
         if acc_type == "santa_hat":
-            acc_cubes = make_santa_hat_cubes(bounds, mob_key)
+            acc_cubes = make_santa_hat_cubes(bounds, mob_key, all_bones=vanilla_bones)
         elif acc_type == "gift_bow":
             acc_cubes = make_gift_bow_cubes(bounds, mob_key)
         elif acc_type == "reindeer":
@@ -1162,8 +1245,53 @@ def main():
         desc.setdefault("textures", {})["fcx_xmas_3d"] = "textures/entity/fcx/mob_christmas_accessories"
         desc.setdefault("geometry", {})["fcx_xmas_3d"] = geo_id
 
+        # Soporte nativo de variantes climáticas 1.21.70+/1.26 (chicken, cow)
+        is_climate = mob_key in ("chicken", "cow") and "cold" in geos and "warm" in geos
+        if is_climate:
+            for variant_key in ("warm", "cold"):
+                v_geo_name = geos.get(variant_key)
+                v_bones, _, _ = resolve_merged_bones(geo_index, v_geo_name)
+                v_chain = build_bone_chain(v_bones, target_bone) if v_bones else None
+                if v_chain and get_bone_bounds(v_chain[-1]):
+                    v_tb = v_chain[-1]
+                    v_bounds = get_bone_bounds(v_tb)
+                    v_mob_key = f"{mob_key}_{variant_key}"
+                    if acc_type == "santa_hat":
+                        v_cubes = make_santa_hat_cubes(v_bounds, v_mob_key, all_bones=v_bones)
+                    else:
+                        v_cubes = make_reindeer_cubes(v_bounds, v_mob_key, target_bone=v_tb, all_bones=v_bones)
+                    v_overlay = [copy_bone_skeleton(b) for b in v_chain[:-1]]
+                    v_overlay.append(copy_bone_skeleton(v_tb, cubes=v_cubes))
+                    v_geo_id = f"geometry.fcx_xmas_3d_{v_mob_key}"
+                    all_geometries.append({
+                        "description": {
+                            "identifier": v_geo_id,
+                            "texture_width": 128,
+                            "texture_height": 128,
+                            "visible_bounds_width": 3.0,
+                            "visible_bounds_height": 4.5,
+                            "visible_bounds_offset": [0, 2.0, 0],
+                        },
+                        "bones": v_overlay,
+                    })
+                    desc["geometry"][f"fcx_xmas_3d_{variant_key}"] = v_geo_id
+                    v_tex_rel = desc.get("textures", {}).get(variant_key) or desc.get("textures", {}).get("default", "")
+                    render_records[v_mob_key] = {
+                        "vanilla_bones": v_bones,
+                        "overlay_bones": v_overlay,
+                        "tex_rel": v_tex_rel,
+                        "acc_type": acc_type,
+                    }
+                else:
+                    desc["geometry"][f"fcx_xmas_3d_{variant_key}"] = geo_id
+
         rcs = desc.setdefault("render_controllers", [])
-        rc_name = "controller.render.fcx_xmas_3d_adult" if hide_if_baby else "controller.render.fcx_xmas_3d"
+        if is_climate:
+            rc_name = "controller.render.fcx_xmas_3d_climate"
+        elif hide_if_baby:
+            rc_name = "controller.render.fcx_xmas_3d_adult"
+        else:
+            rc_name = "controller.render.fcx_xmas_3d"
         if rc_name not in rcs:
             rcs.append(rc_name)
 

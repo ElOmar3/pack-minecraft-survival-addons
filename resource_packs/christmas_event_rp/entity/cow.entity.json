@@ -23,7 +23,9 @@
         "warm": "geometry.cow.warm",
         "cold": "geometry.cow.cold",
         "baby": "geometry.cow.baby",
-        "fcx_xmas_3d": "geometry.fcx_xmas_3d_cow"
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_cow",
+        "fcx_xmas_3d_warm": "geometry.fcx_xmas_3d_cow_warm",
+        "fcx_xmas_3d_cold": "geometry.fcx_xmas_3d_cow_cold"
       },
       "animations": {
         "setup": "animation.cow.setup",
@@ -48,7 +50,7 @@
       },
       "render_controllers": [
         "controller.render.cow.v3",
-        "controller.render.fcx_xmas_3d_adult"
+        "controller.render.fcx_xmas_3d_climate"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_cow"

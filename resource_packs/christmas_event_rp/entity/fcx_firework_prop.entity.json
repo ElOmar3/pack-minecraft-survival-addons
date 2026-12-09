@@ -1,0 +1,44 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:firework_prop",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "cebollita": "textures/entity/fcx/firework_cebollita",
+        "coheton": "textures/entity/fcx/firework_coheton",
+        "rocket": "textures/entity/fcx/firework_rocket",
+        "castillo": "textures/entity/fcx/firework_castillo"
+      },
+      "geometry": {
+        "cebollita": "geometry.fcx_firework_cebollita",
+        "coheton": "geometry.fcx_firework_coheton",
+        "rocket": "geometry.fcx_firework_rocket",
+        "castillo": "geometry.fcx_firework_castillo"
+      },
+      "animations": {
+        "spin": "animation.fcx_firework_prop.spin",
+        "rocket_wobble": "animation.fcx_firework_prop.rocket_wobble",
+        "wheel_spin": "animation.fcx_firework_prop.wheel_spin"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "spin": "query.variant == 0"
+          },
+          {
+            "rocket_wobble": "query.variant == 2"
+          },
+          {
+            "wheel_spin": "query.variant == 3"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_firework_prop"
+      ]
+    }
+  }
+}

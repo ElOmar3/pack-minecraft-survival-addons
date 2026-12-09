@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:castillo_pirotecnico",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_castillo_pirotecnico",
+      "minecraft:display_name": {
+        "value": "Castillo Pirotécnico"
+      },
+      "minecraft:max_stack_size": 8,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

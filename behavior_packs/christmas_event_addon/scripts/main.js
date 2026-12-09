@@ -278,6 +278,35 @@ const BLOCK_CHRISTMAS_STOCKING = "fcx:christmas_stocking";
 const BLOCK_GIFT_DECOR = "fcx:gift_decor_block";
 const ENTITY_GIFT = "fcx:christmas_gift";
 const ENTITY_SANTA_NPC = "fcx:santa_npc";
+const ENTITY_FIREWORK_PROP = "fcx:firework_prop";
+
+// Ítems de Pirotecnia Mexicana + Cohetes Navideños (Fase 7A)
+const ITEM_CEBOLLITA = "fcx:cebollita";
+const ITEM_LUZ_BENGALA = "fcx:luz_bengala";
+const ITEM_COHETON = "fcx:coheton_mexicano";
+const ITEM_XMAS_FIREWORK = "fcx:christmas_firework";
+const ITEM_CASTILLO = "fcx:castillo_pirotecnico";
+
+const FIREWORK_ITEM_IDS = new Set([
+  ITEM_CEBOLLITA,
+  ITEM_LUZ_BENGALA,
+  ITEM_COHETON,
+  ITEM_XMAS_FIREWORK,
+  ITEM_CASTILLO,
+]);
+
+// Límites anti-lag de pirotecnia (100% no destructiva)
+const MAX_ACTIVE_FIREWORKS = 4;
+const FW_COOLDOWN_NORMAL_MS = 3000;
+const FW_COOLDOWN_BENGALA_MS = 8000;
+const FW_COOLDOWN_CASTILLO_MS = 15000;
+
+// Precios de Pirotecnia en Tienda de Bastones
+const SHOP_PRICE_FW_CEBOLLITA = 12; // Pack 4x
+const SHOP_PRICE_FW_BENGALA = 12;   // Pack 4x
+const SHOP_PRICE_FW_COHETON = 16;   // Pack 2x
+const SHOP_PRICE_FW_ROCKET = 18;    // Pack 3x
+const SHOP_PRICE_FW_CASTILLO = 85;  // 1x Castillo
 
 // Precios de la Tienda de Bastones
 const SHOP_PRICE_SANTA_HAT = 120;
@@ -880,6 +909,7 @@ function openCandyShop(player) {
     .button(`§6Caja de Regalo Sorpresa\n§7Costo: §e${SHOP_PRICE_GIFT_ITEM} Bastones`)
     .button(`§bLlave Cofre Navideño\n§7Costo: §e${SHOP_PRICE_NAVIDAD_KEY} Bastones`)
     .button(`§2§lDecoración 3D Colocable\n§7Árbol, Luces, Corona, Bota y Regalo`)
+    .button(`§6§lPirotecnia Mexicana y Cohetes\n§7Cebollitas, Bengala, Cohetón y Castillo`)
     .button(`§ePack 4x Galletas Navideñas\n§7Costo: §e${SHOP_PRICE_COOKIES_PACK} Bastones`)
     .button(`§fPack 4x Bastones Físicos\n§7Costo: §e${SHOP_PRICE_CANDY_PACK} Bastones`)
     .button(`§aCanjear Bastones Físicos -> Saldo\n§7${EXCHANGE_CANDY_TO_SCORE} Bastones c/u (tienes ${physicalCanes})`)
@@ -896,15 +926,52 @@ function openCandyShop(player) {
     } else if (idx === 3) {
       openDecorShop(player);
     } else if (idx === 4) {
-      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
+      openFireworksShop(player);
     } else if (idx === 5) {
-      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
     } else if (idx === 6) {
+      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+    } else if (idx === 7) {
       exchangePhysicalCandyCanes(player);
     } else {
       openChristmasHub(player);
     }
   });
+}
+
+function openFireworksShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+
+  const form = new ActionFormData()
+    .title("§6§lPirotecnia Mexicana")
+    .body(
+      `§7Tu saldo actual: §c§l${balance} Bastones\n` +
+      `§7Pirotecnia 100% segura (cero daño a bloques/jugadores):`
+    )
+    .button(`§c4x Cebollita Pirotécnica\n§7Costo: §e${SHOP_PRICE_FW_CEBOLLITA} Bastones §8(Espiral de chispas)`)
+    .button(`§e4x Luz de Bengala\n§7Costo: §e${SHOP_PRICE_FW_BENGALA} Bastones §8(Chispita en mano 8s)`)
+    .button(`§62x Paloma / Cohetón\n§7Costo: §e${SHOP_PRICE_FW_COHETON} Bastones §8(Estallido festivo)`)
+    .button(`§a3x Cohete Navideño\n§7Costo: §e${SHOP_PRICE_FW_ROCKET} Bastones §8(Doble corona en cielo)`)
+    .button(`§d§l1x Castillo Pirotécnico\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO} Bastones §8(Show de 8s + 3 cohetes)`)
+    .button("§7Volver a Tienda de Bastones");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) {
+      buyShopItem(player, "4x Cebollita Pirotécnica", SHOP_PRICE_FW_CEBOLLITA, () => giveItemSafe(player, ITEM_CEBOLLITA, 4), 1);
+    } else if (idx === 1) {
+      buyShopItem(player, "4x Luz de Bengala", SHOP_PRICE_FW_BENGALA, () => giveItemSafe(player, ITEM_LUZ_BENGALA, 4), 1);
+    } else if (idx === 2) {
+      buyShopItem(player, "2x Paloma / Cohetón", SHOP_PRICE_FW_COHETON, () => giveItemSafe(player, ITEM_COHETON, 2), 1);
+    } else if (idx === 3) {
+      buyShopItem(player, "3x Cohete Navideño", SHOP_PRICE_FW_ROCKET, () => giveItemSafe(player, ITEM_XMAS_FIREWORK, 3), 1);
+    } else if (idx === 4) {
+      buyShopItem(player, "1x Castillo Pirotécnico", SHOP_PRICE_FW_CASTILLO, () => giveItemSafe(player, ITEM_CASTILLO, 1), 1);
+    } else {
+      openCandyShop(player);
+    }
+  }, () => openCandyShop(player));
 }
 
 function openDecorShop(player) {
@@ -1045,11 +1112,396 @@ function rollWeighted(table) {
   return table[0];
 }
 
+// =========================================================================
+// 5B. PIROTECNIA MEXICANA + COHETES NAVIDEÑOS (100% NO DESTRUCTIVA / ANTI-LAG)
+// =========================================================================
+
+const activeFireworks = new Map(); // fwId -> { entityId, startedAt }
+const fireworkCooldowns = new Map(); // playerKey -> { normal, bengala, castillo }
+const activeBengalas = new Set(); // playerKey
+let nextFireworkSeq = 1;
+
+function playSoundAtLocation(dimension, soundId, location, opts = {}) {
+  try {
+    if (!dimension || !location) return;
+    if (typeof dimension.playSound === "function") {
+      dimension.playSound(soundId, location, opts);
+      return;
+    }
+    const nearby = dimension.getPlayers({ location, maxDistance: opts.maxDistance || 24 });
+    for (const p of nearby) {
+      if (isValidPlayer(p)) playSoundSafe(p, soundId, { volume: opts.volume ?? 0.85, pitch: opts.pitch ?? 1.0 });
+    }
+  } catch (e) {}
+}
+
+function getFireworkGroundLocation(player) {
+  try {
+    const hit = player.getBlockFromViewDirection({ maxDistance: 5 });
+    if (hit && hit.block) {
+      const b = hit.block.location;
+      return { x: b.x + 0.5, y: b.y + 1.02, z: b.z + 0.5 };
+    }
+  } catch (e) {}
+  const loc = player.location;
+  const view = player.getViewDirection();
+  const horizLen = Math.max(0.001, Math.hypot(view.x, view.z));
+  return {
+    x: loc.x + (view.x / horizLen) * 1.6,
+    y: loc.y + 0.05,
+    z: loc.z + (view.z / horizLen) * 1.6,
+  };
+}
+
+function cleanupStaleFireworks() {
+  const now = Date.now();
+  for (const [fwId, entry] of activeFireworks.entries()) {
+    if (now - entry.startedAt > 20000) {
+      try {
+        const ent = entry.entityId ? world.getEntity(entry.entityId) : null;
+        if (ent && Boolean(ent.isValid)) ent.remove();
+      } catch (e) {}
+      activeFireworks.delete(fwId);
+    }
+  }
+}
+
+function releaseFireworkSlot(fwId, ent) {
+  try {
+    if (ent && Boolean(ent.isValid)) ent.remove();
+  } catch (e) {}
+  activeFireworks.delete(fwId);
+}
+
+function spawnFireworkProp(dimension, loc, variantEvent) {
+  const ent = dimension.spawnEntity(ENTITY_FIREWORK_PROP, loc);
+  if (ent && Boolean(ent.isValid) && variantEvent) {
+    try { ent.triggerEvent(variantEvent); } catch (e) {}
+  }
+  return ent;
+}
+
+function launchRocketBurstSequence(dimension, startLoc, isMiniFromCastillo = false) {
+  const fwId = isMiniFromCastillo ? null : `fw_${nextFireworkSeq++}`;
+  let ent = null;
+  try {
+    ent = spawnFireworkProp(dimension, startLoc, "fcx:set_rocket");
+  } catch (e) {
+    return false;
+  }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  if (fwId) activeFireworks.set(fwId, { entityId: ent.id, startedAt: Date.now() });
+
+  playSoundAtLocation(dimension, "firework.launch", startLoc, { volume: 0.9, pitch: 1.05 + Math.random() * 0.15 });
+  const totalSteps = 14; // 28 ticks = 1.4s (~14 bloques arriba)
+  let step = 0;
+  const driftX = (Math.random() - 0.5) * 0.08;
+  const driftZ = (Math.random() - 0.5) * 0.08;
+  let curLoc = { x: startLoc.x, y: startLoc.y, z: startLoc.z };
+
+  const intervalId = system.runInterval(() => {
+    step++;
+    if (!ent || !Boolean(ent.isValid)) {
+      system.clearRun(intervalId);
+      if (fwId) activeFireworks.delete(fwId);
+      return;
+    }
+    curLoc = { x: curLoc.x + driftX, y: curLoc.y + 1.0, z: curLoc.z + driftZ };
+    try { ent.teleport(curLoc); } catch (e) {}
+    spawnParticleSafe(dimension, "fcx:christmas_rocket_trail", curLoc);
+
+    if (step >= totalSteps) {
+      system.clearRun(intervalId);
+      // Doble corona esférica/estrella navideña en el ápice
+      spawnParticleSafe(dimension, "fcx:christmas_rocket_burst", curLoc);
+      spawnParticleSafe(dimension, "fcx:christmas_rocket_burst", { x: curLoc.x, y: curLoc.y + 0.6, z: curLoc.z });
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI * 2 * i) / 6;
+        spawnParticleSafe(dimension, "minecraft:snowflake_particle", {
+          x: curLoc.x + Math.cos(ang) * 1.4,
+          y: curLoc.y + (Math.random() - 0.5) * 1.0,
+          z: curLoc.z + Math.sin(ang) * 1.4,
+        });
+      }
+      playSoundAtLocation(dimension, "firework.blast", curLoc, { volume: 1.0, pitch: 1.0, maxDistance: 40 });
+      system.runTimeout(() => {
+        playSoundAtLocation(dimension, "firework.twinkle", curLoc, { volume: 0.85, pitch: 1.15, maxDistance: 40 });
+      }, 4);
+      if (fwId) releaseFireworkSlot(fwId, ent);
+      else { try { if (Boolean(ent.isValid)) ent.remove(); } catch (e) {} }
+    }
+  }, 2);
+  return true;
+}
+
+function runCebollitaSequence(dimension, loc) {
+  const fwId = `fw_${nextFireworkSeq++}`;
+  let ent = null;
+  try { ent = spawnFireworkProp(dimension, loc, "fcx:set_cebollita"); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  activeFireworks.set(fwId, { entityId: ent.id, startedAt: Date.now() });
+
+  playSoundAtLocation(dimension, "fire.ignite", loc, { volume: 0.85, pitch: 1.25 });
+  playSoundAtLocation(dimension, "random.fuse", loc, { volume: 0.65, pitch: 1.35 });
+
+  let tickStep = 0;
+  const maxSteps = 17; // 17 * 4 = 68 ticks (~3.4s)
+  const intervalId = system.runInterval(() => {
+    tickStep++;
+    if (!ent || !Boolean(ent.isValid)) {
+      system.clearRun(intervalId);
+      activeFireworks.delete(fwId);
+      return;
+    }
+    const base = ent.location;
+    spawnParticleSafe(dimension, "fcx:cebollita_spark", { x: base.x, y: base.y + 0.35, z: base.z });
+    if (tickStep % 4 === 0) {
+      playSoundAtLocation(dimension, "fire.ignite", base, { volume: 0.55, pitch: 1.3 + (tickStep % 3) * 0.1 });
+    }
+    if (tickStep >= maxSteps) {
+      system.clearRun(intervalId);
+      spawnParticleSafe(dimension, "fcx:cebollita_spark", { x: base.x, y: base.y + 0.45, z: base.z });
+      playSoundAtLocation(dimension, "firework.twinkle", base, { volume: 0.9, pitch: 1.3 });
+      releaseFireworkSlot(fwId, ent);
+    }
+  }, 4);
+  return true;
+}
+
+function runCohetonSequence(dimension, loc) {
+  const fwId = `fw_${nextFireworkSeq++}`;
+  let ent = null;
+  try { ent = spawnFireworkProp(dimension, loc, "fcx:set_coheton"); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  activeFireworks.set(fwId, { entityId: ent.id, startedAt: Date.now() });
+
+  playSoundAtLocation(dimension, "random.fuse", loc, { volume: 0.9, pitch: 1.1 });
+  let step = 0;
+  const fuseSteps = 8; // 8 * 4 = 32 ticks (1.6s)
+  const intervalId = system.runInterval(() => {
+    step++;
+    if (!ent || !Boolean(ent.isValid)) {
+      system.clearRun(intervalId);
+      activeFireworks.delete(fwId);
+      return;
+    }
+    const base = ent.location;
+    spawnParticleSafe(dimension, "fcx:bengala_spark", { x: base.x, y: base.y + 0.55, z: base.z });
+    if (step === 6) {
+      playSoundAtLocation(dimension, "firework.launch", base, { volume: 0.8, pitch: 1.4 });
+    }
+    if (step >= fuseSteps) {
+      system.clearRun(intervalId);
+      // Estallido 100% cosmético (0 daño a bloques/entidades)
+      spawnParticleSafe(dimension, "fcx:coheton_blast", { x: base.x, y: base.y + 0.6, z: base.z });
+      spawnParticleSafe(dimension, "minecraft:large_explosion", { x: base.x, y: base.y + 0.7, z: base.z });
+      playSoundAtLocation(dimension, "firework.large_blast", base, { volume: 1.0, pitch: 0.95, maxDistance: 36 });
+      playSoundAtLocation(dimension, "random.explode", base, { volume: 0.65, pitch: 1.25, maxDistance: 32 });
+      // Leve empuje visual inofensivo a jugadores muy cercanos (< 3.5 bloques)
+      try {
+        const closePlayers = dimension.getPlayers({ location: base, maxDistance: 3.5 });
+        for (const p of closePlayers) {
+          if (!isValidPlayer(p)) continue;
+          const dx = p.location.x - base.x;
+          const dz = p.location.z - base.z;
+          const len = Math.max(0.25, Math.hypot(dx, dz));
+          if (typeof p.applyKnockback === "function") {
+            p.applyKnockback({ x: (dx / len) * 0.35, z: (dz / len) * 0.35 }, 0.25);
+          }
+        }
+      } catch (e) {}
+      releaseFireworkSlot(fwId, ent);
+    }
+  }, 4);
+  return true;
+}
+
+function runCastilloSequence(dimension, loc) {
+  const fwId = `fw_${nextFireworkSeq++}`;
+  let ent = null;
+  try { ent = spawnFireworkProp(dimension, loc, "fcx:set_castillo"); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  activeFireworks.set(fwId, { entityId: ent.id, startedAt: Date.now() });
+
+  playSoundAtLocation(dimension, "fire.ignite", loc, { volume: 0.95, pitch: 1.0, maxDistance: 30 });
+  let step = 0; // cada step = 5 ticks (0.25s); 32 steps = 8.0s
+  const intervalId = system.runInterval(() => {
+    step++;
+    if (!ent || !Boolean(ent.isValid)) {
+      system.clearRun(intervalId);
+      activeFireworks.delete(fwId);
+      return;
+    }
+    const base = ent.location;
+
+    if (step <= 10) {
+      // 0 - 2.5s: Fuente base dorada ascendente + chisporroteo
+      spawnParticleSafe(dimension, "fcx:bengala_spark", { x: base.x, y: base.y + 0.4 + step * 0.15, z: base.z });
+      spawnParticleSafe(dimension, "fcx:christmas_rocket_trail", { x: base.x, y: base.y + 0.8 + step * 0.12, z: base.z });
+      if (step % 3 === 1) {
+        playSoundAtLocation(dimension, "random.fizz", base, { volume: 0.55, pitch: 1.45, maxDistance: 24 });
+      }
+    } else if (step <= 22) {
+      // 2.5 - 5.5s: Ruedas pirotécnicas en espiral tricolor
+      spawnParticleSafe(dimension, "fcx:castillo_wheel", { x: base.x, y: base.y + 0.85, z: base.z - 0.35 });
+      spawnParticleSafe(dimension, "fcx:castillo_wheel", { x: base.x, y: base.y + 1.45, z: base.z - 0.35 });
+      if (step % 4 === 0) {
+        playSoundAtLocation(dimension, "fire.ignite", base, { volume: 0.65, pitch: 1.25, maxDistance: 26 });
+      }
+    } else if (step <= 32) {
+      // 5.5 - 8.0s: Gran final lanzando 3 Cohetes Navideños escalonados + jingle
+      spawnParticleSafe(dimension, "fcx:cebollita_spark", { x: base.x, y: base.y + 2.1, z: base.z });
+      if (step === 23) {
+        launchRocketBurstSequence(dimension, { x: base.x - 0.25, y: base.y + 2.1, z: base.z }, true);
+      } else if (step === 26) {
+        launchRocketBurstSequence(dimension, { x: base.x, y: base.y + 2.2, z: base.z }, true);
+      } else if (step === 29) {
+        launchRocketBurstSequence(dimension, { x: base.x + 0.25, y: base.y + 2.1, z: base.z }, true);
+        try {
+          const audience = dimension.getPlayers({ location: base, maxDistance: 24 });
+          for (const p of audience) {
+            if (isValidPlayer(p)) playChristmasJingle(p, "gift");
+          }
+        } catch (e) {}
+      }
+    }
+
+    if (step >= 33) {
+      system.clearRun(intervalId);
+      releaseFireworkSlot(fwId, ent);
+    }
+  }, 5);
+  return true;
+}
+
+function runBengalaSequence(player, playerKey) {
+  activeBengalas.add(playerKey);
+  playSoundSafe(player, "fire.ignite", { volume: 0.8, pitch: 1.45 });
+  let step = 0; // 40 steps * 4 ticks = 160 ticks (8.0s)
+  const intervalId = system.runInterval(() => {
+    step++;
+    if (!isValidPlayer(player) || step > 40) {
+      system.clearRun(intervalId);
+      activeBengalas.delete(playerKey);
+      return;
+    }
+    try {
+      const loc = player.location;
+      const view = player.getViewDirection();
+      // Desplazar frente a la mano derecha del jugador
+      const rightX = -view.z;
+      const rightZ = view.x;
+      const rLen = Math.max(0.001, Math.hypot(rightX, rightZ));
+      const tipLoc = {
+        x: loc.x + view.x * 0.9 + (rightX / rLen) * 0.35,
+        y: loc.y + 1.35 + view.y * 0.45,
+        z: loc.z + view.z * 0.9 + (rightZ / rLen) * 0.35,
+      };
+      spawnParticleSafe(player.dimension, "fcx:bengala_spark", tipLoc);
+      if (step % 6 === 0) {
+        playSoundSafe(player, "random.fizz", { volume: 0.32, pitch: 1.65 });
+      }
+    } catch (e) {}
+  }, 4);
+  return true;
+}
+
+function handleFireworkItemUse(player, item) {
+  const playerKey = String(player.id || player.name).toLowerCase();
+  const typeId = item.typeId;
+  const now = Date.now();
+  const cdRec = fireworkCooldowns.get(playerKey) || { normal: 0, bengala: 0, castillo: 0 };
+
+  if (typeId === ITEM_LUZ_BENGALA) {
+    if (activeBengalas.has(playerKey) || now < cdRec.bengala) {
+      const rem = Math.max(1, Math.ceil((cdRec.bengala - now) / 1000));
+      player.sendMessage(`${PREFIX} §eYa tienes una Luz de Bengala activa (espera §f${rem}s§e).`);
+      return;
+    }
+  } else if (typeId === ITEM_CASTILLO) {
+    if (now < cdRec.castillo) {
+      const rem = Math.max(1, Math.ceil((cdRec.castillo - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otro Castillo Pirotécnico.`);
+      return;
+    }
+  } else {
+    if (now < cdRec.normal) {
+      const rem = Math.max(1, Math.ceil((cdRec.normal - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de lanzar otra pirotecnia.`);
+      return;
+    }
+  }
+
+  cleanupStaleFireworks();
+  if (typeId !== ITEM_LUZ_BENGALA && activeFireworks.size >= MAX_ACTIVE_FIREWORKS) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_FIREWORKS} §epirotecnias activas en el servidor. Espera unos segundos.`);
+    return;
+  }
+
+  // Consumo atómico de 1 unidad antes de activar (con rollback si falla el spawn)
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  const slot = player.selectedSlotIndex;
+  const held = inv?.getItem(slot);
+  if (!inv || !held || held.typeId !== typeId) return;
+
+  const prevAmount = held.amount;
+  if (held.amount > 1) {
+    held.amount -= 1;
+    inv.setItem(slot, held);
+  } else {
+    inv.setItem(slot, undefined);
+  }
+
+  let started = false;
+  try {
+    if (typeId === ITEM_LUZ_BENGALA) {
+      started = runBengalaSequence(player, playerKey);
+      if (started) cdRec.bengala = now + FW_COOLDOWN_BENGALA_MS;
+    } else {
+      const groundLoc = getFireworkGroundLocation(player);
+      if (typeId === ITEM_CEBOLLITA) {
+        started = runCebollitaSequence(player.dimension, groundLoc);
+        if (started) cdRec.normal = now + FW_COOLDOWN_NORMAL_MS;
+      } else if (typeId === ITEM_COHETON) {
+        started = runCohetonSequence(player.dimension, groundLoc);
+        if (started) cdRec.normal = now + FW_COOLDOWN_NORMAL_MS;
+      } else if (typeId === ITEM_XMAS_FIREWORK) {
+        started = launchRocketBurstSequence(player.dimension, groundLoc, false);
+        if (started) cdRec.normal = now + FW_COOLDOWN_NORMAL_MS;
+      } else if (typeId === ITEM_CASTILLO) {
+        started = runCastilloSequence(player.dimension, groundLoc);
+        if (started) cdRec.castillo = now + FW_COOLDOWN_CASTILLO_MS;
+      }
+    }
+  } catch (e) {
+    started = false;
+  }
+
+  if (!started) {
+    // Rollback seguro si no pudo spawnear
+    try {
+      const restore = new ItemStack(typeId, prevAmount);
+      inv.setItem(slot, restore);
+    } catch (e) {}
+    player.sendMessage(`${PREFIX} §cNo se pudo encender la pirotecnia aquí. Intenta en un espacio más abierto.`);
+    return;
+  }
+
+  fireworkCooldowns.set(playerKey, cdRec);
+}
+
 world.afterEvents.itemUse.subscribe((event) => {
   try {
     const player = event?.source;
     const item = event?.itemStack;
-    if (!isValidPlayer(player) || !item || item.typeId !== ITEM_GIFT) return;
+    if (!isValidPlayer(player) || !item) return;
+
+    if (FIREWORK_ITEM_IDS.has(item.typeId)) {
+      handleFireworkItemUse(player, item);
+      return;
+    }
+
+    if (item.typeId !== ITEM_GIFT) return;
 
     const lockKey = String(player.id || player.name).toLowerCase();
     if (giftItemOpenLocks.has(lockKey)) return;
@@ -2176,6 +2628,7 @@ function openAdminGiveForm(admin) {
     "Bota Navideña 3D (fcx:christmas_stocking)",
     "Regalo Decorativo 3D (fcx:gift_decor_block)",
     "Pack Completo Decoración 3D (1 de c/u)",
+    "Pack Pirotecnia Mexicana (4 Cebollitas, 4 Bengala, 2 Cohetón, 3 Cohetes, 1 Castillo)",
   ];
 
   const form = new ModalFormData()
@@ -2237,6 +2690,14 @@ function openAdminGiveForm(admin) {
       giveItemSafe(target, BLOCK_CHRISTMAS_STOCKING, count);
       giveItemSafe(target, BLOCK_GIFT_DECOR, count * 2);
       admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Completo de Decoración 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 12) {
+      const count = Math.min(amount, 8);
+      giveItemSafe(target, ITEM_CEBOLLITA, count * 4);
+      giveItemSafe(target, ITEM_LUZ_BENGALA, count * 4);
+      giveItemSafe(target, ITEM_COHETON, count * 2);
+      giveItemSafe(target, ITEM_XMAS_FIREWORK, count * 3);
+      giveItemSafe(target, ITEM_CASTILLO, count);
+      admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Pirotecnia Mexicana a §f${target.name}§a.`);
     }
   }, () => openChristmasAdminMenu(admin));
 }

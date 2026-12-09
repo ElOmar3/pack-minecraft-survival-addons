@@ -1240,7 +1240,12 @@ if (CHRISTMAS_EVENT_ENABLED) {
       { name: "Bastón de Caramelo", id: "fcx:candy_cane", buyPrice: 45, sellPrice: 0, searchAliases: "navidad baston caramelo dulce candy cane" },
       { name: "Galleta Navideña", id: "fcx:christmas_cookie", buyPrice: 40, sellPrice: 0, searchAliases: "navidad galleta jengibre cookie" },
       { name: "Gorro de Santa", id: "fcx:santa_hat", buyPrice: 950, sellPrice: 0, searchAliases: "navidad gorro santa sombrero hat" },
-      { name: "Caja de Regalo Sorpresa", id: "fcx:christmas_gift_item", buyPrice: 1600, sellPrice: 0, searchAliases: "navidad caja regalo sorpresa loot gift" }
+      { name: "Caja de Regalo Sorpresa", id: "fcx:christmas_gift_item", buyPrice: 1600, sellPrice: 0, searchAliases: "navidad caja regalo sorpresa loot gift" },
+      { name: "Cebollita Pirotécnica", id: "fcx:cebollita", buyPrice: 25, sellPrice: 0, searchAliases: "navidad pirotecnia cebollita cohete chispas mexico" },
+      { name: "Luz de Bengala (Chispita)", id: "fcx:luz_bengala", buyPrice: 30, sellPrice: 0, searchAliases: "navidad pirotecnia bengala chispita sparkler mexico" },
+      { name: "Paloma / Cohetón", id: "fcx:coheton_mexicano", buyPrice: 40, sellPrice: 0, searchAliases: "navidad pirotecnia paloma coheton cuete mexico" },
+      { name: "Cohete Navideño", id: "fcx:christmas_firework", buyPrice: 50, sellPrice: 0, searchAliases: "navidad pirotecnia cohete firework rocket" },
+      { name: "Castillo Pirotécnico", id: "fcx:castillo_pirotecnico", buyPrice: 350, sellPrice: 0, searchAliases: "navidad pirotecnia castillo torre show mexico" }
     ]
   });
 }

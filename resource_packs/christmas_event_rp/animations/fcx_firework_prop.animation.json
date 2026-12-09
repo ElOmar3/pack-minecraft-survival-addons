@@ -1,0 +1,48 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_firework_prop.spin": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            0,
+            "query.life_time * 720.0",
+            0
+          ]
+        }
+      }
+    },
+    "animation.fcx_firework_prop.rocket_wobble": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            0,
+            "query.life_time * 360.0",
+            "math.sin(query.life_time * 900.0) * 4.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_firework_prop.wheel_spin": {
+      "loop": true,
+      "bones": {
+        "wheel_low": {
+          "rotation": [
+            0,
+            0,
+            "query.life_time * 420.0"
+          ]
+        },
+        "wheel_high": {
+          "rotation": [
+            0,
+            0,
+            "query.life_time * -540.0"
+          ]
+        }
+      }
+    }
+  }
+}

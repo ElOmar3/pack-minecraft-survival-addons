@@ -1,0 +1,34 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_firework_prop": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.cebollita",
+            "Geometry.coheton",
+            "Geometry.rocket",
+            "Geometry.castillo"
+          ]
+        },
+        "textures": {
+          "Array.skins": [
+            "Texture.cebollita",
+            "Texture.coheton",
+            "Texture.rocket",
+            "Texture.castillo"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[query.variant]"
+      ]
+    }
+  }
+}

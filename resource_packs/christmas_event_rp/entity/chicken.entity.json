@@ -24,7 +24,9 @@
         "warm": "geometry.chicken.v1.12",
         "cold": "geometry.chicken.cold",
         "baby": "geometry.chicken.baby",
-        "fcx_xmas_3d": "geometry.fcx_xmas_3d_chicken"
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_chicken",
+        "fcx_xmas_3d_warm": "geometry.fcx_xmas_3d_chicken_warm",
+        "fcx_xmas_3d_cold": "geometry.fcx_xmas_3d_chicken_cold"
       },
       "animations": {
         "move": "animation.chicken.move",
@@ -49,7 +51,7 @@
       },
       "render_controllers": [
         "controller.render.chicken.v3",
-        "controller.render.fcx_xmas_3d_adult"
+        "controller.render.fcx_xmas_3d_climate"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_chicken"

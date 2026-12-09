@@ -21,6 +21,31 @@
       "textures": [
         "textures/items/fcx_christmas_gift_icon"
       ]
+    },
+    "fcx_cebollita": {
+      "textures": [
+        "textures/items/fcx_cebollita"
+      ]
+    },
+    "fcx_luz_bengala": {
+      "textures": [
+        "textures/items/fcx_luz_bengala"
+      ]
+    },
+    "fcx_coheton_mexicano": {
+      "textures": [
+        "textures/items/fcx_coheton_mexicano"
+      ]
+    },
+    "fcx_christmas_firework": {
+      "textures": [
+        "textures/items/fcx_christmas_firework"
+      ]
+    },
+    "fcx_castillo_pirotecnico": {
+      "textures": [
+        "textures/items/fcx_castillo_pirotecnico"
+      ]
     }
   }
 }

@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:cebollita_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " S ",
+      "RGP",
+      " P "
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:string"
+      },
+      "R": {
+        "item": "minecraft:red_dye"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "P": {
+        "item": "minecraft:paper"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:gunpowder"
+      }
+    ],
+    "result": {
+      "item": "fcx:cebollita",
+      "count": 4
+    }
+  }
+}

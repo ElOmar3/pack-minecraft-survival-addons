@@ -32,6 +32,31 @@
           "*": "!query.is_invisible && !query.is_baby"
         }
       ]
+    },
+    "controller.render.fcx_xmas_3d_climate": {
+      "arrays": {
+        "geometries": {
+          "Array.fcx_geos": [
+            "Geometry.fcx_xmas_3d",
+            "Geometry.fcx_xmas_3d_warm",
+            "Geometry.fcx_xmas_3d_cold"
+          ]
+        }
+      },
+      "geometry": "Array.fcx_geos[v.index]",
+      "materials": [
+        {
+          "*": "Material.fcx_xmas_3d"
+        }
+      ],
+      "textures": [
+        "Texture.fcx_xmas_3d"
+      ],
+      "part_visibility": [
+        {
+          "*": "!query.is_invisible && !query.is_baby"
+        }
+      ]
     }
   }
 }

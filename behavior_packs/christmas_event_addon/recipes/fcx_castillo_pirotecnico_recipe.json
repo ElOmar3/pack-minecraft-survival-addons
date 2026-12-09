@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:castillo_pirotecnico_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "TYT",
+      "RGD",
+      "TPT"
+    ],
+    "key": {
+      "T": {
+        "item": "minecraft:stick"
+      },
+      "Y": {
+        "item": "minecraft:yellow_dye"
+      },
+      "R": {
+        "item": "minecraft:red_dye"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "D": {
+        "item": "minecraft:green_dye"
+      },
+      "P": {
+        "item": "minecraft:paper"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:gunpowder"
+      }
+    ],
+    "result": {
+      "item": "fcx:castillo_pirotecnico",
+      "count": 1
+    }
+  }
+}
