@@ -79,9 +79,12 @@ Cualquier cambio en estos módulos requiere validación explícita con sus scrip
 El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
 
 ### Resource Pack (`resource_packs/christmas_event_rp/`)
-- **Peso total:** `< 1 MB` (~920 KB optimizado) y **cero toggles experimentales**.
-- **Texturas vanilla tematizadas:** 403 texturas de mobs vanilla + 4 cofres festivos en `textures/entity/**` (soportando `.png` y `.tga` y preservando exactamente canales alfa/emisivos y máscaras de tinte en `spider.tga`, `cave_spider.tga`, `sheep.tga`, `drowned.tga` y `enderman.tga`). No sobrescribe `.geo.json` ni `.entity.json` vanilla para garantizar cero regresiones de animaciones.
-- **Modelos 3D y entidades cliente:**
+- **Peso total:** `< 1.5 MB` (~1.47 MB optimizado) y **cero toggles experimentales**.
+- **Texturas vanilla tematizadas:** 403 texturas de mobs vanilla + 4 cofres festivos en `textures/entity/**` (soportando `.png` y `.tga` y preservando exactamente canales alfa/emisivos y máscaras de tinte en `spider.tga`, `cave_spider.tga`, `sheep.tga`, `drowned.tga` y `enderman.tga`). En los 34 mobs promovidos a accesorios 3D se omite el gorro/nariz 2D plano para evitar superposición, conservando solo el detalle corporal.
+- **Accesorios 3D reales sobre 34 mobs vanilla (Overlay por 2.º Render Controller):**
+  - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d`) con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas compartido `textures/entity/fcx/mob_christmas_accessories.png` (`64x64`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (34 geometrías acopladas al hueso real de cabeza/cuerpo sin reescribir geometrías ni animaciones vanilla).
+  - Incluye 20 mobs con **Gorro de Santa 3D**, 3 con **Moño de Regalo 3D** (`creeper`, `ghast`, `slime`) y 11 con **Cuernos de Reno + Nariz Roja 3D**, ocultos automáticamente si el mob es invisible (`!query.is_invisible`) o bebé en entidades con geometría baby (`!query.is_baby`).
+- **Modelos 3D y entidades cliente propias:**
   - `fcx:santa_hat`: geometría 3D + attachable equipable en cabeza (`models/entity/fcx_santa_hat.geo.json`, `attachables/fcx_santa_hat.attachable.json`).
   - `fcx:christmas_gift`: caja de regalo 3D con 3 variantes de textura (`red`, `green`, `ice`), animación flotante/rotatoria y render controller por `query.variant`.
   - `fcx:santa_npc`: NPC Santa Claus 3D con barba, gorro y saco en espalda, más animaciones idle/look.
@@ -89,7 +92,8 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - **Traducciones:** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang`.
 
 ### Generadores reproducibles
-- `tools/generate-christmas-mob-textures.py`: genera todas las texturas navideñas de mobs vanilla desde `bedrock-samples` (descarga temporal en `.tmp/`, nunca commitear `.tmp/`).
+- `tools/generate-christmas-mob-textures.py`: genera todas las texturas navideñas de mobs vanilla desde `bedrock-samples` (descarga temporal en `.tmp/`, nunca commitear `.tmp/`), omitiendo el gorro/nariz 2D en los 34 mobs con accesorio 3D real.
+- `tools/generate-christmas-mobs-3d.py`: genera el overlay 3D para los 34 mobs principales (`fcx_mob_christmas_3d.render_controllers.json`, atlas `mob_christmas_accessories.png`, `fcx_mobs_christmas_3d.geo.json` y los 34 `entity/*.entity.json` parcheados).
 - `tools/generate-christmas-hero-assets.py`: genera por código (Python + `Pillow`) los 4 ítems `16x16`, geometrías `.geo.json`, texturas 3D, attachables, animaciones, render controllers y traducciones del RP.
 
 ### Behavior Pack (`behavior_packs/christmas_event_addon/`)

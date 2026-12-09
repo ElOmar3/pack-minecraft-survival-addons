@@ -1,0 +1,39 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "minecraft:ghast",
+      "materials": {
+        "default": "ghast",
+        "fcx_xmas_3d": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/ghast/ghast",
+        "shooting": "textures/entity/ghast/ghast_shooting",
+        "fcx_xmas_3d": "textures/entity/fcx/mob_christmas_accessories"
+      },
+      "geometry": {
+        "default": "geometry.ghast",
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_ghast"
+      },
+      "spawn_egg": {
+        "texture": "spawn_egg_ghast"
+      },
+      "animations": {
+        "move": "animation.ghast.move",
+        "scale": "animation.ghast.scale"
+      },
+      "animation_controllers": [
+        {
+          "move": "controller.animation.ghast.move"
+        }
+      ],
+      "render_controllers": [
+        "controller.render.ghast",
+        {
+          "controller.render.fcx_xmas_3d": "!query.is_invisible"
+        }
+      ]
+    }
+  }
+}

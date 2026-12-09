@@ -1,0 +1,16 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_xmas_3d": {
+      "geometry": "Geometry.fcx_xmas_3d",
+      "materials": [
+        {
+          "*": "Material.fcx_xmas_3d"
+        }
+      ],
+      "textures": [
+        "Texture.fcx_xmas_3d"
+      ]
+    }
+  }
+}

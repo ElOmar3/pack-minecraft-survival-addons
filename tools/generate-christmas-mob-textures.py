@@ -297,7 +297,56 @@ def ribbon_gold_red(x: int, y: int, center_x: Optional[int] = None, center_y: Op
 # ==============================================================================
 # Familia 1: Humanoides estándar (Gorro de Santa + Bufanda festiva)
 # ==============================================================================
-def style_humanoid(canvas: SafePixelCanvas, rel: str) -> str:
+# ==============================================================================
+# Mobs promovidos a Accesorios 3D Reales (Fase 5D)
+# En sus texturas adultas se omite el gorro/nariz/moño 2D plano en la cabeza
+# para evitar doble superposición con el overlay 3D, conservando el detalle corporal.
+# ==============================================================================
+def has_3d_head_accessory(rel: str) -> bool:
+    low = rel.lower()
+    if "baby" in low or "snifflet" in low:
+        return False
+    # Grupo 1 — Gorro de Santa 3D
+    if low.startswith(("zombie/", "zombie_villager2/", "villager2/", "villager/")):
+        return True
+    if low.startswith("skeleton/") and any(
+        k in low for k in ("skeleton.png", "stray.png", "wither_skeleton.png", "bogged.png")
+    ):
+        return True
+    if any(k in low for k in ("pillager.png", "vindicator.png", "evoker.png")):
+        return True
+    if low.startswith("piglin/"):
+        return True
+    if low.startswith("enderman/"):
+        return True
+    if "iron_golem" in low or "snow_golem" in low:
+        return True
+    if "chicken" in low or low.startswith("bee/"):
+        return True
+    # Grupo 2 — Moño de Regalo 3D
+    if low.startswith("creeper/"):
+        return True
+    if low in ("ghast/ghast.png", "ghast/ghast_shooting.png"):
+        return True
+    if low == "slime/slime.png":
+        return True
+    # Grupo 3 — Cuernos de Reno + Nariz Roja 3D
+    if low.startswith(("wolf/", "cow/", "pig/", "sheep/", "fox/", "panda/")):
+        return True
+    if "polar" in low:
+        return True
+    if low.startswith("cat/") and "ocelot" not in low:
+        return True
+    if low.startswith("llama/") and "trader" not in low:
+        return True
+    if low.startswith("horse2/") and "horse_" in low and not any(
+        k in low for k in ("donkey", "mule", "skeleton", "zombie")
+    ):
+        return True
+    return False
+
+
+def style_humanoid(canvas: SafePixelCanvas, rel: str, skip_head_2d: bool = False) -> str:
     low = rel.lower()
     w, h = canvas.w, canvas.h
 
@@ -327,24 +376,25 @@ def style_humanoid(canvas: SafePixelCanvas, rel: str) -> str:
         )
     )
     if is_villager_like and w >= 64 and h >= 64:
-        # Head top (8..16, 0..8)
-        canvas.fill_rect(8, 0, 16, 8, red_dither)
-        for px, py in ((11, 3), (12, 3), (11, 4), (12, 4)):
-            canvas.put(px, py, WHITE_PURE if (px + py) % 2 == 0 else WHITE_SHADE)
-        # Head sides (0..32, 8..11) — sits cleanly above eyebrows (y=11)
-        canvas.fill_rect(0, 8, 32, 10, red_dither)
-        canvas.fill_rect(0, 10, 32, 11, white_fur)
-        # Hat overlay layer if present (32..64, 0..11)
-        if canvas.opaque_bbox(32, 0, 64, 12):
-            canvas.fill_rect(40, 0, 48, 8, red_dither)
-            canvas.fill_rect(32, 8, 64, 10, red_dither)
-            canvas.fill_rect(32, 10, 64, 11, white_fur)
+        if not skip_head_2d:
+            # Head top (8..16, 0..8)
+            canvas.fill_rect(8, 0, 16, 8, red_dither)
+            for px, py in ((11, 3), (12, 3), (11, 4), (12, 4)):
+                canvas.put(px, py, WHITE_PURE if (px + py) % 2 == 0 else WHITE_SHADE)
+            # Head sides (0..32, 8..11) — sits cleanly above eyebrows (y=11)
+            canvas.fill_rect(0, 8, 32, 10, red_dither)
+            canvas.fill_rect(0, 10, 32, 11, white_fur)
+            # Hat overlay layer if present (32..64, 0..11)
+            if canvas.opaque_bbox(32, 0, 64, 12):
+                canvas.fill_rect(40, 0, 48, 8, red_dither)
+                canvas.fill_rect(32, 8, 64, 10, red_dither)
+                canvas.fill_rect(32, 10, 64, 11, white_fur)
         # Scarf at neck/upper robe (16..44, 26..28)
         canvas.fill_rect(16, 26, 44, 28, scarf_pattern)
         canvas.fill_rect(26, 28, 28, 31, red_dither)
         canvas.put(26, 31, GOLD_BRIGHT)
         canvas.put(27, 31, GOLD_DARK)
-        return "santa_hat_villager_illager"
+        return "body_scarf_3d_hat_villager" if skip_head_2d else "santa_hat_villager_illager"
 
     # Copper Golem (64x64)
     if "copper_golem" in low and w == 64 and h == 64:
@@ -362,24 +412,25 @@ def style_humanoid(canvas: SafePixelCanvas, rel: str) -> str:
 
     # Standard Humanoid (64x64 or 64x32): Zombie, Husk, Drowned, Piglin, Enderman, Skeleton, Stray, Bogged, Parched, Blaze
     if w >= 64 and h >= 32:
-        # Head top (8..16, 0..8)
-        canvas.fill_rect(8, 0, 16, 8, red_dither)
-        for px, py in ((11, 3), (12, 3), (11, 4), (12, 4)):
-            canvas.put(px, py, WHITE_PURE if (px + py) % 2 == 0 else WHITE_SHADE)
-        # Head sides top band (0..32, 8..10) + white fur trim (y=10)
-        canvas.fill_rect(0, 8, 32, 10, red_dither)
-        canvas.fill_rect(0, 10, 32, 11, white_fur)
-        # Overlay hat layer if opaque (32..64, 0..11)
-        if canvas.opaque_bbox(32, 0, 64, 12):
-            canvas.fill_rect(40, 0, 48, 8, red_dither)
-            canvas.fill_rect(32, 8, 64, 10, red_dither)
-            canvas.fill_rect(32, 10, 64, 11, white_fur)
+        if not skip_head_2d:
+            # Head top (8..16, 0..8)
+            canvas.fill_rect(8, 0, 16, 8, red_dither)
+            for px, py in ((11, 3), (12, 3), (11, 4), (12, 4)):
+                canvas.put(px, py, WHITE_PURE if (px + py) % 2 == 0 else WHITE_SHADE)
+            # Head sides top band (0..32, 8..10) + white fur trim (y=10)
+            canvas.fill_rect(0, 8, 32, 10, red_dither)
+            canvas.fill_rect(0, 10, 32, 11, white_fur)
+            # Overlay hat layer if opaque (32..64, 0..11)
+            if canvas.opaque_bbox(32, 0, 64, 12):
+                canvas.fill_rect(40, 0, 48, 8, red_dither)
+                canvas.fill_rect(32, 8, 64, 10, red_dither)
+                canvas.fill_rect(32, 10, 64, 11, white_fur)
         # Scarf on torso (16..40, 20..22) + hanging tail on chest (25..27, 22..25)
         canvas.fill_rect(16, 20, 40, 22, scarf_pattern)
         canvas.fill_rect(25, 22, 27, 25, red_dither)
         canvas.put(25, 25, GOLD_BRIGHT)
         canvas.put(26, 25, GOLD_DARK)
-        return "santa_hat_standard_humanoid"
+        return "body_scarf_3d_hat" if skip_head_2d else "santa_hat_standard_humanoid"
 
     return style_fallback(canvas, rel)
 
@@ -396,23 +447,24 @@ def draw_gift_bow(canvas: SafePixelCanvas, cx: int, cy: int, radius: int = 2) ->
                 canvas.put(cx + dx, cy + dy, col)
 
 
-def style_living_gift(canvas: SafePixelCanvas, rel: str) -> str:
+def style_living_gift(canvas: SafePixelCanvas, rel: str, skip_head_2d: bool = False) -> str:
     low = rel.lower()
     w, h = canvas.w, canvas.h
 
     # Creeper (64x32) — keeps iconic eyes/mouth 100% intact!
     if "creeper" in low and w == 64 and h == 32:
-        # Top of head (8..16, 0..8): ribbon cross + gold bow
-        canvas.fill_rect(11, 0, 13, 8, lambda x, y: ribbon_gold_red(x, y, center_x=11))
-        canvas.fill_rect(8, 3, 16, 5, lambda x, y: ribbon_gold_red(x, y, center_y=3))
-        draw_gift_bow(canvas, 11, 3, 2)
-        # Thin ribbon crown at very top row of head sides (y=8), avoiding eyes (y=10..11)
-        canvas.fill_rect(0, 8, 32, 9, lambda x, y: RED_BRIGHT if x % 2 == 0 else GOLD_BRIGHT)
+        if not skip_head_2d:
+            # Top of head (8..16, 0..8): ribbon cross + gold bow
+            canvas.fill_rect(11, 0, 13, 8, lambda x, y: ribbon_gold_red(x, y, center_x=11))
+            canvas.fill_rect(8, 3, 16, 5, lambda x, y: ribbon_gold_red(x, y, center_y=3))
+            draw_gift_bow(canvas, 11, 3, 2)
+            # Thin ribbon crown at very top row of head sides (y=8), avoiding eyes (y=10..11)
+            canvas.fill_rect(0, 8, 32, 9, lambda x, y: RED_BRIGHT if x % 2 == 0 else GOLD_BRIGHT)
         # Body (16..40, 16..32): horizontal + vertical gift ribbons
         canvas.fill_rect(16, 24, 40, 26, lambda x, y: ribbon_gold_red(x, y, center_y=24))
         canvas.fill_rect(23, 20, 25, 32, lambda x, y: ribbon_gold_red(x, y, center_x=23))
         canvas.fill_rect(35, 20, 37, 32, lambda x, y: ribbon_gold_red(x, y, center_x=35))
-        return "gift_box_creeper"
+        return "gift_body_3d_bow_creeper" if skip_head_2d else "gift_box_creeper"
 
     # Shulker (64x64) — all 17 color variants
     if "shulker" in low and w == 64 and h == 64:
@@ -433,10 +485,11 @@ def style_living_gift(canvas: SafePixelCanvas, rel: str) -> str:
     # Slime / Magma Cube / Sulfur Cube
     if any(k in low for k in ("slime", "magmacube", "sulfur_cube")):
         if w == 64 and h in (32, 64):
-            # Outer cube top (8..16, 0..8) & sides (0..32, 8..16)
-            canvas.fill_rect(11, 0, 13, 8, lambda x, y: ribbon_gold_red(x, y, center_x=11))
-            canvas.fill_rect(8, 3, 16, 5, lambda x, y: ribbon_gold_red(x, y, center_y=3))
-            draw_gift_bow(canvas, 11, 3, 2)
+            if not skip_head_2d:
+                # Outer cube top (8..16, 0..8) & sides (0..32, 8..16)
+                canvas.fill_rect(11, 0, 13, 8, lambda x, y: ribbon_gold_red(x, y, center_x=11))
+                canvas.fill_rect(8, 3, 16, 5, lambda x, y: ribbon_gold_red(x, y, center_y=3))
+                draw_gift_bow(canvas, 11, 3, 2)
             # Ribbons on sides (avoiding center face eyes on 8..16, 10..14)
             canvas.fill_rect(0, 8, 32, 10, lambda x, y: RED_BRIGHT if x % 2 == 0 else GOLD_BRIGHT)
             canvas.fill_rect(3, 8, 5, 16, lambda x, y: ribbon_gold_red(x, y, center_x=3))
@@ -444,7 +497,7 @@ def style_living_gift(canvas: SafePixelCanvas, rel: str) -> str:
             canvas.fill_rect(27, 8, 29, 16, lambda x, y: ribbon_gold_red(x, y, center_x=27))
             if canvas.modified_pixels < 15:
                 style_fallback(canvas, rel)
-            return "gift_box_slime_cube"
+            return "gift_body_3d_bow_slime" if skip_head_2d else "gift_box_slime_cube"
         # Larger sulfur_cube (128x128)
         bbox = canvas.opaque_bbox()
         if bbox:
@@ -459,16 +512,17 @@ def style_living_gift(canvas: SafePixelCanvas, rel: str) -> str:
     # Ghast / Happy Ghast / Ghastling
     if "ghast" in low:
         if w == 128 and h == 64:
-            # Ghast 16x16x16 cube scaled 2x -> 32x32 faces (top: 32..64, 0..32)
-            canvas.fill_rect(46, 0, 50, 32, lambda x, y: ribbon_gold_red(x, y, center_x=47))
-            canvas.fill_rect(32, 14, 64, 18, lambda x, y: ribbon_gold_red(x, y, center_y=15))
-            draw_gift_bow(canvas, 48, 16, 4)
+            if not skip_head_2d:
+                # Ghast 16x16x16 cube scaled 2x -> 32x32 faces (top: 32..64, 0..32)
+                canvas.fill_rect(46, 0, 50, 32, lambda x, y: ribbon_gold_red(x, y, center_x=47))
+                canvas.fill_rect(32, 14, 64, 18, lambda x, y: ribbon_gold_red(x, y, center_y=15))
+                draw_gift_bow(canvas, 48, 16, 4)
             # Top ribbon band on sides (y=32..36), keeps face eyes/mouth (y=40..56) completely clear!
             canvas.fill_rect(0, 32, 128, 36, lambda x, y: ribbon_gold_red(x, y, center_y=33))
             # Vertical ribbons on Left/Right/Back faces (not front face 32..64)
             for cx in (14, 78, 110):
                 canvas.fill_rect(cx, 32, cx + 4, 64, lambda x, y, c=cx: ribbon_gold_red(x, y, center_x=c + 1))
-            return "gift_box_ghast"
+            return "gift_body_3d_bow_ghast" if skip_head_2d else "gift_box_ghast"
         # Happy Ghast (128x128) or Ghastling (64x64)
         s = w // 64
         canvas.fill_rect(16 * s, 0, 32 * s, 16 * s, lambda x, y: RED_BRIGHT if (x == 23 * s or y == 7 * s) else canvas.px[x, y][:3])
@@ -533,32 +587,34 @@ def draw_collar_with_bell(
     return count
 
 
-def style_animal(canvas: SafePixelCanvas, rel: str) -> str:
+def style_animal(canvas: SafePixelCanvas, rel: str, skip_head_2d: bool = False) -> str:
     low = rel.lower()
     w, h = canvas.w, canvas.h
     is_baby = "baby" in low or "snifflet" in low
 
     # Cow / Mooshroom (64x32 or 64x64)
     if low.startswith("cow/") and w == 64:
-        # Head front is x=6..14, y=6..14 -> nose at x=9..11, y=11..13
-        draw_rudolph_nose(canvas, 9, 11, 11, 13)
+        if not skip_head_2d:
+            # Head front is x=6..14, y=6..14 -> nose at x=9..11, y=11..13
+            draw_rudolph_nose(canvas, 9, 11, 11, 13)
+            # Festive mini hat on top of head (x=6..14, y=0..4)
+            canvas.fill_rect(7, 1, 13, 4, red_dither)
+            canvas.fill_rect(6, 4, 14, 5, white_fur)
         # Neck/body front collar at body front (x=28..40, y=14..16)
         draw_collar_with_bell(canvas, 28, 14, 40, 16, 34)
-        # Festive mini hat on top of head (x=6..14, y=0..4)
-        canvas.fill_rect(7, 1, 13, 4, red_dither)
-        canvas.fill_rect(6, 4, 14, 5, white_fur)
-        return "rudolph_cow"
+        return "collar_3d_reindeer_cow" if skip_head_2d else "rudolph_cow"
 
     # Pig (64x32, 64x64, or 32x32 baby)
     if low.startswith("pig/"):
         if w == 64:
-            # Snout front is x=17..21, y=17..20 (classic pig snout box)
-            draw_rudolph_nose(canvas, 18, 17, 20, 19)
-            draw_rudolph_nose(canvas, 11, 12, 13, 14)
+            if not skip_head_2d:
+                # Snout front is x=17..21, y=17..20 (classic pig snout box)
+                draw_rudolph_nose(canvas, 18, 17, 20, 19)
+                draw_rudolph_nose(canvas, 11, 12, 13, 14)
+                canvas.fill_rect(8, 0, 16, 4, red_dither)
+                canvas.fill_rect(8, 4, 16, 5, white_fur)
             draw_collar_with_bell(canvas, 36, 16, 46, 18, 41)
-            canvas.fill_rect(8, 0, 16, 4, red_dither)
-            canvas.fill_rect(8, 4, 16, 5, white_fur)
-            return "rudolph_pig"
+            return "collar_3d_reindeer_pig" if skip_head_2d else "rudolph_pig"
         # Baby 32x32
         draw_rudolph_nose(canvas, 6, 8, 8, 10)
         draw_collar_with_bell(canvas, 14, 12, 24, 14, 19)
@@ -569,139 +625,150 @@ def style_animal(canvas: SafePixelCanvas, rel: str) -> str:
     # Sheep (64x64 or 32x32 .tga)
     if low.startswith("sheep/"):
         if w == 64:
-            # Head front x=6..12, y=8..14 -> nose at 8..10, 11..13
-            draw_rudolph_nose(canvas, 8, 11, 10, 13)
+            if not skip_head_2d:
+                # Head front x=6..12, y=8..14 -> nose at 8..10, 11..13
+                draw_rudolph_nose(canvas, 8, 11, 10, 13)
+                canvas.fill_rect(6, 0, 12, 4, red_dither)
+                canvas.fill_rect(6, 4, 12, 5, white_fur)
             # Red/green collar on sheep body neck (28..40, 14..16)
             draw_collar_with_bell(canvas, 28, 14, 40, 16, 34)
-            canvas.fill_rect(6, 0, 12, 4, red_dither)
-            canvas.fill_rect(6, 4, 12, 5, white_fur)
-            return "rudolph_sheep"
+            return "collar_3d_reindeer_sheep" if skip_head_2d else "rudolph_sheep"
         style_animal_generic(canvas)
         return "rudolph_sheep_baby"
 
     # Chicken (64x32 or 16x16 baby)
     if "chicken" in low:
         if w == 64:
-            # Beak at x=16..18, y=2..4 & head top (4..8, 0..4)
-            draw_rudolph_nose(canvas, 16, 2, 18, 4)
-            canvas.fill_rect(4, 0, 8, 3, red_dither)
-            canvas.fill_rect(0, 3, 14, 4, white_fur)
+            if not skip_head_2d:
+                # Beak at x=16..18, y=2..4 & head top (4..8, 0..4)
+                draw_rudolph_nose(canvas, 16, 2, 18, 4)
+                canvas.fill_rect(4, 0, 8, 3, red_dither)
+                canvas.fill_rect(0, 3, 14, 4, white_fur)
             draw_collar_with_bell(canvas, 6, 15, 16, 17, 11)
-            return "rudolph_chicken"
+            return "collar_3d_hat_chicken" if skip_head_2d else "rudolph_chicken"
         style_animal_generic(canvas)
         return "rudolph_chicken_baby"
 
     # Wolf (64x32, 64x64, 32x32)
     if low.startswith("wolf/"):
         if w == 64:
-            # Nose box (x=0..10, y=10..16), front of nose is x=3..6, y=13..16
-            draw_rudolph_nose(canvas, 4, 13, 6, 15)
+            if not skip_head_2d:
+                # Nose box (x=0..10, y=10..16), front of nose is x=3..6, y=13..16
+                draw_rudolph_nose(canvas, 4, 13, 6, 15)
+                # Mini Santa cap on head top (x=6..12, y=0..4)
+                canvas.fill_rect(6, 0, 12, 3, red_dither)
+                canvas.fill_rect(6, 3, 12, 4, white_fur)
             # Mane/neck collar (x=21..49, y=6..8)
             draw_collar_with_bell(canvas, 21, 6, 49, 8, 35)
-            # Mini Santa cap on head top (x=6..12, y=0..4)
-            canvas.fill_rect(6, 0, 12, 3, red_dither)
-            canvas.fill_rect(6, 3, 12, 4, white_fur)
-            return "rudolph_wolf"
+            return "collar_3d_reindeer_wolf" if skip_head_2d else "rudolph_wolf"
         style_animal_generic(canvas)
         return "rudolph_wolf_baby"
 
     # Cat / Ocelot (64x32 or 32x32)
     if low.startswith("cat/"):
         if w == 64:
-            # Nose at x=2..5, y=26..28 (front of snout)
-            draw_rudolph_nose(canvas, 2, 26, 4, 28)
-            # Head top Santa cap (x=5..10, y=0..4)
-            canvas.fill_rect(5, 0, 10, 3, red_dither)
-            canvas.fill_rect(5, 3, 10, 4, white_fur)
+            if not skip_head_2d:
+                # Nose at x=2..5, y=26..28 (front of snout)
+                draw_rudolph_nose(canvas, 2, 26, 4, 28)
+                # Head top Santa cap (x=5..10, y=0..4)
+                canvas.fill_rect(5, 0, 10, 3, red_dither)
+                canvas.fill_rect(5, 3, 10, 4, white_fur)
             # Collar on body front (x=24..34, y=6..8)
             draw_collar_with_bell(canvas, 24, 6, 34, 8, 29)
-            return "rudolph_cat"
+            return "collar_3d_reindeer_cat" if skip_head_2d else "rudolph_cat"
         style_animal_generic(canvas)
         return "rudolph_cat_baby"
 
     # Fox (64x32 or 32x32)
     if low.startswith("fox/"):
         if w == 64:
-            # Snout at x=6..18, y=18..24
-            draw_rudolph_nose(canvas, 9, 20, 11, 22)
-            canvas.fill_rect(6, 1, 14, 4, red_dither)
-            canvas.fill_rect(6, 4, 14, 5, white_fur)
+            if not skip_head_2d:
+                # Snout at x=6..18, y=18..24
+                draw_rudolph_nose(canvas, 9, 20, 11, 22)
+                canvas.fill_rect(6, 1, 14, 4, red_dither)
+                canvas.fill_rect(6, 4, 14, 5, white_fur)
             draw_collar_with_bell(canvas, 30, 20, 44, 22, 37)
-            return "rudolph_fox"
+            return "collar_3d_reindeer_fox" if skip_head_2d else "rudolph_fox"
         style_animal_generic(canvas)
         return "rudolph_fox_baby"
 
     # Horse / Donkey / Mule (128x128 or 64x64)
     if low.startswith(("horse/", "horse2/")):
         if w == 128 and h == 128:
-            # Horse2 (64x64 scaled 2x -> 128x128): snout at x=10..20, y=60..72; neck at x=0..30, y=70..76
-            draw_rudolph_nose(canvas, 10, 62, 16, 68)
+            if not skip_head_2d:
+                # Horse2 (64x64 scaled 2x -> 128x128): snout at x=10..20, y=60..72; neck at x=0..30, y=70..76
+                draw_rudolph_nose(canvas, 10, 62, 16, 68)
+                # Santa cap on head top (x=14..26, y=24..34)
+                canvas.fill_rect(14, 24, 26, 30, red_dither)
+                canvas.fill_rect(14, 30, 26, 33, white_fur)
             # Festive reindeer collar around neck (x=0..44, y=72..78)
             draw_collar_with_bell(canvas, 0, 72, 44, 78, 20)
-            # Santa cap on head top (x=14..26, y=24..34)
-            canvas.fill_rect(14, 24, 26, 30, red_dither)
-            canvas.fill_rect(14, 30, 26, 33, white_fur)
-            if canvas.modified_pixels < 30:
+            if canvas.modified_pixels < 30 and not skip_head_2d:
                 style_animal_generic(canvas)
-            return "rudolph_horse_128"
+            return "collar_3d_reindeer_horse_128" if skip_head_2d else "rudolph_horse_128"
         if w == 64 and h == 64:
-            draw_rudolph_nose(canvas, 5, 31, 8, 34)
+            if not skip_head_2d:
+                draw_rudolph_nose(canvas, 5, 31, 8, 34)
+                canvas.fill_rect(7, 12, 13, 15, red_dither)
+                canvas.fill_rect(7, 15, 13, 17, white_fur)
             draw_collar_with_bell(canvas, 0, 36, 22, 39, 10)
-            canvas.fill_rect(7, 12, 13, 15, red_dither)
-            canvas.fill_rect(7, 15, 13, 17, white_fur)
-            if canvas.modified_pixels < 15:
+            if canvas.modified_pixels < 15 and not skip_head_2d:
                 style_animal_generic(canvas)
-            return "rudolph_horse_64"
+            return "collar_3d_reindeer_horse_64" if skip_head_2d else "rudolph_horse_64"
 
     # Llama (128x64 or 64x64)
     if low.startswith("llama/"):
         if w == 128 and h == 64:
-            # Snout front x=4..8, y=4..8
-            draw_rudolph_nose(canvas, 4, 4, 8, 7)
+            if not skip_head_2d:
+                # Snout front x=4..8, y=4..8
+                draw_rudolph_nose(canvas, 4, 4, 8, 7)
+                canvas.fill_rect(8, 14, 16, 18, red_dither)
+                canvas.fill_rect(8, 18, 16, 20, white_fur)
             # Neck scarf (x=0..24, y=22..26)
             draw_collar_with_bell(canvas, 0, 22, 24, 26, 12)
-            canvas.fill_rect(8, 14, 16, 18, red_dither)
-            canvas.fill_rect(8, 18, 16, 20, white_fur)
-            return "rudolph_llama"
+            return "collar_3d_reindeer_llama" if skip_head_2d else "rudolph_llama"
         style_animal_generic(canvas)
         return "rudolph_llama_baby"
 
     # Bee (64x64 or 32x32)
     if low.startswith("bee/"):
         if w == 64:
-            # Bee body cube: front face (10..17, 10..17), top face (10..17, 0..10)
-            draw_rudolph_nose(canvas, 13, 13, 15, 15)
-            # Festive red/white stripe across bee back (x=10..17, y=3..6)
-            canvas.fill_rect(10, 3, 17, 5, red_dither)
-            canvas.fill_rect(10, 5, 17, 6, white_fur)
+            if not skip_head_2d:
+                # Bee body cube: front face (10..17, 10..17), top face (10..17, 0..10)
+                draw_rudolph_nose(canvas, 13, 13, 15, 15)
+                # Festive red/white stripe across bee back (x=10..17, y=3..6)
+                canvas.fill_rect(10, 3, 17, 5, red_dither)
+                canvas.fill_rect(10, 5, 17, 6, white_fur)
             canvas.fill_rect(0, 10, 10, 12, scarf_pattern)
             canvas.fill_rect(17, 10, 27, 12, scarf_pattern)
-            return "rudolph_bee"
+            return "collar_3d_hat_bee" if skip_head_2d else "rudolph_bee"
         style_animal_generic(canvas)
         return "rudolph_bee_baby"
 
     # Panda (64x64)
     if low.startswith("panda/") and w == 64:
-        # Head front: nose at x=47..51, y=18..20 or x=15..19, y=16..18
-        draw_rudolph_nose(canvas, 47, 18, 50, 20)
-        draw_rudolph_nose(canvas, 15, 15, 18, 17)
-        # Santa cap on head top (x=10..22, y=6..10)
-        canvas.fill_rect(10, 6, 22, 9, red_dither)
-        canvas.fill_rect(10, 9, 22, 11, white_fur)
+        if not skip_head_2d:
+            # Head front: nose at x=47..51, y=18..20 or x=15..19, y=16..18
+            draw_rudolph_nose(canvas, 47, 18, 50, 20)
+            draw_rudolph_nose(canvas, 15, 15, 18, 17)
+            # Santa cap on head top (x=10..22, y=6..10)
+            canvas.fill_rect(10, 6, 22, 9, red_dither)
+            canvas.fill_rect(10, 9, 22, 11, white_fur)
         # Collar on chest (x=16..34, y=38..40)
         draw_collar_with_bell(canvas, 16, 38, 34, 40, 25)
-        if canvas.modified_pixels < 15:
+        if canvas.modified_pixels < 15 and not skip_head_2d:
             style_animal_generic(canvas)
-        return "rudolph_panda"
+        return "collar_3d_reindeer_panda" if skip_head_2d else "rudolph_panda"
 
     # Polar Bear (128x64 or 64x64)
     if "polar" in low:
         if w == 128 and h == 64:
-            draw_rudolph_nose(canvas, 4, 48, 8, 51)
-            canvas.fill_rect(7, 0, 14, 5, red_dither)
-            canvas.fill_rect(7, 5, 14, 7, white_fur)
+            if not skip_head_2d:
+                draw_rudolph_nose(canvas, 4, 48, 8, 51)
+                canvas.fill_rect(7, 0, 14, 5, red_dither)
+                canvas.fill_rect(7, 5, 14, 7, white_fur)
             draw_collar_with_bell(canvas, 14, 30, 42, 34, 28)
-            return "rudolph_polar_bear"
+            return "collar_3d_reindeer_polar_bear" if skip_head_2d else "rudolph_polar_bear"
         style_animal_generic(canvas)
         return "rudolph_polar_bear_baby"
 
@@ -776,35 +843,37 @@ def add_frost_sparkles(canvas: SafePixelCanvas, step: int = 5) -> None:
                     canvas.blend(x, y + 1, FROST_ICE, 0.55)
 
 
-def style_boss_large(canvas: SafePixelCanvas, rel: str) -> str:
+def style_boss_large(canvas: SafePixelCanvas, rel: str, skip_head_2d: bool = False) -> str:
     low = rel.lower()
     w, h = canvas.w, canvas.h
 
     # Iron Golem (128x128)
     if "iron_golem" in low and w == 128 and h == 128:
-        # Head (0..32, 0..18): top (8..16, 0..8)
-        canvas.fill_rect(8, 0, 16, 8, red_dither)
-        canvas.fill_rect(11, 3, 13, 5, white_fur)
-        canvas.fill_rect(0, 8, 32, 11, red_dither)
-        canvas.fill_rect(0, 11, 32, 13, white_fur)
+        if not skip_head_2d:
+            # Head (0..32, 0..18): top (8..16, 0..8)
+            canvas.fill_rect(8, 0, 16, 8, red_dither)
+            canvas.fill_rect(11, 3, 13, 5, white_fur)
+            canvas.fill_rect(0, 8, 32, 11, red_dither)
+            canvas.fill_rect(0, 11, 32, 13, white_fur)
         # Torso scarf (0..58, 51..55)
         canvas.fill_rect(0, 51, 58, 55, scarf_pattern)
         draw_gift_bow(canvas, 20, 56, 3)
         add_frost_sparkles(canvas, step=4)
-        return "boss_iron_golem"
+        return "boss_body_3d_hat_iron_golem" if skip_head_2d else "boss_iron_golem"
 
     # Snow Golem (64x64)
     if "snow_golem" in low and w == 64 and h == 64:
-        # Head (0..32, 0..16)
-        canvas.fill_rect(8, 0, 16, 8, red_dither)
-        canvas.fill_rect(0, 8, 32, 10, red_dither)
-        canvas.fill_rect(0, 10, 32, 11, white_fur)
+        if not skip_head_2d:
+            # Head (0..32, 0..16)
+            canvas.fill_rect(8, 0, 16, 8, red_dither)
+            canvas.fill_rect(0, 8, 32, 10, red_dither)
+            canvas.fill_rect(0, 10, 32, 11, white_fur)
         # Torso festive scarf (0..44, 26..29)
         canvas.fill_rect(0, 26, 44, 29, scarf_pattern)
         canvas.fill_rect(14, 29, 17, 34, red_dither)
         canvas.put(15, 34, GOLD_BRIGHT)
         add_frost_sparkles(canvas, step=5)
-        return "boss_snow_golem"
+        return "boss_body_3d_hat_snow_golem" if skip_head_2d else "boss_snow_golem"
 
     # Wither (64x64)
     if "wither" in low and w == 64 and h == 64:
@@ -1035,14 +1104,16 @@ def process_texture(src_path: Path, dst_path: Path, rel: str) -> Tuple[str, str,
         # En .tga de Bedrock, alpha < 255 puede ser máscara emisiva o de tinte; lo preservamos intacto.
         canvas = SafePixelCanvas(raw, preserve_partial_alpha=(ext == ".tga"))
 
+    skip_head_2d = has_3d_head_accessory(rel)
+
     if family == "humanoid":
-        method = style_humanoid(canvas, rel)
+        method = style_humanoid(canvas, rel, skip_head_2d=skip_head_2d)
     elif family == "living_gifts":
-        method = style_living_gift(canvas, rel)
+        method = style_living_gift(canvas, rel, skip_head_2d=skip_head_2d)
     elif family == "animals_mounts":
-        method = style_animal(canvas, rel)
+        method = style_animal(canvas, rel, skip_head_2d=skip_head_2d)
     elif family == "bosses_large":
-        method = style_boss_large(canvas, rel)
+        method = style_boss_large(canvas, rel, skip_head_2d=skip_head_2d)
     else:
         method = style_fallback(canvas, rel)
 
