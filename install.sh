@@ -69,27 +69,58 @@ mkdir -p "$BP_TARGET_DIR"
 mkdir -p "$RP_TARGET_DIR"
 mkdir -p "$WORLD_DIR"
 
-# Copiar todos los behavior packs
-cp -r "$SCRIPT_DIR/behavior_packs/"* "$BP_TARGET_DIR/"
-
-# Excluir secretos locales (OwnerProvisioning.js) y sustituir con plantilla segura
-find "$BP_TARGET_DIR" -type f -name "OwnerProvisioning.js" -delete
-for EXAMPLE_FILE in "$BP_TARGET_DIR"/*/scripts/config/OwnerProvisioning.example.js; do
-    if [[ -f "$EXAMPLE_FILE" ]]; then
-        cp "$EXAMPLE_FILE" "$(dirname "$EXAMPLE_FILE")/OwnerProvisioning.js"
+# Preservar OwnerProvisioning.js existente en el servidor destino antes de limpiar packs
+OWNER_PROV_DEST="$BP_TARGET_DIR/fcx_limited_admin/scripts/config/OwnerProvisioning.js"
+OWNER_PROV_BACKUP=""
+cleanup_tmp() {
+    if [[ -n "$OWNER_PROV_BACKUP" && -f "$OWNER_PROV_BACKUP" ]]; then
+        rm -f "$OWNER_PROV_BACKUP"
     fi
-done
+}
+trap cleanup_tmp EXIT
 
-# Copiar todos los resource packs (si existen)
+if [[ -f "$OWNER_PROV_DEST" ]]; then
+    OWNER_PROV_BACKUP="$(mktemp)"
+    cp "$OWNER_PROV_DEST" "$OWNER_PROV_BACKUP"
+    echo "-> Preservando OwnerProvisioning.js existente del servidor..."
+fi
+
+# Sincronizar cada behavior pack limpiando primero su carpeta destino (elimina archivos huérfanos)
+if [[ -d "$SCRIPT_DIR/behavior_packs" ]]; then
+    for BP_DIR in "$SCRIPT_DIR/behavior_packs/"*; do
+        if [[ -d "$BP_DIR" ]]; then
+            PACK_NAME="$(basename "$BP_DIR")"
+            rm -rf "$BP_TARGET_DIR/$PACK_NAME"
+            cp -r "$BP_DIR" "$BP_TARGET_DIR/$PACK_NAME"
+        fi
+    done
+fi
+
+# Excluir cualquier OwnerProvisioning.js copiado desde el repo; restaurar el del servidor o usar plantilla segura
+find "$BP_TARGET_DIR" -type f -name "OwnerProvisioning.js" -delete
+if [[ -n "$OWNER_PROV_BACKUP" && -f "$OWNER_PROV_BACKUP" ]]; then
+    mkdir -p "$(dirname "$OWNER_PROV_DEST")"
+    cp "$OWNER_PROV_BACKUP" "$OWNER_PROV_DEST"
+else
+    for EXAMPLE_FILE in "$BP_TARGET_DIR"/*/scripts/config/OwnerProvisioning.example.js; do
+        if [[ -f "$EXAMPLE_FILE" ]]; then
+            cp "$EXAMPLE_FILE" "$(dirname "$EXAMPLE_FILE")/OwnerProvisioning.js"
+        fi
+    done
+fi
+
+# Sincronizar cada resource pack limpiando primero su carpeta destino (elimina texturas/assets viejos)
 RP_COUNT=0
 if [[ -d "$SCRIPT_DIR/resource_packs" ]]; then
     for RP_DIR in "$SCRIPT_DIR/resource_packs/"*; do
         if [[ -d "$RP_DIR" ]]; then
-            cp -r "$RP_DIR" "$RP_TARGET_DIR/"
+            PACK_NAME="$(basename "$RP_DIR")"
+            rm -rf "$RP_TARGET_DIR/$PACK_NAME"
+            cp -r "$RP_DIR" "$RP_TARGET_DIR/$PACK_NAME"
             RP_COUNT=$((RP_COUNT + 1))
         fi
     done
-    echo "-> Copiados $RP_COUNT Resource Packs a: $RP_TARGET_DIR."
+    echo "-> Copiados $RP_COUNT Resource Packs (limpieza previa aplicada) a: $RP_TARGET_DIR."
 fi
 
 # Copiar configuración del mundo

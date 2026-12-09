@@ -147,7 +147,7 @@ def build_bp_block(
                 },
             },
             "components": {
-                "minecraft:display_name": {"value": display_name},
+                "minecraft:display_name": display_name,
                 "minecraft:geometry": {"identifier": geometry_id},
                 "minecraft:material_instances": {
                     "*": {

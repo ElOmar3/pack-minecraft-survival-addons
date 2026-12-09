@@ -16,9 +16,7 @@
       }
     },
     "components": {
-      "minecraft:display_name": {
-        "value": "Luces Navideñas 3D"
-      },
+      "minecraft:display_name": "Luces Navideñas 3D",
       "minecraft:geometry": {
         "identifier": "geometry.fcx_christmas_lights"
       },

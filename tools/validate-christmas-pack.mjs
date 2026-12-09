@@ -145,7 +145,9 @@ for (const bf of walk(path.join(BP, "blocks")).filter((f) => f.endsWith(".json")
   if (!comps) continue;
   const geoId = typeof comps["minecraft:geometry"] === "object" ? comps["minecraft:geometry"].identifier : comps["minecraft:geometry"];
   if (!blockGeoIds.has(geoId)) errors.push(`Bloque ${id} referencia geometría inexistente: ${geoId}`);
-  if (!comps["minecraft:display_name"]?.value) errors.push(`Bloque ${id} sin minecraft:display_name.value`);
+  if (typeof comps["minecraft:display_name"] !== "string" || !comps["minecraft:display_name"].trim()) {
+    errors.push(`Bloque ${id}: minecraft:display_name debe ser un string directo (no objeto)`);
+  }
   for (const boxKey of ["minecraft:collision_box", "minecraft:selection_box"]) {
     const box = comps[boxKey];
     if (box && typeof box === "object") {
