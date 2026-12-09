@@ -174,7 +174,7 @@ def paint_red_metal(px, ox, oy, w, h, seed=51):
     paint_tile(px, ox, oy, w, h, fn)
 
 
-def make_block_bp(identifier, display_name, geo_id, tex_key, light_emission, collision_box, selection_box, map_color, sound="wood"):
+def make_block_bp(identifier, display_name, geo_id, tex_key, light_emission, collision_box, selection_box, map_color, sound="wood", custom_components=None):
     comps = {
         "minecraft:display_name": display_name,
         "minecraft:geometry": {"identifier": geo_id},
@@ -194,6 +194,8 @@ def make_block_bp(identifier, display_name, geo_id, tex_key, light_emission, col
         "minecraft:light_dampening": 0,
         "minecraft:map_color": map_color,
     }
+    if custom_components:
+        comps["minecraft:custom_components"] = list(custom_components)
     return {
         "format_version": "1.21.50",
         "minecraft:block": {
@@ -579,8 +581,9 @@ def build_mailbox():
             "fcx:santa_mailbox", "Buzón de Santa 3D", "geometry.fcx_santa_mailbox",
             "fcx_santa_mailbox", 3,
             {"origin": [-5, 0, -5], "size": [10, 16, 10]},
-            {"origin": [-6, 0, -6], "size": [12, 16, 12]},
+            {"origin": [-7, 0, -7], "size": [14, 16, 14]},
             "#C82028", sound="metal",
+            custom_components=["fcx:santa_mailbox_interact"],
         ),
     )
 

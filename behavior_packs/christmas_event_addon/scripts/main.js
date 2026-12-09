@@ -3807,7 +3807,7 @@ function deserializeGiftItem(gift) {
   return stack;
 }
 
-function openMailboxHub(player) {
+function openMailboxHub(player, fromBlock = false) {
   if (!isValidPlayer(player)) return;
   const inbox = getMailbox(player.name);
   const form = new ActionFormData()
@@ -3828,7 +3828,7 @@ function openMailboxHub(player) {
     } else {
       openChristmasHub(player);
     }
-  }, () => openChristmasHub(player));
+  }, fromBlock ? undefined : () => openChristmasHub(player));
 }
 
 function openSendGiftForm(player) {
@@ -4698,6 +4698,22 @@ try {
   const startupSignal = system?.beforeEvents?.startup;
   if (startupSignal && typeof startupSignal.subscribe === "function") {
     startupSignal.subscribe((event) => {
+      try {
+        const blockRegistry = event?.blockComponentRegistry;
+        if (blockRegistry && typeof blockRegistry.registerCustomComponent === "function") {
+          blockRegistry.registerCustomComponent("fcx:santa_mailbox_interact", {
+            onPlayerInteract(ev) {
+              try {
+                handleSantaMailboxInteract(ev?.player);
+              } catch (e) {}
+            },
+          });
+          console.warn("[FCX Navidad] Registrado componente custom fcx:santa_mailbox_interact");
+        }
+      } catch (e) {
+        console.warn(`[FCX Navidad] Error registrando fcx:santa_mailbox_interact: ${e}`);
+      }
+
       const registry = event?.customCommandRegistry;
       const register = typeof registry?.registerCommand === "function"
         ? registry.registerCommand.bind(registry)
@@ -5216,18 +5232,32 @@ function handleToyItemUse(player, item) {
   }
 }
 
+function handleSantaMailboxInteract(player) {
+  if (!isValidPlayer(player)) return;
+  const pKey = String(player.id || player.name).toLowerCase();
+  const nowTick = system.currentTick;
+  const lastTick = mailboxBlockDebounceTicks.get(pKey);
+  if (lastTick !== undefined) {
+    const delta = nowTick - lastTick;
+    if (delta >= 0 && delta < 15) return;
+  }
+  mailboxBlockDebounceTicks.set(pKey, nowTick);
+  if (mailboxBlockDebounceTicks.size > 200) {
+    for (const [k, t] of mailboxBlockDebounceTicks.entries()) {
+      if (nowTick - t >= 60 || nowTick < t) mailboxBlockDebounceTicks.delete(k);
+    }
+  }
+  playSoundSafe(player, "note.bell", { volume: 0.7, pitch: 1.25 });
+  system.run(() => openMailboxHub(player, true));
+}
+
 try {
   world.afterEvents.playerInteractWithBlock.subscribe((event) => {
     try {
       const player = event?.player;
       const block = event?.block;
       if (!isValidPlayer(player) || !block || block.typeId !== BLOCK_MAILBOX) return;
-      const pKey = String(player.id || player.name).toLowerCase();
-      const nowTick = system.currentTick;
-      if (nowTick - (mailboxBlockDebounceTicks.get(pKey) || -999) < 15) return;
-      mailboxBlockDebounceTicks.set(pKey, nowTick);
-      playSoundSafe(player, "note.bell", { volume: 0.7, pitch: 1.25 });
-      openMailboxHub(player);
+      handleSantaMailboxInteract(player);
     } catch (e) {}
   });
 } catch (e) {}
