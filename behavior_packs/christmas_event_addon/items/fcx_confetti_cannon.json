@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:confetti_cannon",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_confetti_cannon",
+      "minecraft:display_name": {
+        "value": "Cañón de Confeti Navideño"
+      },
+      "minecraft:max_stack_size": 16,
+      "minecraft:hand_equipped": true
+    }
+  }
+}

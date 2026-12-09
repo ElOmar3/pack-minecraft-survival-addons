@@ -30,5 +30,23 @@
   },
   "fcx:candle_centerpiece": {
     "sound": "wood"
+  },
+  "fcx:christmas_fireplace": {
+    "sound": "stone"
+  },
+  "fcx:christmas_sleigh": {
+    "sound": "wood"
+  },
+  "fcx:santa_mailbox": {
+    "sound": "metal"
+  },
+  "fcx:posada_table": {
+    "sound": "wood"
+  },
+  "fcx:snow_globe": {
+    "sound": "glass"
+  },
+  "fcx:star_of_bethlehem": {
+    "sound": "amethyst_block"
   }
 }

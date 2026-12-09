@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:frost_snowball",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_frost_snowball",
+      "minecraft:display_name": {
+        "value": "Bola de Nieve Escarchada"
+      },
+      "minecraft:max_stack_size": 16
+    }
+  }
+}

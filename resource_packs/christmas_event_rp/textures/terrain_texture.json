@@ -48,6 +48,36 @@
       "textures": [
         "textures/blocks/fcx/candle_centerpiece"
       ]
+    },
+    "fcx_christmas_fireplace": {
+      "textures": [
+        "textures/blocks/fcx/christmas_fireplace"
+      ]
+    },
+    "fcx_christmas_sleigh": {
+      "textures": [
+        "textures/blocks/fcx/christmas_sleigh"
+      ]
+    },
+    "fcx_santa_mailbox": {
+      "textures": [
+        "textures/blocks/fcx/santa_mailbox"
+      ]
+    },
+    "fcx_posada_table": {
+      "textures": [
+        "textures/blocks/fcx/posada_table"
+      ]
+    },
+    "fcx_snow_globe": {
+      "textures": [
+        "textures/blocks/fcx/snow_globe"
+      ]
+    },
+    "fcx_star_of_bethlehem": {
+      "textures": [
+        "textures/blocks/fcx/star_of_bethlehem"
+      ]
     }
   }
 }

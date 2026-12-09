@@ -342,6 +342,47 @@ const ITEM_TAMAL = "fcx:tamal_navideno";
 const ITEM_PAVO = "fcx:pavo_horneado";
 const ITEM_ROSCA = "fcx:rosca_reyes";
 
+// Fase 8C: 6 Nuevos Bloques Decorativos 3D + 5 Ítems Interactivos Festivos
+const BLOCK_FIREPLACE = "fcx:christmas_fireplace";
+const BLOCK_SLEIGH = "fcx:christmas_sleigh";
+const BLOCK_MAILBOX = "fcx:santa_mailbox";
+const BLOCK_POSADA_TABLE = "fcx:posada_table";
+const BLOCK_SNOW_GLOBE = "fcx:snow_globe";
+const BLOCK_STAR_BETHLEHEM = "fcx:star_of_bethlehem";
+
+const ITEM_BELL = "fcx:christmas_bell";
+const ITEM_FROST_SNOWBALL = "fcx:frost_snowball";
+const ITEM_CONFETTI_CANNON = "fcx:confetti_cannon";
+const ITEM_SNOW_WAND = "fcx:snow_wand";
+const ITEM_MUSIC_BOX = "fcx:christmas_music_box";
+
+const TOY_ITEM_IDS = new Set([
+  ITEM_BELL,
+  ITEM_FROST_SNOWBALL,
+  ITEM_CONFETTI_CANNON,
+  ITEM_SNOW_WAND,
+  ITEM_MUSIC_BOX,
+]);
+
+const SHOP_PRICE_DECOR_FIREPLACE = 55;
+const SHOP_PRICE_DECOR_SLEIGH = 65;
+const SHOP_PRICE_DECOR_MAILBOX = 42;
+const SHOP_PRICE_DECOR_POSADA_TABLE = 38;
+const SHOP_PRICE_DECOR_SNOW_GLOBE = 35;
+const SHOP_PRICE_DECOR_STAR = 45;
+
+const SHOP_PRICE_TOY_BELL = 55;
+const SHOP_PRICE_TOY_FROST_SNOWBALL = 14;
+const SHOP_PRICE_TOY_CONFETTI = 16;
+const SHOP_PRICE_TOY_SNOW_WAND = 140;
+const SHOP_PRICE_TOY_MUSIC_BOX = 125;
+
+const mailboxBlockDebounceTicks = new Map(); // playerKey -> tick
+const toyCooldowns = new Map(); // playerKey:itemId -> timestampMs
+const trackedFrostSnowballs = new Map(); // entityId -> { shooterId, shooterName, dimId, spawnedAt }
+const activeMusicBoxes = new Map(); // playerKey -> { sessionId, dimId, x, y, z, endsAt }
+let musicBoxSeq = 0;
+
 const MAX_ACTIVE_PINATAS = 4;
 const PINATA_COOLDOWN_MS = 10000;
 const PINATA_TTL_MS = 5 * 60 * 1000;
@@ -1052,7 +1093,8 @@ function openCandyShop(player) {
     .button(`§cGorro de Santa 3D\n§7Costo: §e${SHOP_PRICE_SANTA_HAT} Bastones`)
     .button(`§6Caja de Regalo Sorpresa\n§7Costo: §e${SHOP_PRICE_GIFT_ITEM} Bastones`)
     .button(`§bLlave Cofre Navideño\n§7Costo: §e${SHOP_PRICE_NAVIDAD_KEY} Bastones`)
-    .button(`§2§lDecoración 3D Colocable\n§7Árbol, Luces, Cascanueces, Muñeco y más`)
+    .button(`§2§lDecoración 3D Colocable\n§7Árbol, Chimenea, Trineo, Buzón y más`)
+    .button(`§b§lJuguetes e Interactivos\n§7Campana, Varita, Cajita Musical y más`)
     .button(`§6§lPirotecnia Mexicana y Cohetes\n§7Cebollitas, Bengala, Cohetón y Castillo`)
     .button(`§d§lComida de Posada y Piñata\n§7Piñata 7 Picos, Ponche, Tamal, Pavo y Rosca`)
     .button(`§ePack 4x Galletas Navideñas\n§7Costo: §e${SHOP_PRICE_COOKIES_PACK} Bastones`)
@@ -1071,19 +1113,56 @@ function openCandyShop(player) {
     } else if (idx === 3) {
       openDecorShop(player);
     } else if (idx === 4) {
-      openFireworksShop(player);
+      openToysShop(player);
     } else if (idx === 5) {
-      openPosadaShop(player);
+      openFireworksShop(player);
     } else if (idx === 6) {
-      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
+      openPosadaShop(player);
     } else if (idx === 7) {
-      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
     } else if (idx === 8) {
+      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+    } else if (idx === 9) {
       exchangePhysicalCandyCanes(player);
     } else {
       openChristmasHub(player);
     }
   });
+}
+
+function openToysShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+
+  const form = new ActionFormData()
+    .title("§b§lJuguetes e Interactivos")
+    .body(
+      `§7Tu saldo actual: §c§l${balance} Bastones\n` +
+      `§7Ítems festivos interactivos (100% seguros y no destructivos):`
+    )
+    .button(`§e1x Campana Navideña\n§7Costo: §e${SHOP_PRICE_TOY_BELL} Bastones §8(Reutilizable, 8 notas musicales)`)
+    .button(`§b4x Bola de Nieve Escarchada\n§7Costo: §e${SHOP_PRICE_TOY_FROST_SNOWBALL} Bastones §8(Guerra de nieve + Slowness)`)
+    .button(`§a2x Cañón de Confeti Navideño\n§7Costo: §e${SHOP_PRICE_TOY_CONFETTI} Bastones §8(Cono festivo de confeti)`)
+    .button(`§3§l1x Varita de Nieve\n§7Costo: §e${SHOP_PRICE_TOY_SNOW_WAND} Bastones §8(Reutilizable, nube de nieve)`)
+    .button(`§d§l1x Cajita Musical Navideña\n§7Costo: §e${SHOP_PRICE_TOY_MUSIC_BOX} Bastones §8(Reutilizable, 3 villancicos)`)
+    .button("§7Volver a Tienda de Bastones");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) {
+      buyShopItem(player, "Campana Navideña", SHOP_PRICE_TOY_BELL, () => giveItemSafe(player, ITEM_BELL, 1), 1);
+    } else if (idx === 1) {
+      buyShopItem(player, "4x Bola de Nieve Escarchada", SHOP_PRICE_TOY_FROST_SNOWBALL, () => giveItemSafe(player, ITEM_FROST_SNOWBALL, 4), 1);
+    } else if (idx === 2) {
+      buyShopItem(player, "2x Cañón de Confeti Navideño", SHOP_PRICE_TOY_CONFETTI, () => giveItemSafe(player, ITEM_CONFETTI_CANNON, 2), 1);
+    } else if (idx === 3) {
+      buyShopItem(player, "Varita de Nieve", SHOP_PRICE_TOY_SNOW_WAND, () => giveItemSafe(player, ITEM_SNOW_WAND, 1), 1);
+    } else if (idx === 4) {
+      buyShopItem(player, "Cajita Musical Navideña", SHOP_PRICE_TOY_MUSIC_BOX, () => giveItemSafe(player, ITEM_MUSIC_BOX, 1), 1);
+    } else {
+      openCandyShop(player);
+    }
+  }, () => openCandyShop(player));
 }
 
 function openPosadaShop(player) {
@@ -1187,6 +1266,12 @@ function openDecorShop(player) {
     .button(`§fMuñeco de Nieve Mini 3D\n§7Costo: §e${SHOP_PRICE_DECOR_SNOWMAN} Bastones §8(Luz 2)`)
     .button(`§ePoste de Bastón Luminoso\n§7Costo: §e${SHOP_PRICE_DECOR_LAMP} Bastones §8(Luz 14)`)
     .button(`§6Centro de Mesa con Velas\n§7Costo: §e${SHOP_PRICE_DECOR_CANDLES} Bastones §8(Luz 10)`)
+    .button(`§cChimenea Navideña 3D\n§7Costo: §e${SHOP_PRICE_DECOR_FIREPLACE} Bastones §8(Luz 14)`)
+    .button(`§4Trineo de Santa 3D\n§7Costo: §e${SHOP_PRICE_DECOR_SLEIGH} Bastones §8(Con saco y regalo)`)
+    .button(`§dBuzón de Santa 3D\n§7Costo: §e${SHOP_PRICE_DECOR_MAILBOX} Bastones §8(Interactivo: Amigo Secreto)`)
+    .button(`§6Mesa de Posada 3D\n§7Costo: §e${SHOP_PRICE_DECOR_POSADA_TABLE} Bastones §8(Buñuelos, tamales y ponche)`)
+    .button(`§bEsfera de Nieve 3D\n§7Costo: §e${SHOP_PRICE_DECOR_SNOW_GLOBE} Bastones §8(Luz 8)`)
+    .button(`§eEstrella de Belén 3D\n§7Costo: §e${SHOP_PRICE_DECOR_STAR} Bastones §8(Luz 15)`)
     .button("§7Volver a Tienda de Bastones");
 
   safeOpenForm(form, player, (res) => {
@@ -1209,6 +1294,18 @@ function openDecorShop(player) {
       buyShopItem(player, "Poste de Bastón Luminoso", SHOP_PRICE_DECOR_LAMP, () => giveItemSafe(player, BLOCK_CANDY_CANE_LAMP, 1), 1);
     } else if (idx === 8) {
       buyShopItem(player, "Centro de Mesa con Velas", SHOP_PRICE_DECOR_CANDLES, () => giveItemSafe(player, BLOCK_CANDLE_CENTER, 1), 1);
+    } else if (idx === 9) {
+      buyShopItem(player, "Chimenea Navideña 3D", SHOP_PRICE_DECOR_FIREPLACE, () => giveItemSafe(player, BLOCK_FIREPLACE, 1), 1);
+    } else if (idx === 10) {
+      buyShopItem(player, "Trineo de Santa 3D", SHOP_PRICE_DECOR_SLEIGH, () => giveItemSafe(player, BLOCK_SLEIGH, 1), 1);
+    } else if (idx === 11) {
+      buyShopItem(player, "Buzón de Santa 3D", SHOP_PRICE_DECOR_MAILBOX, () => giveItemSafe(player, BLOCK_MAILBOX, 1), 1);
+    } else if (idx === 12) {
+      buyShopItem(player, "Mesa de Posada 3D", SHOP_PRICE_DECOR_POSADA_TABLE, () => giveItemSafe(player, BLOCK_POSADA_TABLE, 1), 1);
+    } else if (idx === 13) {
+      buyShopItem(player, "Esfera de Nieve 3D", SHOP_PRICE_DECOR_SNOW_GLOBE, () => giveItemSafe(player, BLOCK_SNOW_GLOBE, 1), 1);
+    } else if (idx === 14) {
+      buyShopItem(player, "Estrella de Belén 3D", SHOP_PRICE_DECOR_STAR, () => giveItemSafe(player, BLOCK_STAR_BETHLEHEM, 1), 1);
     } else {
       openCandyShop(player);
     }
@@ -2310,6 +2407,11 @@ world.afterEvents.itemUse.subscribe((event) => {
     const player = event?.source;
     const item = event?.itemStack;
     if (!isValidPlayer(player) || !item) return;
+
+    if (TOY_ITEM_IDS.has(item.typeId)) {
+      handleToyItemUse(player, item);
+      return;
+    }
 
     if (item.typeId === ITEM_PINATA) {
       spawnPinataFromItem(player);
@@ -4120,6 +4222,7 @@ function openChristmasAdminMenu(player) {
     .button("§eLanzar Airdrop de Santa ahora\n§7Cerca de tu posición / Overworld")
     .button("§b§lInvocar Jefe Navideño aquí\n§7Elegir: Escarcha / Krampus / Coloso")
     .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
+    .button("§bKit Fase 8C (6 Bloques + 5 Ítems)\n§7Chimenea, Trineo, Buzón, Campana, Varita...")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button("§dProbar Bienvenida + Música Navideña\n§7Previsualiza título, banner y canción")
     .button(cfg.autoEnabled ? "§cPausar Airdrops automáticos" : "§aActivar Airdrops automáticos")
@@ -4158,15 +4261,29 @@ function openChristmasAdminMenu(player) {
       player.sendMessage(`${PREFIX} §aRecibiste el §2Kit Rápido de Decoración 3D §a(los 9 bloques navideños).`);
       playChristmasJingle(player, "gift");
     } else if (idx === 4) {
-      openAdminGiveForm(player);
+      giveItemSafe(player, BLOCK_FIREPLACE, 1);
+      giveItemSafe(player, BLOCK_SLEIGH, 1);
+      giveItemSafe(player, BLOCK_MAILBOX, 1);
+      giveItemSafe(player, BLOCK_POSADA_TABLE, 1);
+      giveItemSafe(player, BLOCK_SNOW_GLOBE, 1);
+      giveItemSafe(player, BLOCK_STAR_BETHLEHEM, 1);
+      giveItemSafe(player, ITEM_BELL, 1);
+      giveItemSafe(player, ITEM_FROST_SNOWBALL, 8);
+      giveItemSafe(player, ITEM_CONFETTI_CANNON, 4);
+      giveItemSafe(player, ITEM_SNOW_WAND, 1);
+      giveItemSafe(player, ITEM_MUSIC_BOX, 1);
+      player.sendMessage(`${PREFIX} §aRecibiste el §bKit Fase 8C §a(6 bloques 3D nuevos + 5 ítems interactivos).`);
+      playChristmasJingle(player, "gift");
     } else if (idx === 5) {
-      showChristmasWelcome(player, true);
+      openAdminGiveForm(player);
     } else if (idx === 6) {
+      showChristmasWelcome(player, true);
+    } else if (idx === 7) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 7) {
+    } else if (idx === 8) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
       player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);
@@ -4412,10 +4529,446 @@ world.afterEvents.playerSpawn.subscribe((event) => {
   } catch (e) {}
 });
 
+// =========================================================================
+// FASE 8C: BUZÓN INTERACTIVO (fcx:santa_mailbox) Y 5 ÍTEMS INTERACTIVOS
+// =========================================================================
+
+const BELL_SCALE_PITCHES = [0.707, 0.794, 0.891, 0.944, 1.059, 1.189, 1.335, 1.414];
+
+const MUSIC_BOX_SONGS = {
+  jingle_bells: {
+    name: "Jingle Bells",
+    durationMs: 7400,
+    notes: [
+      { t: 0, s: "note.bell", p: 1.189, v: 0.75 }, { t: 0, s: "note.harp", p: 0.794, v: 0.42 },
+      { t: 6, s: "note.bell", p: 1.189, v: 0.75 },
+      { t: 12, s: "note.bell", p: 1.189, v: 0.82 }, { t: 12, s: "note.chime", p: 1.189, v: 0.45 },
+      { t: 24, s: "note.bell", p: 1.189, v: 0.75 }, { t: 24, s: "note.harp", p: 0.794, v: 0.42 },
+      { t: 30, s: "note.bell", p: 1.189, v: 0.75 },
+      { t: 36, s: "note.bell", p: 1.189, v: 0.82 }, { t: 36, s: "note.chime", p: 1.189, v: 0.45 },
+      { t: 48, s: "note.bell", p: 1.189, v: 0.78 }, { t: 48, s: "note.harp", p: 0.944, v: 0.42 },
+      { t: 54, s: "note.bell", p: 1.414, v: 0.82 },
+      { t: 60, s: "note.bell", p: 0.944, v: 0.78 },
+      { t: 68, s: "note.bell", p: 1.059, v: 0.78 },
+      { t: 74, s: "note.bell", p: 1.189, v: 0.88 }, { t: 74, s: "note.chime", p: 1.189, v: 0.50 },
+      { t: 92, s: "note.bell", p: 1.260, v: 0.80 }, { t: 92, s: "note.harp", p: 0.794, v: 0.42 },
+      { t: 98, s: "note.bell", p: 1.260, v: 0.80 },
+      { t: 104, s: "note.bell", p: 1.260, v: 0.82 },
+      { t: 112, s: "note.bell", p: 1.260, v: 0.78 },
+      { t: 118, s: "note.bell", p: 1.189, v: 0.78 },
+      { t: 124, s: "note.bell", p: 1.189, v: 0.78 },
+      { t: 130, s: "note.bell", p: 1.059, v: 0.78 },
+      { t: 136, s: "note.bell", p: 1.059, v: 0.78 },
+      { t: 142, s: "note.bell", p: 0.944, v: 0.90 }, { t: 142, s: "note.chime", p: 1.414, v: 0.55 },
+    ],
+  },
+  noche_de_paz: {
+    name: "Noche de Paz",
+    durationMs: 8200,
+    notes: [
+      { t: 0, s: "note.chime", p: 1.059, v: 0.72 }, { t: 0, s: "note.harp", p: 0.707, v: 0.38 },
+      { t: 12, s: "note.chime", p: 1.189, v: 0.70 },
+      { t: 18, s: "note.chime", p: 1.059, v: 0.72 },
+      { t: 26, s: "note.chime", p: 0.891, v: 0.78 }, { t: 26, s: "note.bell", p: 0.891, v: 0.40 },
+      { t: 44, s: "note.chime", p: 1.059, v: 0.72 }, { t: 44, s: "note.harp", p: 0.707, v: 0.38 },
+      { t: 56, s: "note.chime", p: 1.189, v: 0.70 },
+      { t: 62, s: "note.chime", p: 1.059, v: 0.72 },
+      { t: 70, s: "note.chime", p: 0.891, v: 0.78 }, { t: 70, s: "note.bell", p: 0.891, v: 0.40 },
+      { t: 88, s: "note.bell", p: 1.414, v: 0.76 }, { t: 88, s: "note.harp", p: 0.944, v: 0.40 },
+      { t: 100, s: "note.bell", p: 1.414, v: 0.74 },
+      { t: 108, s: "note.bell", p: 1.189, v: 0.80 },
+      { t: 124, s: "note.bell", p: 1.335, v: 0.78 }, { t: 124, s: "note.harp", p: 0.891, v: 0.40 },
+      { t: 136, s: "note.bell", p: 1.335, v: 0.76 },
+      { t: 146, s: "note.bell", p: 1.059, v: 0.85 }, { t: 146, s: "note.chime", p: 1.414, v: 0.50 },
+    ],
+  },
+  campanas_posada: {
+    name: "Campanas de Posada",
+    durationMs: 6600,
+    notes: [
+      { t: 0, s: "note.bell", p: 0.944, v: 0.78 }, { t: 0, s: "note.harp", p: 0.707, v: 0.42 },
+      { t: 5, s: "note.bell", p: 1.189, v: 0.78 },
+      { t: 10, s: "note.bell", p: 1.414, v: 0.82 },
+      { t: 16, s: "note.bell", p: 1.189, v: 0.76 },
+      { t: 22, s: "note.bell", p: 1.260, v: 0.80 }, { t: 22, s: "note.chime", p: 1.260, v: 0.45 },
+      { t: 28, s: "note.bell", p: 1.059, v: 0.78 },
+      { t: 36, s: "note.bell", p: 0.944, v: 0.78 }, { t: 36, s: "note.harp", p: 0.707, v: 0.42 },
+      { t: 41, s: "note.bell", p: 1.189, v: 0.78 },
+      { t: 46, s: "note.bell", p: 1.414, v: 0.84 },
+      { t: 52, s: "note.bell", p: 1.587, v: 0.84 },
+      { t: 60, s: "note.bell", p: 1.414, v: 0.82 }, { t: 60, s: "note.chime", p: 1.414, v: 0.48 },
+      { t: 68, s: "note.bell", p: 1.189, v: 0.78 },
+      { t: 74, s: "note.bell", p: 1.260, v: 0.80 },
+      { t: 80, s: "note.bell", p: 1.414, v: 0.82 },
+      { t: 88, s: "note.bell", p: 1.587, v: 0.85 }, { t: 88, s: "note.harp", p: 1.059, v: 0.45 },
+      { t: 96, s: "note.bell", p: 1.414, v: 0.80 },
+      { t: 104, s: "note.bell", p: 1.189, v: 0.80 },
+      { t: 112, s: "note.bell", p: 1.414, v: 0.88 }, { t: 112, s: "note.chime", p: 1.888, v: 0.52 },
+      { t: 122, s: "note.bell", p: 1.587, v: 0.90 },
+    ],
+  },
+};
+
+function checkToyCooldown(player, itemId, cooldownMs) {
+  const key = `${String(player.id || player.name).toLowerCase()}:${itemId}`;
+  const now = Date.now();
+  const until = toyCooldowns.get(key) || 0;
+  if (now < until) {
+    const rem = Math.max(0.1, (until - now) / 1000).toFixed(1);
+    try { player.onScreenDisplay.setActionBar(`§eEspera §f${rem}s §epara volver a usarlo.`); } catch (e) {}
+    return false;
+  }
+  toyCooldowns.set(key, now + cooldownMs);
+  if (toyCooldowns.size > 300) {
+    for (const [k, ts] of toyCooldowns.entries()) {
+      if (now >= ts) toyCooldowns.delete(k);
+    }
+  }
+  return true;
+}
+
+function consumeOneHeldItem(player, expectedTypeId) {
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  const slot = player.selectedSlotIndex;
+  const held = inv?.getItem(slot);
+  if (!inv || !held || held.typeId !== expectedTypeId) return false;
+  if (held.amount > 1) {
+    held.amount -= 1;
+    inv.setItem(slot, held);
+  } else {
+    inv.setItem(slot, undefined);
+  }
+  return true;
+}
+
+function playSoundNear(dim, location, maxDistance, soundId, opts) {
+  try {
+    const players = dim.getPlayers({ location, maxDistance });
+    for (const p of players) {
+      if (isValidPlayer(p)) playSoundSafe(p, soundId, opts);
+    }
+  } catch (e) {}
+}
+
+function playMusicBoxCarol(player, songKey) {
+  if (!isValidPlayer(player)) return;
+  const song = MUSIC_BOX_SONGS[songKey];
+  if (!song) return;
+
+  const pKey = String(player.id || player.name).toLowerCase();
+  const now = Date.now();
+  const dim = player.dimension;
+  const loc = player.location;
+
+  // Evitar que dos cajitas musicales suenen encimadas en la misma zona (radio 18)
+  for (const [otherKey, session] of activeMusicBoxes.entries()) {
+    if (now >= session.endsAt) {
+      activeMusicBoxes.delete(otherKey);
+      continue;
+    }
+    if (otherKey !== pKey && session.dimId === dim.id) {
+      const dx = session.x - loc.x;
+      const dy = session.y - loc.y;
+      const dz = session.z - loc.z;
+      if (dx * dx + dy * dy + dz * dz <= 18 * 18) {
+        player.sendMessage(`${PREFIX} §eYa hay una Cajita Musical sonando muy cerca. Espera unos segundos.`);
+        return;
+      }
+    }
+  }
+
+  const sessionId = ++musicBoxSeq;
+  const endsAt = now + song.durationMs;
+  activeMusicBoxes.set(pKey, { sessionId, dimId: dim.id, x: loc.x, y: loc.y, z: loc.z, endsAt });
+  player.sendMessage(`${PREFIX} §d♪ Reproduciendo §e${song.name} §dpara los jugadores cercanos.`);
+
+  for (const note of song.notes) {
+    system.runTimeout(() => {
+      const current = activeMusicBoxes.get(pKey);
+      if (!current || current.sessionId !== sessionId) return;
+      if (!isValidPlayer(player)) {
+        activeMusicBoxes.delete(pKey);
+        return;
+      }
+      const pLoc = player.location;
+      current.x = pLoc.x; current.y = pLoc.y; current.z = pLoc.z;
+      playSoundNear(player.dimension, pLoc, 12, note.s, { volume: note.v, pitch: note.p });
+    }, note.t);
+  }
+
+  const totalTicks = Math.ceil(song.durationMs / 50);
+  for (let tick = 0; tick < totalTicks; tick += 12) {
+    system.runTimeout(() => {
+      const current = activeMusicBoxes.get(pKey);
+      if (!current || current.sessionId !== sessionId || !isValidPlayer(player)) return;
+      const pLoc = player.location;
+      spawnParticleSafe(player.dimension, "minecraft:note_particle", {
+        x: pLoc.x + (Math.random() - 0.5) * 0.9,
+        y: pLoc.y + 2.15,
+        z: pLoc.z + (Math.random() - 0.5) * 0.9,
+      });
+    }, tick);
+  }
+
+  system.runTimeout(() => {
+    const current = activeMusicBoxes.get(pKey);
+    if (current && current.sessionId === sessionId) activeMusicBoxes.delete(pKey);
+  }, totalTicks + 5);
+}
+
+function openMusicBoxMenu(player) {
+  if (!isValidPlayer(player)) return;
+  const form = new ActionFormData()
+    .title("§d§lCajita Musical Navideña")
+    .body("§7Elige un villancico para reproducir en radio §e12 bloques§7:")
+    .button("§a♪ Jingle Bells\n§7Alegre y festivo (~7s)")
+    .button("§b♪ Noche de Paz\n§7Suave y tranquilo (~8s)")
+    .button("§e♪ Campanas de Posada\n§7Festivo rápido (~6.5s)")
+    .button("§cSilenciar música cercana\n§7Detiene tu reproducción actual");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    const pKey = String(player.id || player.name).toLowerCase();
+    if (idx === 0) playMusicBoxCarol(player, "jingle_bells");
+    else if (idx === 1) playMusicBoxCarol(player, "noche_de_paz");
+    else if (idx === 2) playMusicBoxCarol(player, "campanas_posada");
+    else if (idx === 3) {
+      if (activeMusicBoxes.delete(pKey)) {
+        player.sendMessage(`${PREFIX} §7Has silenciado tu Cajita Musical.`);
+      } else {
+        player.sendMessage(`${PREFIX} §7No tenías ninguna melodía activa.`);
+      }
+    }
+  });
+}
+
+function handleToyItemUse(player, item) {
+  if (!isValidPlayer(player) || !item) return;
+  const typeId = item.typeId;
+  const dim = player.dimension;
+
+  if (typeId === ITEM_BELL) {
+    if (!checkToyCooldown(player, ITEM_BELL, 1500)) return;
+    const rot = player.getRotation();
+    // pitch: -90 (arriba = agudo) a +90 (abajo = grave)
+    const norm = Math.max(0, Math.min(1, (90 - (rot?.x || 0)) / 180));
+    const idx = Math.min(BELL_SCALE_PITCHES.length - 1, Math.floor(norm * BELL_SCALE_PITCHES.length));
+    const basePitch = BELL_SCALE_PITCHES[idx];
+    const loc = player.location;
+
+    if (player.isSneaking) {
+      for (const step of [
+        { t: 0, p: basePitch },
+        { t: 3, p: Math.min(2.0, basePitch * 1.122) },
+        { t: 6, p: Math.min(2.0, basePitch * 1.26) },
+      ]) {
+        system.runTimeout(() => {
+          if (!isValidPlayer(player)) return;
+          playSoundNear(player.dimension, player.location, 12, "note.bell", { volume: 0.85, pitch: step.p });
+        }, step.t);
+      }
+    } else {
+      playSoundNear(dim, loc, 12, "note.bell", { volume: 0.85, pitch: basePitch });
+    }
+    for (let i = 0; i < 4; i++) {
+      spawnParticleSafe(dim, i % 2 === 0 ? "minecraft:note_particle" : "minecraft:endrod", {
+        x: loc.x + (Math.random() - 0.5) * 1.1,
+        y: loc.y + 1.6 + Math.random() * 0.6,
+        z: loc.z + (Math.random() - 0.5) * 1.1,
+      });
+    }
+    return;
+  }
+
+  if (typeId === ITEM_FROST_SNOWBALL) {
+    if (!checkToyCooldown(player, ITEM_FROST_SNOWBALL, 1200)) return;
+    if (!consumeOneHeldItem(player, ITEM_FROST_SNOWBALL)) return;
+    try {
+      const head = player.getHeadLocation();
+      const dir = player.getViewDirection();
+      const spawnPos = { x: head.x + dir.x * 1.15, y: head.y + dir.y * 1.15, z: head.z + dir.z * 1.15 };
+      const proj = dim.spawnEntity("minecraft:snowball", spawnPos);
+      try {
+        proj.applyImpulse({ x: dir.x * 1.5, y: dir.y * 1.5 + 0.12, z: dir.z * 1.5 });
+      } catch (e) {}
+      playSoundNear(dim, head, 12, "random.bow", { volume: 0.7, pitch: 1.35 });
+
+      const projId = proj.id;
+      trackedFrostSnowballs.set(projId, {
+        shooterId: player.id,
+        shooterName: player.name,
+        dimId: dim.id,
+        spawnedAt: Date.now(),
+      });
+      if (trackedFrostSnowballs.size > 40) {
+        const now = Date.now();
+        for (const [k, v] of trackedFrostSnowballs.entries()) {
+          if (now - v.spawnedAt > 6000) trackedFrostSnowballs.delete(k);
+        }
+      }
+      for (let step = 1; step <= 14; step++) {
+        system.runTimeout(() => {
+          if (!trackedFrostSnowballs.has(projId)) return;
+          const ent = world.getEntity(projId);
+          if (!ent || !ent.isValid) {
+            trackedFrostSnowballs.delete(projId);
+            return;
+          }
+          spawnParticleSafe(ent.dimension, "minecraft:snowflake_particle", ent.location);
+        }, step * 2);
+      }
+      system.runTimeout(() => trackedFrostSnowballs.delete(projId), 100);
+    } catch (e) {
+      giveItemSafe(player, ITEM_FROST_SNOWBALL, 1); // rollback
+    }
+    return;
+  }
+
+  if (typeId === ITEM_CONFETTI_CANNON) {
+    if (!checkToyCooldown(player, ITEM_CONFETTI_CANNON, 2500)) return;
+    if (!consumeOneHeldItem(player, ITEM_CONFETTI_CANNON)) return;
+    const head = player.getHeadLocation();
+    const dir = player.getViewDirection();
+    for (const dist of [1.1, 2.2, 3.3, 4.4]) {
+      spawnParticleSafe(dim, "fcx:confetti_burst", {
+        x: head.x + dir.x * dist + (Math.random() - 0.5) * 0.4,
+        y: head.y + dir.y * dist + 0.15 * dist,
+        z: head.z + dir.z * dist + (Math.random() - 0.5) * 0.4,
+      });
+    }
+    playSoundNear(dim, head, 14, "firework.blast", { volume: 0.75, pitch: 1.28 });
+    system.runTimeout(() => {
+      if (!isValidPlayer(player)) return;
+      playSoundNear(player.dimension, player.location, 14, "firework.twinkle", { volume: 0.65, pitch: 1.32 });
+    }, 4);
+    return;
+  }
+
+  if (typeId === ITEM_SNOW_WAND) {
+    if (!checkToyCooldown(player, ITEM_SNOW_WAND, 4000)) return;
+    const head = player.getHeadLocation();
+    const dir = player.getViewDirection();
+    const cloud = {
+      x: head.x + dir.x * 3.0,
+      y: head.y + Math.max(-0.5, dir.y * 2.0) + 1.8,
+      z: head.z + dir.z * 3.0,
+    };
+    playSoundNear(dim, head, 12, "beacon.power", { volume: 0.55, pitch: 1.48 });
+
+    for (let pulse = 0; pulse < 7; pulse++) {
+      system.runTimeout(() => {
+        for (let i = 0; i < 6; i++) {
+          spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+            x: cloud.x + (Math.random() - 0.5) * 2.2,
+            y: cloud.y + (Math.random() - 0.5) * 0.6,
+            z: cloud.z + (Math.random() - 0.5) * 2.2,
+          });
+        }
+        spawnParticleSafe(dim, "minecraft:endrod", {
+          x: cloud.x + (Math.random() - 0.5) * 1.4,
+          y: cloud.y - 0.3,
+          z: cloud.z + (Math.random() - 0.5) * 1.4,
+        });
+      }, pulse * 10);
+    }
+
+    if (player.isSneaking) {
+      try {
+        player.addEffect("speed", 80, { amplifier: 0, showParticles: true });
+        player.onScreenDisplay.setActionBar("§b❄ ¡Brisa invernal! §fVelocidad I (4s)");
+      } catch (e) {}
+    }
+    return;
+  }
+
+  if (typeId === ITEM_MUSIC_BOX) {
+    if (!checkToyCooldown(player, ITEM_MUSIC_BOX, 2000)) return;
+    openMusicBoxMenu(player);
+  }
+}
+
+try {
+  world.afterEvents.playerInteractWithBlock.subscribe((event) => {
+    try {
+      const player = event?.player;
+      const block = event?.block;
+      if (!isValidPlayer(player) || !block || block.typeId !== BLOCK_MAILBOX) return;
+      const pKey = String(player.id || player.name).toLowerCase();
+      const nowTick = system.currentTick;
+      if (nowTick - (mailboxBlockDebounceTicks.get(pKey) || -999) < 15) return;
+      mailboxBlockDebounceTicks.set(pKey, nowTick);
+      playSoundSafe(player, "note.bell", { volume: 0.7, pitch: 1.25 });
+      openMailboxHub(player);
+    } catch (e) {}
+  });
+} catch (e) {}
+
+try {
+  world.afterEvents.projectileHitEntity.subscribe((event) => {
+    try {
+      const proj = event?.projectile;
+      if (!proj) return;
+      const meta = trackedFrostSnowballs.get(proj.id);
+      if (!meta) return;
+      trackedFrostSnowballs.delete(proj.id);
+
+      const hitInfo = event.getEntityHit?.();
+      const target = hitInfo?.entity;
+      const loc = event.location || target?.location;
+      const dim = event.dimension || target?.dimension;
+
+      if (dim && loc) {
+        for (let i = 0; i < 8; i++) {
+          spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+            x: loc.x + (Math.random() - 0.5) * 0.9,
+            y: loc.y + 0.4 + Math.random() * 0.8,
+            z: loc.z + (Math.random() - 0.5) * 0.9,
+          });
+        }
+        playSoundNear(dim, loc, 10, "dig.snow", { volume: 0.85, pitch: 1.2 });
+      }
+
+      if (!target || !target.isValid) return;
+      if (target.typeId === "minecraft:player") {
+        if (target.id === meta.shooterId || !isCombatTargetPlayer(target)) return;
+        target.addEffect("slowness", 60, { amplifier: 0, showParticles: true });
+        try {
+          target.onScreenDisplay.setActionBar(`§b❄ ¡${meta.shooterName} te lanzó una Bola Escarchada!`);
+        } catch (e) {}
+      } else if (HOSTILE_MOB_TYPES.has(target.typeId)) {
+        target.addEffect("slowness", 60, { amplifier: 0, showParticles: true });
+      }
+    } catch (e) {}
+  });
+} catch (e) {}
+
+try {
+  world.afterEvents.projectileHitBlock.subscribe((event) => {
+    try {
+      const proj = event?.projectile;
+      if (!proj) return;
+      if (!trackedFrostSnowballs.has(proj.id)) return;
+      trackedFrostSnowballs.delete(proj.id);
+      const dim = event.dimension;
+      const loc = event.location;
+      if (dim && loc) {
+        for (let i = 0; i < 6; i++) {
+          spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+            x: loc.x + (Math.random() - 0.5) * 0.7,
+            y: loc.y + 0.2 + Math.random() * 0.5,
+            z: loc.z + (Math.random() - 0.5) * 0.7,
+          });
+        }
+        playSoundNear(dim, loc, 10, "dig.snow", { volume: 0.75, pitch: 1.15 });
+      }
+    } catch (e) {}
+  });
+} catch (e) {}
+
 world.afterEvents.worldLoad.subscribe(() => {
   try {
     getCandyCanesObjective();
-    console.warn("[FCX Navidad] christmas_event_addon listo (v1.6.0 - Fase 8B).");
+    console.warn("[FCX Navidad] christmas_event_addon listo (v1.7.0 - Fase 8C).");
   } catch (e) {
     console.warn(`[FCX Navidad] Error en worldLoad: ${e}`);
   }

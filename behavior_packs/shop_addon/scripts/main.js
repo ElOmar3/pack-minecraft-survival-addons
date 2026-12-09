@@ -1258,7 +1258,18 @@ if (CHRISTMAS_EVENT_ENABLED) {
       { name: "Buñuelo con Miel", id: "fcx:bunuelo", buyPrice: 45, sellPrice: 0, searchAliases: "navidad posada comida postre bunuelo miel mexico" },
       { name: "Tamal Navideño", id: "fcx:tamal_navideno", buyPrice: 70, sellPrice: 0, searchAliases: "navidad posada comida tamal mexico" },
       { name: "Pavo Horneado", id: "fcx:pavo_horneado", buyPrice: 95, sellPrice: 0, searchAliases: "navidad cena comida pavo horneado turkey" },
-      { name: "Rosca de Reyes", id: "fcx:rosca_reyes", buyPrice: 80, sellPrice: 0, searchAliases: "navidad posada reyes comida rosca munequito mexico" }
+      { name: "Rosca de Reyes", id: "fcx:rosca_reyes", buyPrice: 80, sellPrice: 0, searchAliases: "navidad posada reyes comida rosca munequito mexico" },
+      { name: "Chimenea Navideña 3D", id: "fcx:christmas_fireplace", buyPrice: 260, sellPrice: 0, searchAliases: "navidad decoracion chimenea fuego hogar fireplace" },
+      { name: "Trineo de Santa 3D", id: "fcx:christmas_sleigh", buyPrice: 320, sellPrice: 0, searchAliases: "navidad decoracion trineo santa sleigh" },
+      { name: "Buzón de Santa 3D", id: "fcx:santa_mailbox", buyPrice: 190, sellPrice: 0, searchAliases: "navidad decoracion buzon cartas amigo secreto mailbox" },
+      { name: "Mesa de Posada 3D", id: "fcx:posada_table", buyPrice: 175, sellPrice: 0, searchAliases: "navidad posada decoracion mesa mantel tamales table" },
+      { name: "Esfera de Nieve 3D", id: "fcx:snow_globe", buyPrice: 160, sellPrice: 0, searchAliases: "navidad decoracion esfera bola nieve cristal snow globe" },
+      { name: "Estrella de Belén 3D", id: "fcx:star_of_bethlehem", buyPrice: 210, sellPrice: 0, searchAliases: "navidad decoracion estrella belen luz star" },
+      { name: "Campana Navideña", id: "fcx:christmas_bell", buyPrice: 240, sellPrice: 0, searchAliases: "navidad juguete campana musica notas bell" },
+      { name: "Bola de Nieve Escarchada", id: "fcx:frost_snowball", buyPrice: 20, sellPrice: 0, searchAliases: "navidad juguete bola nieve escarcha guerra snowball" },
+      { name: "Cañón de Confeti Navideño", id: "fcx:confetti_cannon", buyPrice: 35, sellPrice: 0, searchAliases: "navidad fiesta canon confeti celebracion confetti" },
+      { name: "Varita de Nieve", id: "fcx:snow_wand", buyPrice: 650, sellPrice: 0, searchAliases: "navidad juguete varita magica nieve nube wand" },
+      { name: "Cajita Musical Navideña", id: "fcx:christmas_music_box", buyPrice: 580, sellPrice: 0, searchAliases: "navidad juguete cajita musical villancicos jingle bells music box" }
     ]
   });
 }

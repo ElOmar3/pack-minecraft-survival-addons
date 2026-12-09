@@ -241,7 +241,9 @@ const VALUABLE_ITEM_IDS = new Set([
     "fcx:cebollita", "fcx:luz_bengala", "fcx:coheton_mexicano", "fcx:christmas_firework",
     "fcx:castillo_pirotecnico", "fcx:castillo_mediano", "fcx:castillo_grande",
     "fcx:pinata_estrella", "fcx:nutcracker_decor", "fcx:snowman_decor", "fcx:candy_cane_lamp", "fcx:candle_centerpiece",
-    "fcx:ponche_navideno", "fcx:chocolate_caliente", "fcx:bunuelo", "fcx:tamal_navideno", "fcx:pavo_horneado", "fcx:rosca_reyes"
+    "fcx:ponche_navideno", "fcx:chocolate_caliente", "fcx:bunuelo", "fcx:tamal_navideno", "fcx:pavo_horneado", "fcx:rosca_reyes",
+    "fcx:christmas_fireplace", "fcx:christmas_sleigh", "fcx:santa_mailbox", "fcx:posada_table", "fcx:snow_globe", "fcx:star_of_bethlehem",
+    "fcx:christmas_bell", "fcx:frost_snowball", "fcx:confetti_cannon", "fcx:snow_wand", "fcx:christmas_music_box"
   ] : [])
 ]);
 

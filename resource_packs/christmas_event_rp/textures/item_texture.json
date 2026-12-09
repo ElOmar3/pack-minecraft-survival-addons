@@ -91,6 +91,31 @@
       "textures": [
         "textures/items/fcx_castillo_grande"
       ]
+    },
+    "fcx_christmas_bell": {
+      "textures": [
+        "textures/items/fcx_christmas_bell"
+      ]
+    },
+    "fcx_frost_snowball": {
+      "textures": [
+        "textures/items/fcx_frost_snowball"
+      ]
+    },
+    "fcx_confetti_cannon": {
+      "textures": [
+        "textures/items/fcx_confetti_cannon"
+      ]
+    },
+    "fcx_snow_wand": {
+      "textures": [
+        "textures/items/fcx_snow_wand"
+      ]
+    },
+    "fcx_christmas_music_box": {
+      "textures": [
+        "textures/items/fcx_christmas_music_box"
+      ]
     }
   }
 }
