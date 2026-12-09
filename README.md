@@ -1,17 +1,33 @@
 # 🎮 Paquete Completo de Addons para Minecraft Bedrock Dedicated Server (BDS 1.26.x)
 
-Este repositorio contiene la suite completa de **26 Behavior Packs** actualizada, optimizada y normalizada al **español neutro / mexicano** para servidores dedicados de Minecraft Bedrock (**BDS 1.26.x**).
+Este repositorio contiene la suite completa de **27 Behavior Packs + 1 Resource Pack** actualizada, optimizada y normalizada al **español neutro / mexicano** para servidores dedicados de Minecraft Bedrock (**BDS 1.26.x**, `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0`) con persistencia mediante **Puente SQLite V3** en modo WAL.
 
-Incluye sistemas avanzados de economía, protección con partículas y banderas, comercio mixto anti-estafas, trabajos con habilidades pasivas, misiones cooperativas, clanes con niveles, tienda con precios dinámicos flotantes, racha de 30 días de recompensas, escalafón de supervivencia con rangos y un anticheat con congelamiento estricto.
+Incluye sistemas avanzados de economía, protección con partículas y banderas, comercio mixto anti-estafas, trabajos con habilidades pasivas, misiones cooperativas, clanes con niveles, tienda con precios dinámicos flotantes, racha de 30 días de recompensas, escalafón de supervivencia con rangos, anticheat con congelamiento estricto y un **Evento de Navidad modular y reversible** con modelos 3D y texturas festivas para todos los mobs vanilla.
+
+---
+
+## 🎄 Edición / Evento de Navidad (Modular y Reversible)
+
+La suite incluye una actualización estacional completa sin toggles experimentales, diseñada para funcionar en survival 24/7 sin alterar la economía principal:
+
+- **Texturas Navideñas para Mobs Vanilla (`resource_packs/christmas_event_rp`):** 403 texturas tematizadas para todos los mobs vanilla del juego (preservando canales alfa, emisivos y máscaras de tinte), empaquetadas en **< 1 MB** para descarga rápida en dispositivos móviles.
+- **Modelos 3D e Ítems Custom (sin experimentales):** **Gorro de Santa 3D** equipable (`fcx:santa_hat`), **Caja de Regalo 3D** en 3 variantes (`fcx:christmas_gift`), **NPC Santa Claus 3D** (`fcx:santa_npc`), **Bastón de Caramelo** (`fcx:candy_cane`) y **Galleta Navideña** (`fcx:christmas_cookie`).
+- **Sistemas de Temporada (`behavior_packs/christmas_event_addon`):**
+  - Hub gráfico en `/s:navidad` (también accesible interactuando con `fcx:santa_npc`).
+  - **Calendario de Adviento (24 días)** con recompensas progresivas persistidas en SQLite.
+  - **Airdrops de Santa 3D** automáticos y manuales con reclamo atómico.
+  - **Tienda de Bastones** con economía aislada (`candy_canes`, separada de `money`) y **Cofre/Llave Navideña anti-dupe** integrada con `crates_addon`.
+- **100% Reversible al terminar la temporada:** basta cambiar `CHRISTMAS_EVENT_ENABLED = false` en los 4 hooks (`core_commands_addon`, `home_spawn_addon`, `crates_addon`, `lag_cleaner_addon`) y retirar `christmas_event_addon` / `christmas_event_rp` de `world_config/` sin afectar el resto del servidor. Consulta el detalle técnico en [AGENTS.md](AGENTS.md).
 
 ---
 
 ## 📚 Documentación y Guías Disponibles
 
-- 📖 **[Guía Detallada de los 26 Addons (GUIA_DETALLADA_ADDONS.md)](GUIA_DETALLADA_ADDONS.md):** Explicación a fondo de cada addon: qué es, para qué sirve, cómo funciona por dentro, eventos, fórmulas y comandos.
+- 📖 **[Guía Detallada de Addons (GUIA_DETALLADA_ADDONS.md)](GUIA_DETALLADA_ADDONS.md):** Explicación a fondo de cada addon: qué es, para qué sirve, cómo funciona por dentro, eventos, fórmulas y comandos.
 - 🔑 **[Guía de Administración Segura y Enrolamiento con Token (docs/GUIA_ADMINISTRACION_Y_ROLES.md)](docs/GUIA_ADMINISTRACION_Y_ROLES.md):** Manual de seguridad para administradores: cómo generar tu token único, enrolarte como OWNER en el servidor, jerarquía de roles y límites automáticos contra abusos de staff.
 - 📜 **[Guía Maestra de Jugadores y Comandos (GUIA_JUGADORES.md)](GUIA_JUGADORES.md):** Manual para jugadores con tabla completa de comandos en español, guía de bienvenida (30m de inmunidad PvP, RTP) y mecánicas de supervivencia.
 - 🛡️ **[Sistema de Persistencia SQLite V3 (docs/SISTEMA_PERSISTENCIA_SQLITE.md)](docs/SISTEMA_PERSISTENCIA_SQLITE.md):** Arquitectura técnica del puente SQLite en modo WAL, prevención de corrupción de LevelDB, respaldos automáticos y guía de restauración.
+- 🤖 **[Guía Técnica para Contribuidores y Agentes de IA (AGENTS.md)](AGENTS.md):** Contratos inter-addon, reglas obligatorias de `@minecraft/server` `2.11.0`, seguridad, TPS y control de temporada navideña.
 
 ---
 
@@ -19,22 +35,24 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 
 | Carpeta / Archivo | Descripción |
 |---|---|
-| `behavior_packs/` | Código fuente modular de los 26 addons en JavaScript moderno (ES Modules). |
-| `mcpacks/` | Los 26 addons listos para producción compilados individualmente en formato `.mcpack`. |
+| `behavior_packs/` | Código fuente modular de los 27 Behavior Packs en JavaScript moderno (ES Modules). |
+| `resource_packs/` | Resource Pack oficial (`christmas_event_rp`) con 403 texturas navideñas de mobs, modelos 3D, ítems pixel-art y traducciones. |
+| `mcpacks/` | Paquetes compilados en formato `.mcpack` (Behavior Packs y Resource Packs) listos para despliegue. |
 | `bridge/` | Demonio supervisor en Node.js y motor de persistencia SQLite V3 con modo WAL. |
 | `world_config/` | Archivos `world_behavior_packs.json` y `world_resource_packs.json` con el orden exacto de carga. |
-| `tools/` | Utilidades y scripts de empaquetado y validación de sintaxis (`build-mcpacks.js`). |
+| `tools/` | Utilidades de empaquetado (`build-mcpacks.js`), sincronización SQLite (`sync-shared.js`), pruebas y generadores reproducibles de assets navideños. |
 | `sources/` | Traducción y localización `es_MX.lang`. |
-| `manifest_addons.json` | Registro de UUIDs, versiones y dependencias de la suite. |
-| `install.sh` | Script instalador automatizado para servidores Linux / VPS. |
+| `manifest_addons.json` | Registro de UUIDs, versiones y dependencias de los 27 Behavior Packs y 1 Resource Pack. |
+| `install.sh` | Script instalador automatizado para servidores Linux / VPS (despliega `behavior_packs/`, `resource_packs/` y ambos archivos `world_*_packs.json`). |
 | `start-server.sh` | Lanzador supervisado para Linux / VPS con protección SQLite activa. |
-| start-server.bat | Lanzador supervisado para Windows con protección SQLite activa. |
-| GUIA_DETALLADA_ADDONS.md | Documentación técnica exhaustiva de los 26 addons uno por uno. |
+| `start-server.bat` | Lanzador supervisado para Windows con protección SQLite activa. |
+| `AGENTS.md` | Guía técnica de arquitectura, reglas de código y mantenimiento del repositorio. |
+| `GUIA_DETALLADA_ADDONS.md` | Documentación técnica exhaustiva de los addons de la suite. |
 | `GUIA_JUGADORES.md` | Guía detallada para la comunidad y jugadores del servidor. |
 
 ---
 
-## 🧩 Los 26 Addons Incluidos y Novedades
+## 🧩 Los 27 Behavior Packs + 1 Resource Pack Incluidos
 
 1. **`core_commands_addon`**: Menú gráfico interactivo (`/s:menu`), buscador integrado de comandos, guías y utilidades base.
 2. **`currency_addon`**: Economía monetaria central, transferencias (`/s:pagar`), banco (`/s:banco`) y pagos directos por picar menas naturales.
@@ -51,7 +69,7 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 13. **`newbie_addon`**: Inmunidad PvP de 30 minutos al ingresar por primera vez (`/s:pvp`), tutorial guiado en actionbar y teletransporte seguro aleatorio (`/s:rtp`).
 14. **`horde_event_addon`**: Invasión adaptativa (`/s:iniciarhorda`): escala vida y hostiles según los jugadores conectados (+12%), mini-jefes (Titán Zombi y Señor del Apocalipsis) y tabla de líderes para el Top 3.
 15. **`casino_addon`**: Minijuegos de azar (`/s:casino`): Cara o Cruz (probabilidades 50/50, pago 2x), Blackjack 21 (pago 2.5x por 21 natural), Ruleta y Tragamonedas.
-16. **`crates_addon`**: Cajas de recompensas misteriosas con llaves (`/s:cajas`).
+16. **`crates_addon`**: Cajas de recompensas misteriosas con llaves únicas anti-dupe (`/s:cajas`), incluyendo cofre y llave de temporada navideña.
 17. **`warps_addon`**: Puntos de teletransporte públicos (`/s:destinos`).
 18. **`server_boosters_addon`**: Potenciadores de economía y minería globales temporales (`/s:potenciadores`).
 19. **`mining_fever_addon`**: Evento de fiebre minera con multiplicadores al picar en cavernas.
@@ -62,6 +80,10 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 24. **`fcx_limited_admin`**: Sistema seguro de moderación con congelamiento total (`/s:congelar`), silenciamiento y veto.
 25. **`block_audit_addon`**: Registro histórico de colocación y rotura de bloques (`/s:varaauditoria`).
 26. **`lag_cleaner_addon`**: Limpieza periódica y manual de ítems en el suelo (`/s:limpiar`).
+27. **`christmas_event_addon`**: Evento estacional de Navidad (`/s:navidad`): Calendario de Adviento de 24 días, economía aislada de `candy_canes`, Tienda de Bastones, consumibles festivos y Airdrops 3D de Santa.
+
+### 🎨 Resource Pack Incluido
+- **`christmas_event_rp`** (`resource_packs/christmas_event_rp`): Pack visual de temporada (< 1 MB) con 403 texturas navideñas para mobs vanilla, modelos 3D (`fcx:santa_hat`, `fcx:christmas_gift`, `fcx:santa_npc`), 4 ítems pixel-art (`16x16`) y traducciones (`es_MX`, `es_ES`, `en_US`).
 
 ---
 
@@ -70,6 +92,7 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 | Acción | Comando Principal (Español MX) | Alias en Segundo Plano |
 |---|---|---|
 | **Menú Principal** | `/s:menu` | `/s:hub` |
+| **Evento de Navidad** | `/s:navidad` | Botón en `/s:menu` / NPC Santa |
 | **Ayuda General** | `/s:ayuda` | `/s:help` |
 | **Guías Visuales** | `/s:guias` | `/s:guides` |
 | **Ir a Base** | `/s:casa [1-5]` | `/s:home [1-5]` |
@@ -104,18 +127,30 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 
 ---
 
-## 🚀 Despliegue en Servidor BDS
+## 🚀 Despliegue y Empaquetado en Servidor BDS
 
 ### Requisitos
 - **Minecraft Bedrock Dedicated Server (BDS):** Versión 1.26.x (`1.26.60.0` o superior).
-- Módulos de Script API habilitados:
+- Módulos de Script API habilitados (sin toggles experimentales):
   - `@minecraft/server: "2.11.0"`
   - `@minecraft/server-ui: "2.3.0"`
 
-### Pasos de Instalación
+### Instalación Automatizada (Linux / VPS)
+`install.sh` instala automáticamente todos los paquetes de `behavior_packs/` y `resource_packs/`, junto con `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` en la carpeta del servidor BDS:
+```bash
+./install.sh
+```
+
+### Empaquetado en `.mcpack`
+Para compilar tanto los Behavior Packs (`behavior_packs/`) como los Resource Packs (`resource_packs/`) en archivos `.mcpack` listos para distribución:
+```bash
+node tools/build-mcpacks.js
+```
+
+### Pasos de Instalación Manual
 1. **Detén tu servidor BDS.**
-2. Copia los paquetes listos para usar desde la carpeta `mcpacks/` o las 26 carpetas de `behavior_packs/` a la carpeta `behavior_packs/` de tu servidor BDS.
-3. Asegúrate de incluir la configuración de orden de carga de `world_config/world_behavior_packs.json` en la carpeta de tu mundo (`worlds/<nombre_mundo>/world_behavior_packs.json`).
+2. Copia los **27 Behavior Packs** de `behavior_packs/` en `behavior_packs/` de tu servidor BDS y el **Resource Pack** de `resource_packs/` (`christmas_event_rp`) en `resource_packs/` (o utiliza los `.mcpack` generados en `mcpacks/`).
+3. Copia `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` dentro de la carpeta de tu mundo (`worlds/<nombre_mundo>/`).
 4. Configura en tu archivo `server.properties`:
    ```properties
    allow-cheats=true

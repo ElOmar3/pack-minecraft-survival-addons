@@ -1,0 +1,145 @@
+# AGENTS.md — Guía Técnica para Agentes de IA
+
+Este documento define la arquitectura, contratos críticos, reglas obligatorias de código y flujos de verificación del repositorio `pack-minecraft-survival-addons`. Todo agente o colaborador automatizado debe respetar estas reglas antes de editar archivos o generar commits.
+
+---
+
+## 1. Resumen del Proyecto y Stack
+
+- **Plataforma objetivo:** Minecraft Bedrock Dedicated Server (**BDS 1.26.x**, probado en `1.26.60.0`+).
+- **Script API:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0` (ES Modules, **cero toggles experimentales**).
+- **Composición de la suite:**
+  - **27 Behavior Packs** en `behavior_packs/` registrados en `world_config/world_behavior_packs.json` y `manifest_addons.json`.
+  - **1 Resource Pack** en `resource_packs/christmas_event_rp` registrado en `world_config/world_resource_packs.json` y `manifest_addons.json`.
+- **Persistencia (Puente SQLite V3 — cero `dynamicProperties`):**
+  - El almacenamiento persistente corre fuera de LevelDB mediante SQLite en modo WAL (`bridge/sqlite-daemon.js`, `bridge/database.js`).
+  - Los addons emiten guardados por `console.log("[SQLITE_SAVE_V1] ...")` y reciben rehidratación segura del demonio vía `scriptevent` (`sqlite:load`, `sqlite:load_chunk`, `sqlite:sync`, `sqlite:sync_complete`), rechazando cualquier evento originado por un jugador (`event.sourceEntity?.typeId === "minecraft:player"`).
+  - El bloque compartido de persistencia se sincroniza con `tools/sync-shared.js`. No introducir `world.setDynamicProperty` ni `player.setDynamicProperty` para estado persistente de negocio.
+- **Despliegue y empaquetado:**
+  - `install.sh`: despliega `behavior_packs/`, `resource_packs/`, `world_behavior_packs.json` y `world_resource_packs.json` hacia el servidor BDS preservando secretos locales.
+  - `tools/build-mcpacks.js`: genera `.mcpack` de Behavior Packs y Resource Packs omitiendo archivos sensibles.
+
+---
+
+## 2. Archivos y Zonas Sensibles (NO tocar sin solicitud explícita)
+
+### Secretos y aprovisionamiento local
+- **`behavior_packs/fcx_limited_admin/scripts/config/OwnerProvisioning.js`**:
+  - **NUNCA** leer, imprimir, modificar ni agregar a Git.
+  - Está excluido intencionalmente en `.gitignore`, `tools/build-mcpacks.js` y `install.sh`. Solo `OwnerProvisioning.example.js` forma parte del repositorio público.
+
+### Claves y contratos inter-addon (NO renombrar ni cambiar semántica)
+- **Economía y emisión diaria:** `money`, `bank_vault`, `emission_day`, `emission_earned`.
+- **Economía estacional aislada:** `candy_canes` (nunca mezclar ni convertir directamente a `money`).
+- **Estado global y progresión compartida:** `is_blood_moon`, `playtime_state_v1`, `extra_zones_shared`, `extra_homes_shared`.
+- **Eventos de sincronización:** `clans:sync_coliseums`, `navidad:open_menu`, `crates:give_navidad_key`.
+
+### Módulos de seguridad core
+- `behavior_packs/anticheat_addon/`
+- `behavior_packs/antidupe_addon/`
+- `behavior_packs/fcx_limited_admin/`
+- `behavior_packs/protection_addon/`
+
+Cualquier cambio en estos módulos requiere validación explícita con sus scripts de prueba en `tools/test-*.js` y revisión de permisos/anti-bypass.
+
+---
+
+## 3. Reglas Obligatorias de Código (Bedrock 2.11.0 + TPS / Seguridad)
+
+### Compatibilidad estricta con `@minecraft/server` 2.11.0
+1. **APIs prohibidas:**
+   - **NO** usar `world.beforeEvents.chatSend` (usar `customCommandRegistry` en `system.beforeEvents.startup`).
+   - **NO** usar `world.beforeEvents.playerLeave` si se requiere cleanup seguro (manejar estado en `afterEvents.playerLeave` o limpieza diferida).
+   - **NO** llamar `.isValid()` como método; en `2.11.0` es una propiedad booleana (`Boolean(entity?.isValid)` / `Boolean(player?.isValid)`).
+2. **APIs nativas en lugar de comandos:**
+   - Usar `player.addEffect(...)` en lugar de `runCommand("effect ...")`.
+   - Usar `player.setGameMode(...)` en lugar de `runCommand("gamemode ...")`.
+3. **Formularios UI (`@minecraft/server-ui` 2.3.0):**
+   - Toda apertura de `ActionFormData`, `ModalFormData` o `MessageFormData` debe pasar por un wrapper seguro (`safeOpenForm`) que:
+     - Valide `Boolean(player?.isValid)` antes y después de `.show(player)`.
+     - Reintente de forma acotada ante `FormCancelationReason.UserBusy`.
+     - Maneje explícitamente `response.canceled` (invocando `onCancel` o liberando locks) para evitar bloqueos al cerrar con `ESC`.
+
+### Rendimiento (TPS en servidores 24/7)
+- **Prohibido** ejecutar `dimension.getEntities()` sin filtros dentro de loops periódicos. Usar filtros (`type`, `location`, `maxDistance`), índices en memoria (`Map` por ID) o `world.getEntity(id)`.
+- Escalonar spawns masivos o barridos pesados en lotes distribuidos por tick (`system.runInterval` / `system.runTimeout`).
+- Aplicar límites tipo **LRU** (eviction acotada) en cachés de bloques, coordenadas o entidades para evitar fugas de memoria.
+- Aplicar **dirty-check** antes de escribir en scoreboards o actualizar `nameTag` para evitar tráfico redundante de red.
+
+### Seguridad y Economía
+- Toda recompensa o ingreso en `money` debe pasar por `reserveEmission()` para respetar el techo diario anti-inflación (`emission_day` / `emission_earned`).
+- Toda compra, transferencia o retiro debe **revalidar el saldo en vivo** inmediatamente antes de descontar y entregar (operación atómica con locks por jugador cuando aplique).
+- **Nunca** hardcodear gamertags como administradores ni aceptar `GameMode.creative` como sustituto de permisos OP/admin. Validar siempre mediante `PlayerPermissionLevel.Operator` o tags/roles autorizados.
+- En listeners de `scriptEventReceive` privilegiados (SQLite, llaves de crates, recompensas), rechazar siempre invocaciones de jugadores (`if (event.sourceEntity?.typeId === "minecraft:player") return;`) y emitir desde servidor con `system.sendScriptEvent(...)`.
+
+---
+
+## 4. Arquitectura del Evento Navideño (Modular y Reversible)
+
+El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
+
+### Resource Pack (`resource_packs/christmas_event_rp/`)
+- **Peso total:** `< 1 MB` (~920 KB optimizado) y **cero toggles experimentales**.
+- **Texturas vanilla tematizadas:** 403 texturas de mobs vanilla + 4 cofres festivos en `textures/entity/**` (soportando `.png` y `.tga` y preservando exactamente canales alfa/emisivos y máscaras de tinte en `spider.tga`, `cave_spider.tga`, `sheep.tga`, `drowned.tga` y `enderman.tga`). No sobrescribe `.geo.json` ni `.entity.json` vanilla para garantizar cero regresiones de animaciones.
+- **Modelos 3D y entidades cliente:**
+  - `fcx:santa_hat`: geometría 3D + attachable equipable en cabeza (`models/entity/fcx_santa_hat.geo.json`, `attachables/fcx_santa_hat.attachable.json`).
+  - `fcx:christmas_gift`: caja de regalo 3D con 3 variantes de textura (`red`, `green`, `ice`), animación flotante/rotatoria y render controller por `query.variant`.
+  - `fcx:santa_npc`: NPC Santa Claus 3D con barba, gorro y saco en espalda, más animaciones idle/look.
+- **4 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item` (`textures/items/` + `textures/item_texture.json`).
+- **Traducciones:** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang`.
+
+### Generadores reproducibles
+- `tools/generate-christmas-mob-textures.py`: genera todas las texturas navideñas de mobs vanilla desde `bedrock-samples` (descarga temporal en `.tmp/`, nunca commitear `.tmp/`).
+- `tools/generate-christmas-hero-assets.py`: genera por código (Python + `Pillow`) los 4 ítems `16x16`, geometrías `.geo.json`, texturas 3D, attachables, animaciones, render controllers y traducciones del RP.
+
+### Behavior Pack (`behavior_packs/christmas_event_addon/`)
+- **Economía aislada:** scoreboard `candy_canes` independiente de `money` y `emission_earned`, con tope diario anti-granjas AFK (`150`/día) en drops de combate.
+- **Hub Navideño (`/s:navidad`):** accesible vía comando custom, `scriptevent navidad:open_menu` o clic en `fcx:santa_npc`.
+- **Calendario de Adviento (24 días):** estado persistido en SQLite (`christmas_advent_v1`) con guardado atómico antes de entrega e hitos especiales (días 5, 10, 12, 15, 20 y 24).
+- **Tienda de Bastones:** compra de ítems navideños y Llave Navideña, más canje asimétrico de bastones físicos a saldo.
+- **Consumibles e ítems interactivos:** `fcx:candy_cane` y `fcx:christmas_cookie` con efectos vía `player.addEffect(...)`; `fcx:christmas_gift_item` con consumo atómico de 1 unidad y loot ponderado.
+- **Airdrops 3D de Santa (`fcx:christmas_gift`):** programador automático cada 50 minutos, búsqueda sin lag con `getTopmostBlock`, reclamo atómico con lock por entidad y limpieza automática a los 15 minutos.
+
+### Contratos `scriptevent`
+- `navidad:open_menu`: abre el Hub Navideño para el jugador indicado (disparado por `core_commands_addon` y `home_spawn_addon`).
+- `crates:give_navidad_key`: emite 1 Llave de Crate Navideño con ID único anti-dupeo desde `crates_addon` (debe dispararse server-side con `system.sendScriptEvent` pasando `player.id` o `player.name`).
+
+### Cómo activar o desactivar la temporada (ej. en enero)
+1. **Apagar los 4 hooks reversibles** cambiando `const CHRISTMAS_EVENT_ENABLED = true;` a `false` en:
+   - `behavior_packs/core_commands_addon/scripts/main.js` (botón y ruta `/s:navidad` en el menú principal).
+   - `behavior_packs/home_spawn_addon/scripts/main.js` (saludo navideño al primer spawn y enrutamiento de NPCs con `"santa"`).
+   - `behavior_packs/crates_addon/scripts/main.js` (tipo de cofre/llave `"navidad"` y listener `crates:give_navidad_key`).
+   - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` e ítems `fcx:*`).
+2. **Retirar el BP y RP del mundo** (sin afectar al resto de los 26 addons):
+   - Quitar la entrada de `christmas_event_addon` (`b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7`) de `world_config/world_behavior_packs.json`.
+   - Quitar la entrada de `christmas_event_rp` (`d4e4083d-a51a-4e31-944d-287d76d882c7`) de `world_config/world_resource_packs.json`.
+   - Opcionalmente conservar los ítems en inventario si deseas que los jugadores mantengan recuerdos, o mantener solo el RP/BP si prefieres que sigan visibles.
+
+---
+
+## 5. Comandos de Validación Obligatorios antes de cualquier Commit
+
+Ejecutar estas comprobaciones antes de preparar un commit:
+
+```bash
+# 1. Sintaxis de todos los scripts JS modificados
+node --check behavior_packs/<addon>/scripts/main.js
+
+# 2. Validación JSON de manifests y configuraciones de mundo
+node -e 'for (const f of ["manifest_addons.json","world_config/world_behavior_packs.json","world_config/world_resource_packs.json"]) JSON.parse(require("fs").readFileSync(f,"utf8")); console.log("JSON OK");'
+
+# 3. Sintaxis del instalador Linux
+bash -n install.sh
+
+# 4. Empaquetado (cuando se modifiquen packs o manifests)
+node tools/build-mcpacks.js
+
+# 5. Revisión estricta de archivos staged (NUNCA usar git add . ni git add -A)
+git diff --cached --name-only
+```
+
+### Política de Git para este repositorio público
+- Usar siempre `git add <rutas explícitas>` y confirmar con `git diff --cached --name-only` que:
+  - **Nunca** se incluye `OwnerProvisioning.js`.
+  - **Nunca** se incluyen carpetas temporales (`.tmp/`) ni reportes/previews locales en `docs/` no solicitados.
+  - **Nunca** se filtran rutas locales de máquina, IPs privadas, webhooks ni credenciales.
