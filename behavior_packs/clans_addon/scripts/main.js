@@ -377,7 +377,7 @@ let clansCache = null;
 let clansDirty = false;
 
 function loadClansData() {
-  if (clansCache !== null) return clansCache;
+  if (clansDirty && clansCache !== null) return clansCache;
   try {
     clansCache = loadCachedJson("clans_db", {});
     return clansCache;
@@ -391,13 +391,15 @@ function saveClansData(data, options = {}) {
   clansCache = data;
   if (options?.defer) {
     clansDirty = true;
-    return;
+    return true;
   }
   clansDirty = false;
   try {
     saveCachedJson("clans_db", data);
+    return true;
   } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn("Error al guardar la base de datos de clanes: " + e);
+    return false;
   }
 }
 
@@ -1488,6 +1490,7 @@ async function handleClanCommand(player, command, args) {
     player.sendMessage("§b§l[§3Clanes§b§l]§r §eEl fuego amigo no puede activarse: los clanes son cooperativos.");
     return;
   }
+}
 
 function sendClanMessage(sender, clan, message) {
   const colorCode = BEDROCK_COLOR_CODES[clan.color] || "§6";

@@ -49,9 +49,12 @@ export const world = {
 };
 export const system = {
   currentTick: 0,
+  _intervals: [],
   run(fn) { try { fn(); } catch (e) {} return 0; },
   runTimeout() { return 0; },
-  runInterval() { return 0; }, clearRun() {},
+  runInterval(fn) { if (typeof fn === "function") this._intervals.push(fn); return this._intervals.length; },
+  _flushIntervals() { for (const fn of this._intervals) { try { fn(); } catch (e) {} } },
+  clearRun() {},
   afterEvents: { scriptEventReceive: makeSignal() },
   beforeEvents: signals()
 };
@@ -101,11 +104,12 @@ function mockPlayer(name) {
   return { isValid: true, name, xuid: "X" + name, id: "id-" + name, typeId: "minecraft:player", playerPermissionLevel: 1, location: { x: 0, y: 64, z: 0 }, dimension: world.getDimension("minecraft:overworld"), _messages: [], sendMessage(m) { this._messages.push(String(m)); }, hasTag() { return false; }, getTags() { return []; }, addTag() {}, removeTag() {}, playSound() {}, teleport() {} };
 }
 function seedClan(clanKey, clan, players) {
+  system._flushIntervals();
   store.set(DB_KEY, JSON.stringify({ [clanKey]: clan }));
   for (const p of players) store.set(k("clans_addon", p, "clan_key"), clanKey);
   world._players = players;
 }
-function readClan(clanKey) { return JSON.parse(store.get(DB_KEY) || "{}")[clanKey]; }
+function readClan(clanKey) { system._flushIntervals(); return JSON.parse(store.get(DB_KEY) || "{}")[clanKey]; }
 function clanCmd(p, sub) { commands["s:clan"]({ sourceEntity: p }, sub); }
 function placeBlock(p, typeId, pos) { world.afterEvents.playerPlaceBlock.emit({ player: p, block: { ...pos }, dimension: { id: "minecraft:overworld" } }); }
 function breakBlock(p, typeId, pos) { world.afterEvents.playerBreakBlock.emit({ player: p, block: { ...pos }, dimension: { id: "minecraft:overworld" }, brokenBlockPermutation: { type: { id: typeId } } }); }

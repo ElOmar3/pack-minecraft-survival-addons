@@ -52,9 +52,18 @@ WORLD_DIR="$TARGET_BDS/worlds/$LEVEL_NAME"
 BP_TARGET_DIR="$TARGET_BDS/behavior_packs"
 RP_TARGET_DIR="$TARGET_BDS/resource_packs"
 
+BP_COUNT=0
+if [[ -d "$SCRIPT_DIR/behavior_packs" ]]; then
+    for BP_DIR in "$SCRIPT_DIR/behavior_packs/"*; do
+        if [[ -d "$BP_DIR" ]]; then
+            BP_COUNT=$((BP_COUNT + 1))
+        fi
+    done
+fi
+
 echo "-> Directorio BDS: $TARGET_BDS"
 echo "-> Mundo activo detectado: $LEVEL_NAME ($WORLD_DIR)"
-echo "-> Copiando 26 Behavior Packs a: $BP_TARGET_DIR..."
+echo "-> Copiando $BP_COUNT Behavior Packs a: $BP_TARGET_DIR..."
 
 mkdir -p "$BP_TARGET_DIR"
 mkdir -p "$RP_TARGET_DIR"
@@ -135,7 +144,7 @@ echo ""
 echo "================================================================="
 echo "   ¡INSTALACIÓN COMPLETADA CON ÉXITO!                            "
 echo "================================================================="
-echo "Total de addons instalados: 26 behavior packs, $RP_COUNT resource packs."
+echo "Total de addons instalados: $BP_COUNT behavior packs, $RP_COUNT resource packs."
 echo "Persistencia activa: Puente SQLite V3 (Modo WAL anti-corrupción)."
 echo ""
 echo "Para iniciar el servidor con protección SQLite y cero pérdida de datos:"

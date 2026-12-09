@@ -750,7 +750,8 @@ function registerCustomCommands() {
           });
         }
       } else if (LEGACY_MODERATION_MODE === "SHADOWED") {
-        for (const name of ["desvetar", "unban", "dessilenciar", "unmute"]) {
+        // s:desvetar es propiedad exclusiva de fcx_limited_admin (evita colisión de comando custom)
+        for (const name of ["unban", "dessilenciar", "unmute"]) {
           register({
             name: `${COMMAND_NAMESPACE}:${name}`,
             description: `Redirección FCX para ${name}`,
