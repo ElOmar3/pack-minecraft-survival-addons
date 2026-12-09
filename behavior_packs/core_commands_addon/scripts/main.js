@@ -235,6 +235,18 @@ try {
 console.warn("[Core Commands] Addon cargado.");
 
 const COMMAND_NAMESPACE = "s";
+const CHRISTMAS_EVENT_ENABLED = true;
+
+function openChristmasMenu(player) {
+  if (!CHRISTMAS_EVENT_ENABLED || !Boolean(player?.isValid)) return;
+  try {
+    player.runCommand("scriptevent navidad:open_menu");
+  } catch (e) {
+    try {
+      system.sendScriptEvent("navidad:open_menu", String(player.id || player.name));
+    } catch (e2) {}
+  }
+}
 
 function commandOk(message) {
   return {
@@ -353,6 +365,11 @@ function handleCommand(sender, rawMessage) {
   if (message === "help" || message === "ayuda") {
     sendHelp(sender);
     return commandOk("Comandos enviados.");
+  }
+
+  if (CHRISTMAS_EVENT_ENABLED && message === "navidad") {
+    system.run(() => openChristmasMenu(sender));
+    return commandOk("Abriendo Hub Navideño.");
   }
 
   return commandError("Comando no reconocido.");
@@ -592,6 +609,7 @@ const ALL_COMMANDS = [
   { name: "/s:trabajos", desc: "Oficios con pasivas (Treecapitator, auto-replant, doble mena) y cuotas", cmd: "s:trabajos", cat: "Economía" },
   { name: "/s:misiones", desc: "Misiones personales y meta comunitaria con Booster Global", cmd: "s:misiones", cat: "Economía" },
   { name: "/s:expedicion", desc: "Consulta el Guardián y reclama recompensas", cmd: "s:expedicion", cat: "Eventos" },
+  ...(CHRISTMAS_EVENT_ENABLED ? [{ name: "/s:navidad", desc: "Abre el Hub del Evento Navideño", form: openChristmasMenu, cat: "Eventos" }] : []),
   { name: "/s:titulos", desc: "Tienda y gestor de títulos cosméticos", cmd: "s:titulos", cat: "Economía" },
   { name: "/s:rankup", desc: "Asciende en el escalafón de supervivencia con tiempo y dinero", cmd: "s:rankup", cat: "Economía" },
   { name: "/s:casino", desc: "Minijuegos: Cara o Cruz, Blackjack 21, Ruleta y Slots", cmd: "s:casino", cat: "Economía" },
@@ -685,31 +703,39 @@ function openMainMenu(player) {
   const isOp = isPlayerOp(player);
   const form = new ActionFormData()
     .title("§e🧭 MENÚ PRINCIPAL §r")
-    .body("§7Selecciona un servicio de la comunidad:")
-    .button("🚀 Movimiento y Viajes\n§8/s:casa, /s:aparicion, /s:rtp...")
-    .button("💰 Dinero y Economía\n§8/s:dinero, tienda, trabajos...")
-    .button("🤝 Comercio y Subastas\n§8/s:subastas, /s:comerciar...")
-    .button("🛡️ Terrenos y Protecciones\n§8/s:proteger, /s:zonas...")
-    .button("⚔️ Clanes y Coliseo\n§8/s:clan, duelos...")
-    .button("⚙️ Utilidades y Reglas\n§8/s:tumba, reglas, guías...")
-    .button("🔍 Buscar Comandos\n§8Buscador integrado");
+    .body("§7Selecciona un servicio de la comunidad:");
+  const actions = [];
+
+  if (CHRISTMAS_EVENT_ENABLED) {
+    form.button("§c§lNavidad §7(/s:navidad)\n§8Adviento, Tienda y Airdrops");
+    actions.push(() => openChristmasMenu(player));
+  }
+
+  form.button("🚀 Movimiento y Viajes\n§8/s:casa, /s:aparicion, /s:rtp...");
+  actions.push(() => openTravelMenu(player));
+  form.button("💰 Dinero y Economía\n§8/s:dinero, tienda, trabajos...");
+  actions.push(() => openMoneyMenu(player));
+  form.button("🤝 Comercio y Subastas\n§8/s:subastas, /s:comerciar...");
+  actions.push(() => openTradeMenu(player));
+  form.button("🛡️ Terrenos y Protecciones\n§8/s:proteger, /s:zonas...");
+  actions.push(() => openClaimMenu(player));
+  form.button("⚔️ Clanes y Coliseo\n§8/s:clan, duelos...");
+  actions.push(() => openClansMenu(player));
+  form.button("⚙️ Utilidades y Reglas\n§8/s:tumba, reglas, guías...");
+  actions.push(() => openUtilsMenu(player));
+  form.button("🔍 Buscar Comandos\n§8Buscador integrado");
+  actions.push(() => openSearchForm(player));
 
   if (isOp) {
     form.button("👑 Panel de Administración\n§8Herramientas OP");
+    actions.push(() => openAdminMenu(player));
   }
   form.button("❌ Cerrar");
 
   safeOpenForm(player, form, (response) => {
     const idx = response.selection;
-    if (idx === undefined) return;
-    if (idx === 0) openTravelMenu(player);
-    else if (idx === 1) openMoneyMenu(player);
-    else if (idx === 2) openTradeMenu(player);
-    else if (idx === 3) openClaimMenu(player);
-    else if (idx === 4) openClansMenu(player);
-    else if (idx === 5) openUtilsMenu(player);
-    else if (idx === 6) openSearchForm(player);
-    else if (isOp && idx === 7) openAdminMenu(player);
+    if (idx === undefined || idx < 0 || idx >= actions.length) return;
+    actions[idx]();
   }, undefined);
 }
 

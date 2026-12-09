@@ -212,8 +212,11 @@ const ADMIN_PERMISSION =
   CommandPermissionLevel.Any;
 
 const PREFIX = "§b§l[§3Crates§b§l]§r";
+const CHRISTMAS_EVENT_ENABLED = true;
 const KEY_NAME = "§e§lLlave de Crate Imperial";
 const KEY_LORE = ["§7Úsala en el cofre del Spawn", "§7para obtener recompensas legendarias."];
+const NAVIDAD_KEY_NAME = "§c§lLlave de Crate Navideño";
+const NAVIDAD_KEY_LORE = ["§7Úsala en el cofre del Spawn", "§7para obtener recompensas navideñas."];
 const KEY_ID_LORE_PREFIX = "§8ID:";
 const USED_KEY_PREFIX = "crates_used_key_";
 const CRATE_REWARD_MARKER = "§8Recompensa de crate - no vendible al NPC";
@@ -221,25 +224,38 @@ const MAX_OPERATIONAL_BALANCE = 100000000;
 const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
 const activeCrateOpenings = new Set();
 
-function createCrateKey() {
+function createCrateKey(crateType = "imperial") {
+  const isNavidad = CHRISTMAS_EVENT_ENABLED && crateType === "navidad";
   const key = new ItemStack("minecraft:tripwire_hook", 1);
   const keyId = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-  key.nameTag = KEY_NAME;
-  key.setLore([...KEY_LORE, `${KEY_ID_LORE_PREFIX}${keyId}`]);
+  key.nameTag = isNavidad ? NAVIDAD_KEY_NAME : KEY_NAME;
+  key.setLore([...(isNavidad ? NAVIDAD_KEY_LORE : KEY_LORE), `${KEY_ID_LORE_PREFIX}${keyId}`]);
   return key;
 }
 
-function getValidKeyId(item) {
+function getValidKeyInfo(item) {
   try {
-    if (!item || item.typeId !== "minecraft:tripwire_hook" || item.nameTag !== KEY_NAME) return "";
+    if (!item || item.typeId !== "minecraft:tripwire_hook") return null;
     const lore = item.getLore?.() ?? [];
-    if (lore.length !== KEY_LORE.length + 1 || JSON.stringify(lore.slice(0, KEY_LORE.length)) !== JSON.stringify(KEY_LORE)) return "";
-    const keyId = String(lore[KEY_LORE.length] || "").slice(KEY_ID_LORE_PREFIX.length);
-    return /^k[a-z0-9]{12,40}$/.test(keyId) ? keyId : "";
+    if (item.nameTag === KEY_NAME) {
+      if (lore.length !== KEY_LORE.length + 1 || JSON.stringify(lore.slice(0, KEY_LORE.length)) !== JSON.stringify(KEY_LORE)) return null;
+      const keyId = String(lore[KEY_LORE.length] || "").slice(KEY_ID_LORE_PREFIX.length);
+      return /^k[a-z0-9]{12,40}$/.test(keyId) ? { keyId, crateType: "imperial" } : null;
+    }
+    if (CHRISTMAS_EVENT_ENABLED && item.nameTag === NAVIDAD_KEY_NAME) {
+      if (lore.length !== NAVIDAD_KEY_LORE.length + 1 || JSON.stringify(lore.slice(0, NAVIDAD_KEY_LORE.length)) !== JSON.stringify(NAVIDAD_KEY_LORE)) return null;
+      const keyId = String(lore[NAVIDAD_KEY_LORE.length] || "").slice(KEY_ID_LORE_PREFIX.length);
+      return /^k[a-z0-9]{12,40}$/.test(keyId) ? { keyId, crateType: "navidad" } : null;
+    }
+    return null;
   } catch (e) {
     ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "key_validation", category: "runtime" });
-    return "";
+    return null;
   }
+}
+
+function getValidKeyId(item) {
+  return getValidKeyInfo(item)?.keyId || "";
 }
 
 // Historial de llaves canjadas con TTL: cada llave consumida dejaba un registro
@@ -742,14 +758,27 @@ const REWARDS = [
   }
 ];
 
-function selectRandomReward() {
-  const totalWeight = REWARDS.reduce((sum, r) => sum + r.weight, 0);
+const NAVIDAD_REWARDS = [
+  { type: "item", label: "§c§l1x Gorro de Santa 3D", weight: 12, getItem: () => new ItemStack("fcx:santa_hat", 1) },
+  { type: "item", label: "§61x Caja de Regalo Sorpresa", weight: 16, getItem: () => new ItemStack("fcx:christmas_gift_item", 1) },
+  { type: "item", label: "§f6x Bastones de Caramelo", weight: 16, getItem: () => new ItemStack("fcx:candy_cane", 6) },
+  { type: "item", label: "§e6x Galletas Navideñas", weight: 16, getItem: () => new ItemStack("fcx:christmas_cookie", 6) },
+  { type: "item", label: "§b5x Diamantes", weight: 12, getItem: () => new ItemStack("minecraft:diamond", 5) },
+  { type: "item", label: "§a10x Esmeraldas", weight: 10, getItem: () => new ItemStack("minecraft:emerald", 10) },
+  { type: "item", label: "§63x Manzana Dorada", weight: 8, getItem: () => new ItemStack("minecraft:golden_apple", 3) },
+  { type: "item", label: "§e1x Tótem de Inmortalidad", weight: 5, getItem: () => new ItemStack("minecraft:totem_of_undying", 1) },
+  { type: "item", label: "§d1x Fragmento de Netherite", weight: 5, getItem: () => new ItemStack("minecraft:netherite_scrap", 1) }
+];
+
+function selectRandomReward(crateType = "imperial") {
+  const pool = CHRISTMAS_EVENT_ENABLED && crateType === "navidad" ? NAVIDAD_REWARDS : REWARDS;
+  const totalWeight = pool.reduce((sum, r) => sum + r.weight, 0);
   let rand = Math.random() * totalWeight;
-  for (let r of REWARDS) {
+  for (let r of pool) {
     if (rand < r.weight) return r;
     rand -= r.weight;
   }
-  return REWARDS[0];
+  return pool[0];
 }
 
 // Dar premio al jugador
@@ -783,7 +812,7 @@ function deliverReward(player, reward) {
 }
 
 // Animación de Apertura
-function triggerCrateOpening(player, blockLoc, dimension, onComplete) {
+function triggerCrateOpening(player, blockLoc, dimension, onComplete, crateType = "imperial") {
   let tick = 0;
   const totalTicks = 8;
 
@@ -808,7 +837,7 @@ function triggerCrateOpening(player, blockLoc, dimension, onComplete) {
     } else {
       try {
         // Revelar premio
-        const reward = selectRandomReward();
+        const reward = selectRandomReward(crateType);
         const delivery = deliverReward(player, reward);
         const deliveredOk = typeof delivery === "object" ? Boolean(delivery?.ok) : Boolean(delivery);
         if (!deliveredOk) throw new Error("No se pudo confirmar la entrega de la recompensa.");
@@ -820,12 +849,13 @@ function triggerCrateOpening(player, blockLoc, dimension, onComplete) {
       } catch (e) { ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 
       // Abrir UI
+        const isNavidad = CHRISTMAS_EVENT_ENABLED && crateType === "navidad";
         const deliveryNote = droppedOnGround
           ? "§eTu inventario estaba lleno; el premio cayó al suelo junto a ti."
           : "§7El premio ha sido entregado en tu cuenta o inventario.";
         const form = new ActionFormData()
-        .title("🔑 Caja Imperial Abierta 🔑")
-        .body(`¡Felicidades!\n\nHas abierto la Caja de Botín Imperial y has obtenido:\n\n⭐  ${reward.label}  ⭐\n\n${deliveryNote}`)
+        .title(isNavidad ? "§c§lCofre Navideño Abierto" : "🔑 Caja Imperial Abierta 🔑")
+        .body(`¡Felicidades!\n\nHas abierto ${isNavidad ? "el Cofre Navideño" : "la Caja de Botín Imperial"} y has obtenido:\n\n⭐  ${reward.label}  ⭐\n\n${deliveryNote}`)
         .button("Cerrar");
 
         safeOpenForm(player, form, () => {});
@@ -865,11 +895,16 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
     const equip = player.getComponent("minecraft:equippable");
     const itemInHand = equip ? equip.getEquipment(EquipmentSlot.Mainhand) : undefined;
 
-    const keyId = getValidKeyId(itemInHand);
+    const keyInfo = getValidKeyInfo(itemInHand);
+    const keyId = keyInfo?.keyId || "";
+    const crateType = keyInfo?.crateType || "imperial";
 
     if (!keyId) {
       activeCrateOpenings.delete(playerKey);
-      player.sendMessage(`${PREFIX} §cSe requiere una §e§lLlave de Crate Imperial§c para abrir este cofre.`);
+      const keyHint = CHRISTMAS_EVENT_ENABLED
+        ? `${PREFIX} §cSe requiere una §e§lLlave de Crate Imperial §co §c§lLlave de Crate Navideño §cpara abrir este cofre.`
+        : `${PREFIX} §cSe requiere una §e§lLlave de Crate Imperial§c para abrir este cofre.`;
+      player.sendMessage(keyHint);
       try {
         player.runCommand(`playsound note.bass @s ~ ~ ~ 0.8 0.5`);
       } catch (e) { ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
@@ -905,6 +940,39 @@ world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
       return;
     }
 
-    triggerCrateOpening(player, block.location, block.dimension, () => activeCrateOpenings.delete(playerKey));
+    triggerCrateOpening(player, block.location, block.dimension, () => activeCrateOpenings.delete(playerKey), crateType);
   });
 });
+
+// Hook reversible de evento navideño: entrega oficial de Llave Navideña con ID único anti-dupeo
+try {
+  const signal = system?.afterEvents?.scriptEventReceive;
+  if (signal && typeof signal.subscribe === "function") {
+    signal.subscribe((event) => {
+      if (!CHRISTMAS_EVENT_ENABLED || !event || event.id !== "crates:give_navidad_key") return;
+      if (event.sourceEntity && event.sourceEntity.typeId === "minecraft:player") return;
+      const token = String(event.message || "").trim();
+      if (!token) return;
+      const tokenLower = token.toLowerCase();
+      system.run(() => {
+        try {
+          const targetPlayer = world.getAllPlayers().find(
+            (p) => Boolean(p?.isValid) && (String(p.id) === token || p.name.toLowerCase() === tokenLower)
+          );
+          if (!targetPlayer) return;
+          const inv = targetPlayer.getComponent("minecraft:inventory")?.container;
+          const keyStack = createCrateKey("navidad");
+          if (inv) {
+            const leftover = inv.addItem(keyStack);
+            if (leftover) targetPlayer.dimension.spawnItem(leftover, targetPlayer.location);
+          } else {
+            targetPlayer.dimension.spawnItem(keyStack, targetPlayer.location);
+          }
+          targetPlayer.sendMessage(`${PREFIX} §a¡Has recibido §c§l1x Llave de Crate Navideño§a!`);
+        } catch (e) {
+          ErrorReporter.report(e, { addonId: "crates_addon", moduleId: "main.js", operation: "give_navidad_key", category: "runtime" });
+        }
+      });
+    });
+  }
+} catch (e) {}

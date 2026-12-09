@@ -206,6 +206,7 @@ system.runTimeout(() => {
 console.warn("Home, Spawn y TPA Addon iniciado.");
 system.runTimeout(() => { try { const entries = [].map((id) => { const value = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", id); return { id, size: typeof value === "string" ? value.length : value === undefined ? 0 : String(value).length }; }).sort((a, b) => b.size - a.size); console.warn(`[DP_AUDIT_HOME_V1] total_chars=${entries.reduce((sum, entry) => sum + entry.size, 0)} largest=${JSON.stringify(entries.slice(0, 12))}`); } catch (e) { console.warn(`[DP_AUDIT_HOME_V1] failed=${String(e?.message || e)}`); } }, 100);
 const COMMAND_NAMESPACE = "s";
+const CHRISTMAS_EVENT_ENABLED = true;
 const EXTRA_HOMES_SHARED_OBJECTIVE = "extra_homes_shared";
 
 function getSharedExtraHomes(player) {
@@ -1354,6 +1355,9 @@ try {
             player.sendMessage(`§7Tu Dinero actual: §a$${bal}`);
             player.sendMessage("§7Escribe §b/s:guias §7para abrir el tutorial visual interactivo.");
             player.sendMessage("§7Lee y acepta las normas de convivencia con §b/s:reglas§7.");
+            if (CHRISTMAS_EVENT_ENABLED && event.initialSpawn) {
+              player.sendMessage("§c§l[Navidad] §f¡El Evento Navideño está activo! Usa §e/s:navidad §fpara abrir tu Calendario de Adviento y la Tienda.");
+            }
             player.sendMessage("§e==================================");
           }
 
@@ -2250,10 +2254,14 @@ try {
 
     if (target.hasTag("npc_interactivo")) {
       const nameTag = target.nameTag || "";
-      
+      const nameLower = nameTag.toLowerCase();
+      const hasSantaTag = CHRISTMAS_EVENT_ENABLED && (target.getTags?.() || []).some((t) => String(t).toLowerCase().includes("santa"));
+
       system.run(() => {
         try {
-          if (nameTag.includes("Tienda")) {
+          if (CHRISTMAS_EVENT_ENABLED && (nameLower.includes("santa") || hasSantaTag)) {
+            player.runCommand("scriptevent navidad:open_menu");
+          } else if (nameTag.includes("Tienda")) {
             player.runCommand("scriptevent ! shop");
           } else if (nameTag.includes("Casino")) {
             player.runCommand("scriptevent ! casino");

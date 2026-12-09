@@ -203,6 +203,7 @@ system.runTimeout(() => {
 // === FIN PERSISTENCIA SQLITE PUENTE V3 ===
 console.warn("Lag Cleaner Addon iniciado.");
 const COMMAND_NAMESPACE = "s";
+const CHRISTMAS_EVENT_ENABLED = true;
 const ADMIN_PERMISSION =
   CommandPermissionLevel.GameDirectors ??
   CommandPermissionLevel.Admin ??
@@ -233,7 +234,8 @@ const VALUABLE_ITEM_IDS = new Set([
   "minecraft:diamond", "minecraft:netherite_ingot", "minecraft:netherite_scrap", "minecraft:ancient_debris",
   "minecraft:elytra", "minecraft:totem_of_undying", "minecraft:nether_star", "minecraft:beacon",
   "minecraft:enchanted_golden_apple", "minecraft:dragon_egg", "minecraft:trident", "minecraft:mace",
-  "minecraft:heavy_core", "minecraft:enchanted_book"
+  "minecraft:heavy_core", "minecraft:enchanted_book",
+  ...(CHRISTMAS_EVENT_ENABLED ? ["fcx:santa_hat", "fcx:christmas_gift_item", "fcx:candy_cane", "fcx:christmas_cookie"] : [])
 ]);
 
 const HOSTILE_MOBS = new Set([
@@ -270,6 +272,7 @@ function isShulkerBoxItemEntity(entity) {
 
 function isProtectedEntity(entity) {
   try {
+    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift")) return true;
     if (String(entity?.nameTag || "").trim()) return true;
     const tameable = entity?.getComponent?.("minecraft:tameable");
     if (tameable?.isTamed === true) return true;
