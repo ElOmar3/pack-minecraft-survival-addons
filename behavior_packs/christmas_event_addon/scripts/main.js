@@ -219,12 +219,15 @@ const PREFIX = "§c§l[§fNavidad§c§l]§r";
 // Economía estacional aislada (nunca toca money ni emission_earned)
 const CANDY_CANES_OBJECTIVE = "candy_canes";
 const CANDY_CANES_DISPLAY = "§cBastones";
+const CANDY_EARNED_OBJECTIVE = "fcx_bastones_top";
+const CANDY_EARNED_DISPLAY = "§cBastones Ganados";
 const MAX_CANDY_CANES_BALANCE = 1000000;
 
 // Claves SQLite
 const ADVENT_KEY = "christmas_advent_v1";
 const SNOW_PREF_KEY = "christmas_snow_pref_v1";
 const COMBAT_DAILY_KEY = "christmas_combat_daily_v1";
+const CANDY_STATS_KEY = "christmas_candy_stats_v1";
 const AIRDROP_CONFIG_KEY = "christmas_airdrop_config_v1";
 const BOSS_CONFIG_KEY = "christmas_boss_config_v1";
 const MAILBOX_KEY = "christmas_mailbox_v1";
@@ -481,7 +484,7 @@ const santaNpcDebounceTicks = new Map();
 const menuOpenDebounceTicks = new Map();
 const adventClaimLocks = new Set();
 const giftItemOpenLocks = new Set();
-const claimingAirdropIds = new Set();
+const claimedGiftEntityIds = new Set();
 const activeJingleLocks = new Set();
 const mailboxSendCooldowns = new Map();
 const mailboxClaimLocks = new Set();
@@ -797,12 +800,160 @@ function setCandyCanes(player, value) {
   }
 }
 
-function addCandyCanes(player, delta) {
+function getCandyEarnedObjective() {
+  let obj = world.scoreboard.getObjective(CANDY_EARNED_OBJECTIVE);
+  if (!obj) {
+    try {
+      obj = world.scoreboard.addObjective(CANDY_EARNED_OBJECTIVE, CANDY_EARNED_DISPLAY);
+    } catch (e) {
+      obj = world.scoreboard.getObjective(CANDY_EARNED_OBJECTIVE);
+    }
+  }
+  return obj;
+}
+
+function syncCandyEarnedScoreboard(player, earnedValue) {
+  if (!isValidPlayer(player)) return;
+  const obj = getCandyEarnedObjective();
+  if (!obj) return;
+  const clamped = Math.max(0, Math.min(MAX_CANDY_CANES_BALANCE, Math.floor(Number(earnedValue) || 0)));
+  try {
+    const current = obj.getScore(player);
+    if (current === clamped) return;
+  } catch (e) {}
+  try {
+    obj.setScore(player, clamped);
+  } catch (e) {
+    try {
+      obj.setScore(player.name, clamped);
+    } catch (e2) {}
+  }
+}
+
+function getPlayerCandyStats(player, allowMigrate = true) {
+  if (!isValidPlayer(player)) return { name: "", earned: 0 };
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, player, CANDY_STATS_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__(raw, null);
+  if (parsed && typeof parsed === "object" && Number.isFinite(Number(parsed.earned))) {
+    const earned = Math.max(0, Math.min(MAX_CANDY_CANES_BALANCE, Math.floor(Number(parsed.earned))));
+    return { name: String(parsed.name || player.name), earned };
+  }
+  // Migración automática: si el jugador ya tiene saldo sin campo earned, inicializa earned con su saldo actual
+  const currentBal = getCandyCanes(player);
+  const migrated = { name: player.name, earned: currentBal };
+  const sqliteReady = typeof globalThis.__sqlite_is_ready_v3__ === "function"
+    ? globalThis.__sqlite_is_ready_v3__(ADDON_ID)
+    : true;
+  if (allowMigrate && sqliteReady) {
+    globalThis.__sqlite_set_prop_v2__(ADDON_ID, player, CANDY_STATS_KEY, JSON.stringify(migrated));
+  }
+  return migrated;
+}
+
+function recordCandyCanesEarned(player, delta) {
+  const amount = Math.floor(Number(delta) || 0);
+  if (amount <= 0 || !isValidPlayer(player)) return 0;
+  const stats = getPlayerCandyStats(player, false);
+  const nextEarned = Math.min(MAX_CANDY_CANES_BALANCE, stats.earned + amount);
+  const updated = { name: player.name, earned: nextEarned };
+  globalThis.__sqlite_set_prop_v2__(ADDON_ID, player, CANDY_STATS_KEY, JSON.stringify(updated));
+  syncCandyEarnedScoreboard(player, nextEarned);
+  return nextEarned;
+}
+
+function syncOnlinePlayersCandyEarned() {
+  try {
+    for (const player of world.getAllPlayers()) {
+      if (!isValidPlayer(player)) continue;
+      const stats = getPlayerCandyStats(player, true);
+      syncCandyEarnedScoreboard(player, stats.earned);
+    }
+  } catch (e) {}
+}
+
+function getCandyEarnedLeaderboard() {
+  const byKey = new Map();
+  try {
+    const addonStore = globalThis.__sqlite_store_v2__?.get(ADDON_ID);
+    if (addonStore && typeof addonStore.entries === "function") {
+      for (const [ownerKey, props] of addonStore.entries()) {
+        if (!ownerKey || ownerKey === "world" || !props) continue;
+        const raw = props[CANDY_STATS_KEY];
+        if (raw === undefined) continue;
+        const parsed = globalThis.__sqlite_read_json_v3__(raw, null);
+        if (!parsed || typeof parsed !== "object") continue;
+        const earned = Math.max(0, Math.min(MAX_CANDY_CANES_BALANCE, Math.floor(Number(parsed.earned) || 0)));
+        const displayName = String(parsed.name || ownerKey).trim();
+        if (!displayName) continue;
+        byKey.set(String(ownerKey).toLowerCase(), { name: displayName, earned });
+      }
+    }
+  } catch (e) {}
+
+  for (const player of world.getAllPlayers()) {
+    if (!isValidPlayer(player)) continue;
+    const stats = getPlayerCandyStats(player, true);
+    syncCandyEarnedScoreboard(player, stats.earned);
+    byKey.set(player.name.toLowerCase(), { name: player.name, earned: stats.earned });
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (b.earned !== a.earned) return b.earned - a.earned;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function openCandyEarnedRankingMenu(player) {
+  if (!isValidPlayer(player)) return;
+  const leaderboard = getCandyEarnedLeaderboard();
+  const top10 = leaderboard.slice(0, 10);
+  const myKey = player.name.toLowerCase();
+  const myIdx = leaderboard.findIndex((e) => e.name.toLowerCase() === myKey);
+  const myStats = getPlayerCandyStats(player, true);
+  const myBalance = getCandyCanes(player);
+
+  const lines = [
+    "§c❄ §e§lTOP 10 BASTONES GANADOS §a❄",
+    "§7Acumulado histórico de la temporada (no baja al comprar).",
+    "",
+  ];
+
+  if (top10.length === 0) {
+    lines.push("§7Aún no hay jugadores registrados en el ranking.");
+  } else {
+    for (let i = 0; i < top10.length; i++) {
+      const entry = top10[i];
+      const rank = i + 1;
+      const medal = rank === 1 ? "§e★" : rank === 2 ? "§7★" : rank === 3 ? "§6★" : "§a•";
+      const isMe = entry.name.toLowerCase() === myKey;
+      const nameColor = isMe ? "§b§l" : rank <= 3 ? "§f" : "§7";
+      lines.push(`${medal} §8#${rank} ${nameColor}${entry.name} §8» §c${entry.earned} §7bastones`);
+    }
+  }
+
+  lines.push("");
+  const rankLabel = myIdx >= 0 ? `#${myIdx + 1} de ${leaderboard.length}` : "Sin puesto";
+  lines.push(`§fTu puesto: §e${rankLabel}`);
+  lines.push(`§fGanados totales: §c§l${myStats.earned} §8| §fSaldo actual: §a${myBalance}`);
+
+  const form = new ActionFormData()
+    .title("§c§lTop Bastones Ganados")
+    .body(lines.join("\n"))
+    .button("§7Volver al Hub");
+
+  safeOpenForm(form, player, () => openChristmasHub(player), () => openChristmasHub(player));
+}
+
+function addCandyCanes(player, delta, trackEarned = true) {
   const amount = Math.floor(Number(delta) || 0);
   if (amount <= 0 || !isValidPlayer(player)) return false;
   const current = getCandyCanes(player);
   const next = Math.min(MAX_CANDY_CANES_BALANCE, current + amount);
-  return setCandyCanes(player, next);
+  const ok = setCandyCanes(player, next);
+  if (ok && trackEarned) {
+    recordCandyCanesEarned(player, amount);
+  }
+  return ok;
 }
 
 function spendCandyCanes(player, cost) {
@@ -1334,7 +1485,7 @@ function buyShopItem(player, label, cost, deliverFn, minSlots = 1) {
   }
   const delivery = deliverFn();
   if (!delivery || !delivery.ok) {
-    addCandyCanes(player, cost); // rollback seguro
+    addCandyCanes(player, cost, false); // rollback seguro (no cuenta como ganado)
     player.sendMessage(`${PREFIX} §cError entregando §f${label}§c. Se devolvieron tus Bastones.`);
     return;
   }
@@ -2380,8 +2531,14 @@ world.afterEvents.entityHitEntity.subscribe((event) => {
     const damager = event?.damagingEntity;
     const hit = event?.hitEntity;
     if (!damager || damager.typeId !== "minecraft:player") return;
-    if (!hit || !hit.isValid || hit.typeId !== ENTITY_PINATA) return;
-    system.run(() => handlePinataHit(damager, hit));
+    if (!hit || !hit.isValid) return;
+    if (hit.typeId === ENTITY_GIFT) {
+      system.run(() => claimAirdropEntity(damager, hit));
+      return;
+    }
+    if (hit.typeId === ENTITY_PINATA) {
+      system.run(() => handlePinataHit(damager, hit));
+    }
   } catch (e) {}
 });
 
@@ -2575,9 +2732,10 @@ function spawnSantaAirdrop(preferredAnchor = null, triggeredBy = "automático") 
 
 function claimAirdropEntity(player, target) {
   if (!isValidPlayer(player) || !target || !target.isValid) return;
+  if (target.typeId !== ENTITY_GIFT) return;
   const entityId = target.id;
-  if (!entityId || claimingAirdropIds.has(entityId)) return;
-  claimingAirdropIds.add(entityId);
+  if (!entityId || claimedGiftEntityIds.has(entityId)) return;
+  claimedGiftEntityIds.add(entityId);
 
   try {
     const loc = { x: target.location.x, y: target.location.y, z: target.location.z };
@@ -2610,7 +2768,7 @@ function claimAirdropEntity(player, target) {
       bonusLabel = " + §b4x Diamantes";
     }
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       spawnParticleSafe(dim, "minecraft:villager_happy", {
         x: loc.x + (Math.random() - 0.5) * 1.6,
         y: loc.y + 0.6 + Math.random() * 1.2,
@@ -2627,7 +2785,7 @@ function claimAirdropEntity(player, target) {
     }
     world.sendMessage(`${PREFIX} §e${player.name} §fencontró y abrió un §cRegalo de Santa§f.`);
   } finally {
-    system.runTimeout(() => claimingAirdropIds.delete(entityId), 20);
+    system.runTimeout(() => claimedGiftEntityIds.delete(entityId), 60);
   }
 }
 
@@ -4000,7 +4158,10 @@ function rehydrateOnlineSnowModes() {
 
 // Re-hidratación automática tras /reload para jugadores ya conectados
 for (const delayTick of [10, 40, 100, 210]) {
-  system.runTimeout(() => rehydrateOnlineSnowModes(), delayTick);
+  system.runTimeout(() => {
+    rehydrateOnlineSnowModes();
+    syncOnlinePlayersCandyEarned();
+  }, delayTick);
 }
 
 function getSnowModeLabel(mode) {
@@ -4486,6 +4647,7 @@ function openChristmasHub(player) {
     .button(`§cTienda de Bastones\n§7Saldo: §f${balance} Bastones`)
     .button(`§dAmigo Secreto / Buzón\n${mailboxSub}`)
     .button(`§6Eventos: Airdrops y Jefe\n${eventsSub}`)
+    .button(`§eTop Bastones Ganados\n§7Ranking histórico de la temporada`)
     .button(`§bNieve Ambiental: ${getSnowModeLabel(snowMode)}\n§7Clic para cambiar (OFF / Eventos / Global)`);
 
   if (isAdmin) {
@@ -4504,6 +4666,8 @@ function openChristmasHub(player) {
     } else if (idx === 3) {
       openAirdropStatusMenu(player);
     } else if (idx === 4) {
+      openCandyEarnedRankingMenu(player);
+    } else if (idx === 5) {
       const nextMode = snowMode === "events" ? "global" : snowMode === "global" ? "off" : "events";
       const applied = setSnowModeForPlayer(player, nextMode);
       if (applied === "global") {
@@ -4520,7 +4684,7 @@ function openChristmasHub(player) {
       }
       menuOpenDebounceTicks.delete(key);
       openChristmasHub(player);
-    } else if (isAdmin && idx === 5) {
+    } else if (isAdmin && idx === 6) {
       openChristmasAdminMenu(player);
     }
   });
@@ -4635,18 +4799,19 @@ function showChristmasWelcome(player, isPreview = false) {
   }
 
   try {
-    player.onScreenDisplay.setTitle(`§c§l❄ §f§lBienvenido a §e§l${SERVER_BRAND_NAME} §a§l❄`, {
-      subtitle: "§b✦ §fEdición Navideña §7• §aAbre §e/s:navidad §b✦",
-      fadeInDuration: 15,
-      stayDuration: 75,
-      fadeOutDuration: 20,
+    player.onScreenDisplay.setTitle("§c❄ §e§lLANIATEK §a❄", {
+      subtitle: `§fBienvenido a §e${SERVER_BRAND_NAME} §7• §aNavidad`,
+      fadeInDuration: 12,
+      stayDuration: 70,
+      fadeOutDuration: 18,
     });
   } catch (e) {}
 
-  player.sendMessage("§c§l❄§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§a§l❄");
-  player.sendMessage(`§f¡Felices Fiestas en §e§l${SERVER_BRAND_NAME}§f, §b${player.name}§f! Que disfrutes el evento.`);
-  player.sendMessage("§7Usa §e/s:navidad §7(Adviento, Tienda, Amigo Secreto, Jefes y Pirotecnia) y §a/s:shop§7.");
-  player.sendMessage("§c§l❄§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§c§l═§a§l═§f§l═§e§l═§a§l❄");
+  const bannerLine = "§c━§f━§a━§c━§f━§a━§c━§f━§a━§c━§f━§a━§c━§f━§a━§c━§f━§a━";
+  player.sendMessage(bannerLine);
+  player.sendMessage(`§a❄ §fBienvenido a §e§l${SERVER_BRAND_NAME} §c❄`);
+  player.sendMessage("§7Usa §e/s:navidad §7(eventos) y §e/s:shop §7(tienda)");
+  player.sendMessage(bannerLine);
 
   const pending = getMailbox(player.name);
   if (pending.length > 0) {
@@ -4683,6 +4848,8 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     const player = event?.player;
     if (!isValidPlayer(player)) return;
     registerKnownPlayer(player.name);
+    const stats = getPlayerCandyStats(player, true);
+    syncCandyEarnedScoreboard(player, stats.earned);
     if (!event.initialSpawn) return;
 
     system.runTimeout(() => {

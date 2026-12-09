@@ -112,7 +112,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - `tools/generate-christmas-decor-pack2.py`: genera 6 bloques decorativos 3D adicionales (`christmas_fireplace`, `christmas_sleigh`, `santa_mailbox` interactivo, `posada_table`, `snow_globe`, `star_of_bethlehem`), 5 ítems interactivos (`christmas_bell`, `frost_snowball`, `confetti_cannon`, `snow_wand`, `christmas_music_box`), partícula `fcx:confetti_burst`, 9 recetas de crafteo y traducciones.
 
 ### Behavior Pack (`behavior_packs/christmas_event_addon/`)
-- **Economía aislada:** scoreboard `candy_canes` independiente de `money` y `emission_earned`, con tope diario anti-granjas AFK (`150`/día) en drops de combate.
+- **Economía aislada:** scoreboard `candy_canes` independiente de `money` y `emission_earned`, con tope diario anti-granjas AFK (`150`/día) en drops de combate, acumulado histórico `earned` en SQLite (`christmas_candy_stats_v1`) sincronizado al scoreboard `fcx_bastones_top` y vista Top 10 en `/s:navidad`.
 - **Hub Navideño (`/s:navidad`):** accesible vía comando custom, `scriptevent navidad:open_menu` o clic en `fcx:santa_npc`.
 - **Calendario de Adviento (24 días):** estado persistido en SQLite (`christmas_advent_v1`) con guardado atómico antes de entrega e hitos especiales (días 5, 10, 12, 15, 20 y 24).
 - **Tienda de Bastones:** compra de ítems navideños y Llave Navideña, más canje asimétrico de bastones físicos a saldo.
@@ -130,12 +130,13 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - `crates:give_navidad_key`: emite 1 Llave de Crate Navideño con ID único anti-dupeo desde `crates_addon` (debe dispararse server-side con `system.sendScriptEvent` pasando `player.id` o `player.name`).
 
 ### Cómo activar o desactivar la temporada (ej. en enero)
-1. **Apagar los 5 hooks reversibles** cambiando `const CHRISTMAS_EVENT_ENABLED = true;` a `false` en:
+1. **Apagar los 6 hooks reversibles** cambiando `const CHRISTMAS_EVENT_ENABLED = true;` a `false` en:
    - `behavior_packs/core_commands_addon/scripts/main.js` (botón y ruta `/s:navidad` en el menú principal).
    - `behavior_packs/home_spawn_addon/scripts/main.js` (delegación limpia de bienvenida al evento navideño en `initialSpawn` y enrutamiento de NPCs con `"santa"`).
    - `behavior_packs/crates_addon/scripts/main.js` (tipo de cofre/llave `"navidad"` y listener `crates:give_navidad_key`).
    - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` / `fcx:frost_golem_boss` / `fcx:krampus_boss` / `fcx:snow_colossus_boss` / `fcx:firework_prop` / `fcx:pinata_estrella` e ítems `fcx:*`).
    - `behavior_packs/shop_addon/scripts/main.js` (categoría `"Navidad"` solo compra con los 38 ítems/bloques/juguetes/pirotecnia 2.0/posada `fcx:*`).
+   - `behavior_packs/currency_addon/scripts/main.js` (sidebar navideño compacto alternando cada 12s entre `BANCA` y `BASTONES` vía `fcx_bastones_top`).
 2. **Retirar el BP y RP del mundo** (sin afectar al resto de los 26 addons):
    - Quitar la entrada de `christmas_event_addon` (`b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7`) de `world_config/world_behavior_packs.json`.
    - Quitar la entrada de `christmas_event_rp` (`d4e4083d-a51a-4e31-944d-287d76d882c7`) de `world_config/world_resource_packs.json`.

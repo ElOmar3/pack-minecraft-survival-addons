@@ -26,8 +26,16 @@
     },
     "components": {
       "minecraft:collision_box": {
-        "width": 0.85,
-        "height": 0.85
+        "width": 0.95,
+        "height": 1.05
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "interact_text": "Abrir Regalo",
+            "swing": true
+          }
+        ]
       },
       "minecraft:health": {
         "value": 20,

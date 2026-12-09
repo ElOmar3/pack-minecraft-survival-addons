@@ -695,6 +695,12 @@ function toggleLeaderboardPrivacy(player) {
   playBankSound(player, next ? "upgrade" : "error", next ? "§a👁️ Ahora estás OCULTO del Ranking" : "§a👁️ Ahora estás VISIBLE en el Ranking");
 }
 
+// Hook reversible del Evento Navideño (cambiar a false en enero para volver al sidebar clásico)
+const CHRISTMAS_EVENT_ENABLED = true;
+const CHRISTMAS_BASTONES_OBJECTIVE = "fcx_bastones_top";
+const CHRISTMAS_SIDEBAR_ROTATE_TICKS = 240; // 12 segundos
+let christmasSidebarView = "banca"; // "banca" | "bastones"
+
 let lastTopSidebarTitle = "";
 let lastTopSidebarSignature = "";
 let estimatedServerTickMs = 50;
@@ -875,73 +881,147 @@ function depositTaxRevenue(taxAmount) {
 }
 
 
+function formatSidebarName(rawName, maxLen = 13) {
+  const clean = String(rawName || "").trim();
+  if (!clean) return "Jugador";
+  if (clean.length <= maxLen) return clean;
+  return clean.slice(0, maxLen - 1) + "…";
+}
+
+function formatSidebarRankEntry(rankIndex, displayName, usedLabels) {
+  const medal = rankIndex === 0 ? "§e★ §f" : rankIndex === 1 ? "§7★ §f" : rankIndex === 2 ? "§6★ §f" : "§a• §7";
+  let label = `${medal}${displayName}`;
+  while (usedLabels.has(label)) {
+    label += " ";
+  }
+  usedLabels.add(label);
+  return label;
+}
+
 function refreshTopMoneySidebar() {
   try {
     const moneyObj = world.scoreboard.getObjective("money");
     if (!moneyObj) return;
     const allPlayers = world.getAllPlayers();
     const onlineCount = allPlayers.length;
+    const activeView = CHRISTMAS_EVENT_ENABLED ? christmasSidebarView : "banca";
+    const usedLabels = new Set();
+    let sidebarTitle = "";
+    const rows = [];
 
-    const registry = getGlobalAccountRegistry();
-    const playerMap = new Map();
+    if (activeView === "bastones") {
+      sidebarTitle = `§a❄ §c§lBASTONES §8| §b${onlineCount} ON §a❄`;
+      const bastonesObj = world.scoreboard.getObjective(CHRISTMAS_BASTONES_OBJECTIVE);
+      const bastonesMap = new Map();
 
-    const participants = moneyObj.getParticipants();
-    for (const p of participants) {
-      const name = String(p?.displayName || p?.id || "").trim();
-      if (!name || name === "commands.scoreboard.players.offlinePlayerName") continue;
-      const cash = moneyObj.getScore(p) ?? 0;
-      playerMap.set(name, { name, cash, savings: 0, participant: p });
-    }
+      if (bastonesObj) {
+        try {
+          for (const p of bastonesObj.getParticipants()) {
+            const name = String(p?.displayName || p?.id || "").trim();
+            if (!name || name === "commands.scoreboard.players.offlinePlayerName") continue;
+            const score = Math.max(0, Math.floor(Number(bastonesObj.getScore(p) ?? 0)));
+            bastonesMap.set(name.toLowerCase(), { name, score });
+          }
+        } catch (e) {}
 
-    for (const name of Object.keys(registry)) {
-      if (name === "commands.scoreboard.players.offlinePlayerName") continue;
-      const acc = registry[name];
-      const savings = acc.savings ?? 0;
-      const cash = acc.cash ?? 0;
-      if (playerMap.has(name)) {
-        playerMap.get(name).savings = savings;
-      } else {
-        playerMap.set(name, { name, cash, savings, participant: null });
+        for (const player of allPlayers) {
+          if (!player || !player.name) continue;
+          let score = 0;
+          try {
+            const s = bastonesObj.getScore(player);
+            score = Math.max(0, Math.floor(Number(s ?? 0)));
+          } catch (e) {
+            try {
+              score = Math.max(0, Math.floor(Number(bastonesObj.getScore(player.name) ?? 0)));
+            } catch (e2) {}
+          }
+          bastonesMap.set(player.name.toLowerCase(), { name: player.name, score });
+        }
       }
+
+      const topBastones = Array.from(bastonesMap.values())
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.name.localeCompare(b.name)))
+        .slice(0, 5);
+
+      if (topBastones.length === 0) {
+        rows.push({ label: "§7Sin datos aún", score: 0 });
+      } else {
+        for (let i = 0; i < topBastones.length; i++) {
+          const entry = topBastones[i];
+          const label = formatSidebarRankEntry(i, formatSidebarName(entry.name, 13), usedLabels);
+          rows.push({ label, score: entry.score });
+        }
+      }
+    } else {
+      sidebarTitle = CHRISTMAS_EVENT_ENABLED
+        ? `§c❄ §6§lBANCA §8| §a${onlineCount} ON §c❄`
+        : `§6§lBANCA §8| §a${onlineCount} ON`;
+
+      const registry = getGlobalAccountRegistry();
+      const playerMap = new Map();
+
+      const participants = moneyObj.getParticipants();
+      for (const p of participants) {
+        const name = String(p?.displayName || p?.id || "").trim();
+        if (!name || name === "commands.scoreboard.players.offlinePlayerName") continue;
+        const cash = moneyObj.getScore(p) ?? 0;
+        playerMap.set(name, { name, cash, savings: 0, participant: p });
+      }
+
+      for (const name of Object.keys(registry)) {
+        if (name === "commands.scoreboard.players.offlinePlayerName") continue;
+        const acc = registry[name];
+        const savings = acc.savings ?? 0;
+        const cash = acc.cash ?? 0;
+        if (playerMap.has(name)) {
+          playerMap.get(name).savings = savings;
+        } else {
+          playerMap.set(name, { name, cash, savings, participant: null });
+        }
+      }
+
+      for (const p of allPlayers) {
+        if (!p || !p.name) continue;
+        const name = p.name;
+        const cash = getScore(p);
+        const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", p, BANK_SAVINGS_PROPERTY) ?? 0);
+        playerMap.set(name, { name, cash, savings, participant: p });
+      }
+
+      // La sidebar representa a quienes están conectados. Las identidades
+      // persistidas de jugadores desconectados no tienen una entidad fiable y
+      // pueden mostrarse como "Anónimo"; por eso nunca entran al top.
+      const sortedList = [];
+      for (const player of allPlayers) {
+        const name = player.name;
+        const data = playerMap.get(name) || { cash: getScore(player), savings: 0 };
+        const totalAssets = Math.max(0, Math.floor((data.cash ?? 0) + (data.savings ?? 0)));
+        const isHidden = isPlayerHiddenFromLeaderboard(player);
+
+        sortedList.push({
+          name,
+          totalAssets,
+          isHidden,
+          participant: player
+        });
+      }
+
+      sortedList.sort((a, b) => b.totalAssets - a.totalAssets);
+      const top4 = sortedList.slice(0, 4);
+
+      for (let i = 0; i < top4.length; i++) {
+        const entry = top4[i];
+        const displayName = entry.isHidden ? "§7Anónimo" : formatSidebarName(entry.name, 13);
+        const label = formatSidebarRankEntry(i, displayName, usedLabels);
+        rows.push({ label, score: entry.totalAssets });
+      }
+
+      const currentVault = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
+      rows.push({ label: "§b✦ §3Bóveda", score: currentVault });
     }
 
-    for (const p of allPlayers) {
-      if (!p || !p.name) continue;
-      const name = p.name;
-      const cash = getScore(p);
-      const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", p, BANK_SAVINGS_PROPERTY) ?? 0);
-      playerMap.set(name, { name, cash, savings, participant: p });
-    }
-
-    // La sidebar representa a quienes están conectados. Las identidades
-    // persistidas de jugadores desconectados no tienen una entidad fiable y
-    // pueden mostrarse como "Anónimo"; por eso nunca entran al top.
-    const sortedList = [];
-    for (const player of allPlayers) {
-      const name = player.name;
-      const data = playerMap.get(name) || { cash: getScore(player), savings: 0 };
-      const totalAssets = Math.max(0, Math.floor((data.cash ?? 0) + (data.savings ?? 0)));
-
-      const isHidden = isPlayerHiddenFromLeaderboard(player);
-
-      sortedList.push({
-        name,
-        totalAssets,
-        isHidden,
-        participant: player
-      });
-    }
-
-    sortedList.sort((a, b) => b.totalAssets - a.totalAssets);
-    const top3 = sortedList.slice(0, 3);
-
-    const vaultFunds = getVaultFunds();
-    const sidebarTitle = `§g§l♛ RIQUEZA Y BANCA §r§8│ §3● ${onlineCount} ON`;
-    const sidebarSignature = `${vaultFunds}|` + top3
-      .map((entry) => `${entry.name}:${entry.totalAssets}:${entry.isHidden}`)
-      .join("|");
-
-    const now = Date.now();
+    const sidebarSignature = `${activeView}|` + rows.map((r) => `${r.label}:${r.score}`).join("|");
     if (lastTopSidebarTitle === sidebarTitle && lastTopSidebarSignature === sidebarSignature) {
       return;
     }
@@ -965,20 +1045,9 @@ function refreshTopMoneySidebar() {
       } catch (e) {}
     }
 
-    for (let i = 0; i < top3.length; i++) {
-      const entry = top3[i];
-      if (entry.isHidden) {
-        const anonTag = `§7[Anónimo]` + " ".repeat(i);
-        topObj.setScore(anonTag, entry.totalAssets);
-      } else if (entry.participant) {
-        topObj.setScore(entry.participant, entry.totalAssets);
-      } else {
-        topObj.setScore(`§e${entry.name}`, entry.totalAssets);
-      }
+    for (const row of rows) {
+      topObj.setScore(row.label, row.score);
     }
-
-    const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-    topObj.setScore("§b🏛 Bóveda General", currentVault);
 
     world.scoreboard.setObjectiveAtDisplaySlot(DisplaySlotId.Sidebar, {
       objective: topObj,
@@ -993,6 +1062,14 @@ function refreshTopMoneySidebar() {
 
 // Un único respaldo periódico mantiene el objetivo y sincroniza la sidebar.
 system.runInterval(() => runEconomyMaintenance("interval"), 200);
+
+// Rotación navideña del sidebar cada 12 segundos entre BANCA y BASTONES
+if (CHRISTMAS_EVENT_ENABLED) {
+  system.runInterval(() => {
+    christmasSidebarView = christmasSidebarView === "banca" ? "bastones" : "banca";
+    refreshTopMoneySidebar();
+  }, CHRISTMAS_SIDEBAR_ROTATE_TICKS);
+}
 
 try {
   world.afterEvents.playerLeave.subscribe(() => {
