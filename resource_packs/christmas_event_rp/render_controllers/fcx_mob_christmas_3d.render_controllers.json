@@ -10,6 +10,27 @@
       ],
       "textures": [
         "Texture.fcx_xmas_3d"
+      ],
+      "part_visibility": [
+        {
+          "*": "!query.is_invisible"
+        }
+      ]
+    },
+    "controller.render.fcx_xmas_3d_adult": {
+      "geometry": "Geometry.fcx_xmas_3d",
+      "materials": [
+        {
+          "*": "Material.fcx_xmas_3d"
+        }
+      ],
+      "textures": [
+        "Texture.fcx_xmas_3d"
+      ],
+      "part_visibility": [
+        {
+          "*": "!query.is_invisible && !query.is_baby"
+        }
       ]
     }
   }

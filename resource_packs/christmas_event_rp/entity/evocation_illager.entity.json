@@ -14,7 +14,7 @@
       },
       "geometry": {
         "default": "geometry.evoker.v1.8",
-        "fcx_xmas_3d": "geometry.fcx_xmas_3d_evoker"
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_evocation_illager"
       },
       "scripts": {
         "scale": "0.9375",
@@ -45,9 +45,7 @@
       },
       "render_controllers": [
         "controller.render.evoker",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_evoker"

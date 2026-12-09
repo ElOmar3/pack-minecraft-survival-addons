@@ -182,9 +182,7 @@
       ],
       "render_controllers": [
         "controller.render.zombie.v2",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible && !query.is_baby"
-        }
+        "controller.render.fcx_xmas_3d_adult"
       ],
       "enable_attachables": true
     }

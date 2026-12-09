@@ -44,7 +44,7 @@
       "geometry": {
         "default": "geometry.horse.v3",
         "baby": "geometry.horse.baby",
-        "fcx_xmas_3d": "geometry.fcx_xmas_3d_horse"
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_horse_v3"
       },
       "animations": {
         "baby_transform": "animation.horse.v3.baby_transform",
@@ -83,9 +83,7 @@
       },
       "render_controllers": [
         "controller.render.horse.v4",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible && !query.is_baby"
-        }
+        "controller.render.fcx_xmas_3d_adult"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_horse"

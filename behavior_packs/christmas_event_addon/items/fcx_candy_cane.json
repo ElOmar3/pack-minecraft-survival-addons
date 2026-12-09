@@ -8,6 +8,9 @@
       }
     },
     "components": {
+      "minecraft:display_name": {
+        "value": "Bastón de Caramelo"
+      },
       "minecraft:max_stack_size": 64,
       "minecraft:icon": "fcx_candy_cane",
       "minecraft:use_modifiers": {

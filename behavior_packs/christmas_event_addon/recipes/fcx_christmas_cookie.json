@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:christmas_cookie"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " S ",
+      "WCW",
+      " B "
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "W": {
+        "item": "minecraft:wheat"
+      },
+      "C": {
+        "item": "minecraft:cocoa_beans"
+      },
+      "B": {
+        "item": "minecraft:sweet_berries"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:wheat"
+      }
+    ],
+    "result": {
+      "item": "fcx:christmas_cookie",
+      "count": 4
+    }
+  }
+}

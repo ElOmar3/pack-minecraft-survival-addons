@@ -1,0 +1,33 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:candy_cane"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "SR ",
+      "S S",
+      "S  "
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "R": {
+        "item": "minecraft:red_dye"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:sugar"
+      }
+    ],
+    "result": {
+      "item": "fcx:candy_cane",
+      "count": 2
+    }
+  }
+}

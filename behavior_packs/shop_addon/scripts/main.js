@@ -276,6 +276,7 @@ try {
 
 console.warn("Shop UI Addon iniciado.");
 const COMMAND_NAMESPACE = "s";
+const CHRISTMAS_EVENT_ENABLED = true;
 
 function commandOk(message) {
   return { status: CustomCommandStatus.Success, message };
@@ -1227,6 +1228,23 @@ for (const [name, id, buyPrice] of [
 }
 if (completeToolItems.length) CATEGORIES.push({ name: "Herramientas completas", items: completeToolItems });
 
+if (CHRISTMAS_EVENT_ENABLED) {
+  CATEGORIES.push({
+    name: "Navidad",
+    items: [
+      { name: "Árbol de Navidad 3D", id: "fcx:christmas_tree", buyPrice: 280, sellPrice: 0, searchAliases: "navidad arbol pino decoracion christmas tree" },
+      { name: "Luces Navideñas 3D", id: "fcx:christmas_lights", buyPrice: 90, sellPrice: 0, searchAliases: "navidad luces guirnalda focos christmas lights" },
+      { name: "Corona Navideña 3D", id: "fcx:christmas_wreath", buyPrice: 120, sellPrice: 0, searchAliases: "navidad corona puerta wreath" },
+      { name: "Bota Navideña 3D", id: "fcx:christmas_stocking", buyPrice: 100, sellPrice: 0, searchAliases: "navidad bota calcetin chimenea stocking" },
+      { name: "Regalo Decorativo 3D", id: "fcx:gift_decor_block", buyPrice: 110, sellPrice: 0, searchAliases: "navidad regalo caja decoracion gift" },
+      { name: "Bastón de Caramelo", id: "fcx:candy_cane", buyPrice: 45, sellPrice: 0, searchAliases: "navidad baston caramelo dulce candy cane" },
+      { name: "Galleta Navideña", id: "fcx:christmas_cookie", buyPrice: 40, sellPrice: 0, searchAliases: "navidad galleta jengibre cookie" },
+      { name: "Gorro de Santa", id: "fcx:santa_hat", buyPrice: 950, sellPrice: 0, searchAliases: "navidad gorro santa sombrero hat" },
+      { name: "Caja de Regalo Sorpresa", id: "fcx:christmas_gift_item", buyPrice: 1600, sellPrice: 0, searchAliases: "navidad caja regalo sorpresa loot gift" }
+    ]
+  });
+}
+
 // Rellenar automáticamente las reglas de venta basándose en los items definidos en CATEGORIES
 for (const category of CATEGORIES) {
   if (category.items) {
@@ -1551,9 +1569,12 @@ function giveItem(player, itemOrTypeId, amount) {
     typeId = itemOrTypeId;
   }
   
-  if (!/^minecraft:[a-z0-9_]+$/.test(typeId) || !Number.isInteger(amount) || amount < 1 || amount > MAX_PURCHASE_QUANTITY) return false;
+  const validTypeId = CHRISTMAS_EVENT_ENABLED
+    ? /^(?:minecraft|fcx):[a-z0-9_]+$/.test(typeId)
+    : /^minecraft:[a-z0-9_]+$/.test(typeId);
+  if (!validTypeId || !Number.isInteger(amount) || amount < 1 || amount > MAX_PURCHASE_QUANTITY) return false;
   try {
-    const cleanTypeId = typeId.replace("minecraft:", "");
+    const cleanTypeId = typeId.startsWith("minecraft:") ? typeId.replace("minecraft:", "") : typeId;
     let command = `give @s ${cleanTypeId} ${amount}`;
     if (Number.isInteger(itemOrTypeId?.dataValue)) {
       command = `give @s ${cleanTypeId} ${amount} ${itemOrTypeId.dataValue}`;
@@ -1799,7 +1820,8 @@ const CATEGORY_ICONS = {
   "Herramientas completas": "⛏️",
   "Granja, fauna y botín": "🐾",
   "Redstone ampliada": "🔧",
-  "Catálogo Supervivencia": "📚"
+  "Catálogo Supervivencia": "📚",
+  "Navidad": "🎄"
 };
 
 const SHOP_ITEMS_PER_PAGE = 45;
@@ -1865,7 +1887,7 @@ function isShopTypoMatch(query, candidate) {
 }
 
 function getShopSearchData(item) {
-  const haystack = normalizeShopSearch(`${item.name} ${item.id.replace("minecraft:", "")} ${item.searchAliases ?? ""}`);
+  const haystack = normalizeShopSearch(`${item.name} ${item.id.replace(/^(?:minecraft|fcx):/, "")} ${item.searchAliases ?? ""}`);
   return { haystack, compact: haystack.replace(/ /g, ""), tokens: haystack.split(" ").filter(Boolean) };
 }
 

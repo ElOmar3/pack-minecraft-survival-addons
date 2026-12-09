@@ -78,27 +78,27 @@ Cualquier cambio en estos módulos requiere validación explícita con sus scrip
 
 El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
 
-### Resource Pack (`resource_packs/christmas_event_rp/`)
-- **Peso total:** `< 2.0 MB` (~1.73 MB optimizado) y **cero toggles experimentales**.
-- **Texturas vanilla tematizadas:** 403 texturas de mobs vanilla + 4 cofres festivos en `textures/entity/**` (soportando `.png` y `.tga` y preservando exactamente canales alfa/emisivos y máscaras de tinte en `spider.tga`, `cave_spider.tga`, `sheep.tga`, `drowned.tga` y `enderman.tga`). En los 34 mobs promovidos a accesorios 3D se omite el gorro/nariz 2D plano para evitar superposición, conservando solo el detalle corporal.
-- **Accesorios 3D reales sobre 34 mobs vanilla (Overlay por 2.º Render Controller):**
-  - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d`) con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas compartido `textures/entity/fcx/mob_christmas_accessories.png` (`64x64`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (34 geometrías acopladas al hueso real de cabeza/cuerpo sin reescribir geometrías ni animaciones vanilla).
-  - Incluye 20 mobs con **Gorro de Santa 3D**, 3 con **Moño de Regalo 3D** (`creeper`, `ghast`, `slime`) y 11 con **Cuernos de Reno + Nariz Roja 3D**, ocultos automáticamente si el mob es invisible (`!query.is_invisible`) o bebé en entidades con geometría baby (`!query.is_baby`).
+### Resource Pack (`resource_packs/christmas_event_rp/`, v1.1.0)
+- **Peso total:** `< 1.5 MB` (~1.23 MB optimizado) y **cero toggles experimentales**.
+- **Accesorios 3D reales sobre 62 mobs vanilla (Overlay por 2.º Render Controller):**
+  - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d` y `controller.render.fcx_xmas_3d_adult`) usando `part_visibility` interno (`!query.is_invisible` / `!query.is_invisible && !query.is_baby`) para que cada `entity/*.entity.json` use un string plano 100% compatible con `1.8.0`, `1.10.0` y `1.26.0`, con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas pixel-art `textures/entity/fcx/mob_christmas_accessories.png` (`128x128`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (62 geometrías con holgura `+0.40` acopladas a la cadena exacta de huesos vanilla sin reescribir geometrías ni animaciones base).
+  - Incluye 35 mobs con **Gorro de Santa 3D**, 5 con **Moño de Regalo 3D** (`creeper`, `ghast`, `slime`, `magma_cube`, `shulker`), 21 con **Cuernos de Reno + Nariz Roja 3D** (incluyendo `rabbit`, `wolf`, `cow`, `pig`, `sheep`, `fox`, `cat`, `horse_v3`, `donkey_v3`, `mule_v3`, `llama`, `camel`, `goat`, etc.) y 1 diseño festivo de acebo/moño para `witch`.
+- **Política anti-skins rotas en `textures/entity/`:** prohibido pintar UVs heurísticos; todos los animales y mobs emisivos/secundarios conservan su textura vanilla 100% intacta y solo lucen su accesorio 3D. Se conservan los 4 cofres festivos (`chest/*`) y 10 bufandas/cintas corporales verificadas matemáticamente contra el cubo `"body"` de su `.geo.json`.
 - **5 Bloques Decorativos 3D Colocables (`format_version: "1.21.50"`, rotables en 4 direcciones):**
-  - `fcx:christmas_tree` (Árbol de Navidad 3D iluminado, `light_emission: 10`), `fcx:christmas_lights` (Guirnalda de luces 3D, `light_emission: 13`, sin colisión), `fcx:christmas_wreath` (Corona navideña 3D para paredes/puertas, `light_emission: 4`), `fcx:christmas_stocking` (Bota navideña 3D para chimeneas) y `fcx:gift_decor_block` (Caja de regalo decorativa 3D, `light_emission: 2`).
-  - Geometrías en `models/blocks/*.geo.json` dentro del límite `30x30x30` (`X/Z [-15..15]`, `Y [0..30]`), `collision_box`/`selection_box` dentro de `[-8..8, 0..16, -8..8]`, registradas en `textures/terrain_texture.json` y `blocks.json`.
+  - `fcx:christmas_tree` (Árbol de Navidad 3D iluminado, `light_emission: 10`), `fcx:christmas_lights` (Luces Navideñas 3D, `light_emission: 13`, sin colisión), `fcx:christmas_wreath` (Corona Navideña 3D, `light_emission: 4`), `fcx:christmas_stocking` (Bota Navideña 3D) y `fcx:gift_decor_block` (Regalo Decorativo 3D, `light_emission: 2`).
+  - Geometrías en `models/blocks/*.geo.json` estrictamente dentro de `X/Z [-15..15]`, `Y [0..23]`, `collision_box`/`selection_box` dentro de `[-8..8, 0..16, -8..8]`, `minecraft:geometry: { identifier }`, `minecraft:display_name`, registradas en `textures/terrain_texture.json` y `blocks.json`.
 - **Atmósfera Navideña del Mundo:** faroles festivos (`lantern.png`, `soul_lantern.png` preservando los 3 frames verticales `16x48`), pastel navideño con acebo (`cake_*.png`), galleta vanilla con chispas (`items/cookie.png`), hojas de abeto escarchadas (`leaves_spruce*.tga/.png` compatibles con biome tint), copos de nieve definidos (`environment/weather.png`) y halo invernal en luna llena (`environment/moon_phases.png`).
 - **Modelos 3D y entidades cliente propias:**
   - `fcx:santa_hat`: geometría 3D + attachable equipable en cabeza (`models/entity/fcx_santa_hat.geo.json`, `attachables/fcx_santa_hat.attachable.json`).
   - `fcx:christmas_gift`: caja de regalo 3D con 3 variantes de textura (`red`, `green`, `ice`), animación flotante/rotatoria y render controller por `query.variant`.
   - `fcx:santa_npc`: NPC Santa Claus 3D con barba, gorro y saco en espalda, más animaciones idle/look.
   - `fcx:frost_golem_boss`: Mini-Jefe 3D "Rey de la Escarcha" (~2.8 bloques de alto, `128x128` pixel-art, 7 huesos jerárquicos, núcleo cristalino, bufanda navideña 3D, barba de carámbanos, corona de hielo + gorro de Santa 3D y animaciones `idle`/`walk`/`attack`).
-- **4 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item` (`textures/items/` + `textures/item_texture.json`).
-- **Traducciones:** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang`.
+- **4 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item` (`textures/items/` + `textures/item_texture.json`), todos con `minecraft:display_name`.
+- **Traducciones (RP y BP, UTF-8 sin BOM):** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang` con claves duales (`item.fcx:xxx` y `item.fcx:xxx.name`, `tile.fcx:xxx.name`, `entity.fcx:xxx.name`).
 
 ### Generadores reproducibles
-- `tools/generate-christmas-mob-textures.py`: genera todas las texturas navideñas de mobs vanilla desde `bedrock-samples` (descarga temporal en `.tmp/`, nunca commitear `.tmp/`), omitiendo el gorro/nariz 2D en los 34 mobs con accesorio 3D real.
-- `tools/generate-christmas-mobs-3d.py`: genera el overlay 3D para los 34 mobs principales (`fcx_mob_christmas_3d.render_controllers.json`, atlas `mob_christmas_accessories.png`, `fcx_mobs_christmas_3d.geo.json` y los 34 `entity/*.entity.json` parcheados).
+- `tools/generate-christmas-mob-textures.py`: genera los 4 cofres festivos y las 10 texturas corporales verificadas por cubo `"body"` desde `bedrock-samples` (descarga temporal en `.tmp/`, nunca commitear `.tmp/`), eliminando cualquier heurística 2D para garantizar cero skins rotas.
+- `tools/generate-christmas-mobs-3d.py`: genera el overlay 3D para los 62 mobs vanilla (`fcx_mob_christmas_3d.render_controllers.json`, atlas `128x128` `mob_christmas_accessories.png`, `fcx_mobs_christmas_3d.geo.json`, los 62 `entity/*.entity.json` parcheados y preview isométrico local en `docs/`).
 - `tools/generate-christmas-hero-assets.py`: genera por código (Python + `Pillow`) los 4 ítems `16x16`, geometrías `.geo.json`, texturas 3D, attachables, animaciones, render controllers y traducciones del RP.
 - `tools/generate-christmas-decor-blocks.py`: genera los 5 bloques decorativos 3D colocables (BP `blocks/*.json`, RP `models/blocks/*.geo.json`, texturas `64x64`, `terrain_texture.json` y `blocks.json`).
 - `tools/generate-christmas-world-textures.py`: genera las texturas de atmósfera invernal del mundo (faroles, pastel, galleta, hojas de abeto escarchadas biome-tint safe, nieve y luna invernal) desde `bedrock-samples`.
@@ -120,11 +120,12 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - `crates:give_navidad_key`: emite 1 Llave de Crate Navideño con ID único anti-dupeo desde `crates_addon` (debe dispararse server-side con `system.sendScriptEvent` pasando `player.id` o `player.name`).
 
 ### Cómo activar o desactivar la temporada (ej. en enero)
-1. **Apagar los 4 hooks reversibles** cambiando `const CHRISTMAS_EVENT_ENABLED = true;` a `false` en:
+1. **Apagar los 5 hooks reversibles** cambiando `const CHRISTMAS_EVENT_ENABLED = true;` a `false` en:
    - `behavior_packs/core_commands_addon/scripts/main.js` (botón y ruta `/s:navidad` en el menú principal).
    - `behavior_packs/home_spawn_addon/scripts/main.js` (saludo navideño al primer spawn y enrutamiento de NPCs con `"santa"`).
    - `behavior_packs/crates_addon/scripts/main.js` (tipo de cofre/llave `"navidad"` y listener `crates:give_navidad_key`).
    - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` / `fcx:frost_golem_boss` e ítems `fcx:*`).
+   - `behavior_packs/shop_addon/scripts/main.js` (categoría `"Navidad"` solo compra con los 9 ítems/bloques `fcx:*`).
 2. **Retirar el BP y RP del mundo** (sin afectar al resto de los 26 addons):
    - Quitar la entrada de `christmas_event_addon` (`b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7`) de `world_config/world_behavior_packs.json`.
    - Quitar la entrada de `christmas_event_rp` (`d4e4083d-a51a-4e31-944d-287d76d882c7`) de `world_config/world_resource_packs.json`.

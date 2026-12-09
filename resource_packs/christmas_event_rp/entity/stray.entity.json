@@ -97,9 +97,7 @@
       "render_controllers": [
         "controller.render.stray_clothes",
         "controller.render.stray",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "enable_attachables": true
     }

@@ -1,0 +1,39 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "minecraft:spider",
+      "min_engine_version": "1.8.0",
+      "materials": {
+        "default": "spider",
+        "invisible": "spider_invisible",
+        "fcx_xmas_3d": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/spider/spider",
+        "fcx_xmas_3d": "textures/entity/fcx/mob_christmas_accessories"
+      },
+      "geometry": {
+        "default": "geometry.spider.v1.8",
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_spider"
+      },
+      "animations": {
+        "default_leg_pose": "animation.spider.default_leg_pose",
+        "look_at_target": "animation.spider.look_at_target",
+        "walk": "animation.spider.walk"
+      },
+      "animation_controllers": [
+        {
+          "move": "controller.animation.spider.move"
+        }
+      ],
+      "render_controllers": [
+        "controller.render.spider",
+        "controller.render.fcx_xmas_3d"
+      ],
+      "spawn_egg": {
+        "texture": "spawn_egg_spider"
+      }
+    }
+  }
+}

@@ -55,9 +55,7 @@
       },
       "render_controllers": [
         "controller.render.pillager",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "enable_attachables": true,
       "hide_armor": true

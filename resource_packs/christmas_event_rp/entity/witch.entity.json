@@ -1,0 +1,45 @@
+{
+  "format_version": "1.8.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "minecraft:witch",
+      "min_engine_version": "1.8.0",
+      "materials": {
+        "default": "witch",
+        "fcx_xmas_3d": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/witch",
+        "fcx_xmas_3d": "textures/entity/fcx/mob_christmas_accessories"
+      },
+      "geometry": {
+        "default": "geometry.villager.witch.v1.8",
+        "fcx_xmas_3d": "geometry.fcx_xmas_3d_witch"
+      },
+      "scripts": {
+        "scale": "0.9375"
+      },
+      "animations": {
+        "villager_general": "animation.villager.general",
+        "look_at_target": "animation.common.look_at_target",
+        "move": "animation.villager.move",
+        "general": "animation.witch.general"
+      },
+      "animation_controllers": [
+        {
+          "general": "controller.animation.witch.general"
+        },
+        {
+          "move": "controller.animation.villager.move"
+        }
+      ],
+      "render_controllers": [
+        "controller.render.witch",
+        "controller.render.fcx_xmas_3d"
+      ],
+      "spawn_egg": {
+        "texture": "spawn_egg_witch"
+      }
+    }
+  }
+}

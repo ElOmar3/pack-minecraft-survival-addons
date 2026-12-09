@@ -33,9 +33,7 @@
       ],
       "render_controllers": [
         "controller.render.polar_bear.v2",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible && !query.is_baby"
-        }
+        "controller.render.fcx_xmas_3d_adult"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_polar_bear"

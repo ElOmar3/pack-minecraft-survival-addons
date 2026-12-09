@@ -59,9 +59,7 @@
       ],
       "render_controllers": [
         "controller.render.enderman",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_enderman"

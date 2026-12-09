@@ -41,9 +41,7 @@
       "render_controllers": [
         "controller.render.iron_golem",
         "controller.render.iron_golem_cracks",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "scripts": {
         "pre_animation": [

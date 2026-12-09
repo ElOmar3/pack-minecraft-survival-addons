@@ -124,6 +124,7 @@ def build_geo(identifier, cubes):
 
 def build_bp_block(
     identifier,
+    display_name,
     geometry_id,
     texture_key,
     light_emission,
@@ -146,13 +147,14 @@ def build_bp_block(
                 },
             },
             "components": {
-                "minecraft:geometry": geometry_id,
+                "minecraft:display_name": {"value": display_name},
+                "minecraft:geometry": {"identifier": geometry_id},
                 "minecraft:material_instances": {
                     "*": {
                         "texture": texture_key,
                         "render_method": "alpha_test",
-                        "ambient_occlusion": False,
                         "face_dimming": True,
+                        "ambient_occlusion": True,
                     }
                 },
                 "minecraft:collision_box": collision_box,
@@ -399,39 +401,39 @@ def generate_christmas_tree():
     snow_uv = tile_uv_all(0, 3)
 
     cubes = [
-        # Maceta octogonal/biselada con aro dorado
-        make_cube([-3.2, 0.0, -3.2], [6.4, 3.2, 6.4], pot_uv),
-        make_cube([-2.7, 0.2, -2.7], [5.4, 2.8, 5.4], pot_uv, rotation=[0, 45, 0], pivot=[0, 1.6, 0]),
-        make_cube([-3.5, 2.6, -3.5], [7.0, 0.7, 7.0], tile_uv_all(3, 1)),
-        # Tronco
-        make_cube([-1.4, 3.2, -1.4], [2.8, 2.8, 2.8], bark_uv),
-        # Nivel 1 (base frondosa)
-        make_cube([-7.0, 5.5, -7.0], [14.0, 5.0, 14.0], pine_low_uv),
-        # Nivel 2 (rotado 45° en Y para silueta orgánica)
-        make_cube([-5.4, 10.2, -5.4], [10.8, 4.6, 10.8], pine_low_uv, rotation=[0, 45, 0], pivot=[0, 12.5, 0]),
-        # Nivel 3
-        make_cube([-4.6, 14.5, -4.6], [9.2, 4.3, 9.2], pine_hi_uv),
-        # Nivel 4 (rotado 45° en Y)
-        make_cube([-3.0, 18.5, -3.0], [6.0, 4.0, 6.0], pine_hi_uv, rotation=[0, 45, 0], pivot=[0, 20.5, 0]),
-        # Punta nevada
-        make_cube([-1.6, 22.3, -1.6], [3.2, 2.0, 3.2], snow_uv),
-        # Estrella 3D de 2 cubos cruzados a 45° (Y max ~28.8 <= 30)
-        make_cube([-1.4, 24.8, -0.7], [2.8, 2.8, 1.4], star_uv),
-        make_cube([-1.4, 24.8, -0.7], [2.8, 2.8, 1.4], star_uv, rotation=[0, 0, 45], pivot=[0, 26.2, 0]),
-        make_cube([-0.7, 24.8, -1.4], [1.4, 2.8, 2.8], star_uv, rotation=[45, 0, 0], pivot=[0, 26.2, 0]),
+        # Maceta octogonal/biselada con aro dorado (Y: 0.0 .. 2.7)
+        make_cube([-3.2, 0.0, -3.2], [6.4, 2.6, 6.4], pot_uv),
+        make_cube([-2.7, 0.15, -2.7], [5.4, 2.3, 5.4], pot_uv, rotation=[0, 45, 0], pivot=[0, 1.3, 0]),
+        make_cube([-3.5, 2.1, -3.5], [7.0, 0.6, 7.0], tile_uv_all(3, 1)),
+        # Tronco (Y: 2.6 .. 4.9)
+        make_cube([-1.4, 2.6, -1.4], [2.8, 2.3, 2.8], bark_uv),
+        # Nivel 1 (base frondosa, Y: 4.5 .. 8.5)
+        make_cube([-7.0, 4.5, -7.0], [14.0, 4.0, 14.0], pine_low_uv),
+        # Nivel 2 (rotado 45° en Y para silueta orgánica, Y: 8.2 .. 11.9)
+        make_cube([-5.4, 8.2, -5.4], [10.8, 3.7, 10.8], pine_low_uv, rotation=[0, 45, 0], pivot=[0, 10.05, 0]),
+        # Nivel 3 (Y: 11.6 .. 15.0)
+        make_cube([-4.6, 11.6, -4.6], [9.2, 3.4, 9.2], pine_hi_uv),
+        # Nivel 4 (rotado 45° en Y, Y: 14.8 .. 17.9)
+        make_cube([-3.0, 14.8, -3.0], [6.0, 3.1, 6.0], pine_hi_uv, rotation=[0, 45, 0], pivot=[0, 16.35, 0]),
+        # Punta nevada (Y: 17.7 .. 19.3)
+        make_cube([-1.6, 17.7, -1.6], [3.2, 1.6, 3.2], snow_uv),
+        # Estrella 3D de 2 cubos cruzados a 45° (Y max ~22.6 <= 23.0)
+        make_cube([-1.25, 19.6, -0.6], [2.5, 2.5, 1.2], star_uv),
+        make_cube([-1.25, 19.6, -0.6], [2.5, 2.5, 1.2], star_uv, rotation=[0, 0, 45], pivot=[0, 20.85, 0]),
+        make_cube([-0.6, 19.6, -1.25], [1.2, 2.5, 2.5], star_uv, rotation=[45, 0, 0], pivot=[0, 20.85, 0]),
         # 12 esferas 3D en relieve repartidas por los 4 niveles
-        make_cube([-7.6, 6.6, -2.4], [1.5, 1.5, 1.5], tile_uv_all(0, 2)),
-        make_cube([6.1, 7.2, 1.8], [1.5, 1.5, 1.5], tile_uv_all(1, 2)),
-        make_cube([-2.0, 6.8, -7.6], [1.5, 1.5, 1.5], tile_uv_all(2, 2)),
-        make_cube([2.2, 7.0, 6.1], [1.5, 1.5, 1.5], tile_uv_all(3, 2)),
-        make_cube([-6.0, 11.4, 2.8], [1.4, 1.4, 1.4], tile_uv_all(1, 2)),
-        make_cube([4.6, 11.8, -3.6], [1.4, 1.4, 1.4], tile_uv_all(0, 2)),
-        make_cube([3.0, 11.6, 4.6], [1.4, 1.4, 1.4], tile_uv_all(2, 2)),
-        make_cube([-4.2, 11.6, -5.0], [1.4, 1.4, 1.4], tile_uv_all(3, 2)),
-        make_cube([-5.2, 15.6, -0.8], [1.3, 1.3, 1.3], tile_uv_all(2, 2)),
-        make_cube([3.9, 15.8, 1.2], [1.3, 1.3, 1.3], tile_uv_all(0, 2)),
-        make_cube([0.6, 15.6, -5.2], [1.3, 1.3, 1.3], tile_uv_all(1, 2)),
-        make_cube([-1.4, 19.6, 2.6], [1.2, 1.2, 1.2], tile_uv_all(0, 2)),
+        make_cube([-7.5, 5.3, -2.4], [1.4, 1.4, 1.4], tile_uv_all(0, 2)),
+        make_cube([6.1, 5.8, 1.8], [1.4, 1.4, 1.4], tile_uv_all(1, 2)),
+        make_cube([-2.0, 5.5, -7.5], [1.4, 1.4, 1.4], tile_uv_all(2, 2)),
+        make_cube([2.2, 5.6, 6.1], [1.4, 1.4, 1.4], tile_uv_all(3, 2)),
+        make_cube([-6.0, 9.1, 2.8], [1.3, 1.3, 1.3], tile_uv_all(1, 2)),
+        make_cube([4.6, 9.4, -3.6], [1.3, 1.3, 1.3], tile_uv_all(0, 2)),
+        make_cube([3.0, 9.3, 4.6], [1.3, 1.3, 1.3], tile_uv_all(2, 2)),
+        make_cube([-4.2, 9.3, -5.0], [1.3, 1.3, 1.3], tile_uv_all(3, 2)),
+        make_cube([-5.1, 12.5, -0.8], [1.2, 1.2, 1.2], tile_uv_all(2, 2)),
+        make_cube([3.9, 12.7, 1.2], [1.2, 1.2, 1.2], tile_uv_all(0, 2)),
+        make_cube([0.6, 12.5, -5.1], [1.2, 1.2, 1.2], tile_uv_all(1, 2)),
+        make_cube([-1.4, 15.6, 2.5], [1.1, 1.1, 1.1], tile_uv_all(0, 2)),
     ]
 
     write_json(
@@ -442,6 +444,7 @@ def generate_christmas_tree():
         os.path.join(BP_BLOCKS_DIR, "fcx_christmas_tree.json"),
         build_bp_block(
             identifier="fcx:christmas_tree",
+            display_name="Árbol de Navidad 3D",
             geometry_id="geometry.fcx_christmas_tree",
             texture_key="fcx_christmas_tree",
             light_emission=10,
@@ -543,6 +546,7 @@ def generate_christmas_lights():
         os.path.join(BP_BLOCKS_DIR, "fcx_christmas_lights.json"),
         build_bp_block(
             identifier="fcx:christmas_lights",
+            display_name="Luces Navideñas 3D",
             geometry_id="geometry.fcx_christmas_lights",
             texture_key="fcx_christmas_lights",
             light_emission=13,
@@ -683,6 +687,7 @@ def generate_christmas_wreath():
         os.path.join(BP_BLOCKS_DIR, "fcx_christmas_wreath.json"),
         build_bp_block(
             identifier="fcx:christmas_wreath",
+            display_name="Corona Navideña 3D",
             geometry_id="geometry.fcx_christmas_wreath",
             texture_key="fcx_christmas_wreath",
             light_emission=4,
@@ -836,6 +841,7 @@ def generate_christmas_stocking():
         os.path.join(BP_BLOCKS_DIR, "fcx_christmas_stocking.json"),
         build_bp_block(
             identifier="fcx:christmas_stocking",
+            display_name="Bota Navideña 3D",
             geometry_id="geometry.fcx_christmas_stocking",
             texture_key="fcx_christmas_stocking",
             light_emission=0,
@@ -971,6 +977,7 @@ def generate_gift_decor_block():
         os.path.join(BP_BLOCKS_DIR, "fcx_gift_decor_block.json"),
         build_bp_block(
             identifier="fcx:gift_decor_block",
+            display_name="Regalo Decorativo 3D",
             geometry_id="geometry.fcx_gift_decor_block",
             texture_key="fcx_gift_decor_block",
             light_emission=2,

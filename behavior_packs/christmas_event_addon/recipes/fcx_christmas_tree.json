@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:christmas_tree"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " G ",
+      "LSL",
+      " P "
+    ],
+    "key": {
+      "G": {
+        "item": "minecraft:gold_nugget"
+      },
+      "L": {
+        "item": "minecraft:spruce_leaves"
+      },
+      "S": {
+        "item": "minecraft:spruce_sapling"
+      },
+      "P": {
+        "item": "minecraft:flower_pot"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:spruce_sapling"
+      }
+    ],
+    "result": {
+      "item": "fcx:christmas_tree",
+      "count": 1
+    }
+  }
+}

@@ -1,695 +1,752 @@
 #!/usr/bin/env python3
 """
-Generador reproducible de Accesorios 3D Reales para los mobs principales de Minecraft Bedrock
-(Fase 5D — resource_packs/christmas_event_rp).
+Generador reproducible (Fase 6C) de accesorios 3D reales sobre ~58 mobs vanilla
+de Minecraft Bedrock Edition (BDS 1.26.x, cero toggles experimentales).
 
-Arquitectura:
-- Patrón de Overlay 3D por segundo Render Controller (`controller.render.fcx_xmas_3d`) con
-  material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), preservando 100% de las
-  geometrías, texturas, variantes y animaciones vanilla sin toggles experimentales.
-- Lee automáticamente los `.entity.json` y `.geo.json` reales desde `.tmp/bedrock-samples`
-  (soportando `format_version` 1.8.0 y 1.12.0+), replicando la cadena exacta de huesos padre
-  y apoyando cada accesorio al ras superior del cráneo (y la nariz roja al frente del hocico).
-- Genera:
-  1. `resource_packs/christmas_event_rp/render_controllers/fcx_mob_christmas_3d.render_controllers.json`
-  2. `resource_packs/christmas_event_rp/textures/entity/fcx/mob_christmas_accessories.png` (64x64)
-  3. `resource_packs/christmas_event_rp/models/entity/fcx_mobs_christmas_3d.geo.json`
-  4. `resource_packs/christmas_event_rp/entity/<mob>.entity.json` (parcheo limpio sobre vanilla)
-
-Uso:
-  python tools/generate-christmas-mobs-3d.py
+- Atlas 128x128 con calidad pixel-art Fase 6A-Polish:
+    textures/entity/fcx/mob_christmas_accessories.png
+- Render controllers compatibles con 1.8.0, 1.10.0 y 1.26.0 (string plano en
+  entity.json + part_visibility Molang dentro del render controller):
+    render_controllers/fcx_mob_christmas_3d.render_controllers.json
+- Geometrías 1.12.0 acopladas a la cadena exacta de huesos vanilla con holgura
+  real (+0.40 unidades) para evitar clipping/z-fighting:
+    models/entity/fcx_mobs_christmas_3d.geo.json
+- Renderizador 3D isométrico (Pillow puro) que combina la geometría y textura
+  vanilla del mob + nuestro accesorio 3D en docs/christmas_mobs_3d_render.png.
 """
 
-from __future__ import annotations
-
+import glob
 import json
 import math
+import os
 import re
-import sys
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from PIL import Image, ImageDraw
 
-try:
-    from PIL import Image
-except ImportError:
-    print("ERROR: Se requiere Pillow (PIL). Instala con: pip install Pillow", file=sys.stderr)
-    sys.exit(1)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SAMPLES_RP = os.path.join(ROOT, ".tmp", "bedrock-samples", "resource_pack")
+SAMPLES_ENTITIES = os.path.join(SAMPLES_RP, "entity")
+SAMPLES_MODELS = os.path.join(SAMPLES_RP, "models", "entity")
+SAMPLES_TEXTURES = os.path.join(SAMPLES_RP, "textures")
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-SAMPLES_RP = REPO_ROOT / ".tmp" / "bedrock-samples" / "resource_pack"
-TARGET_RP = REPO_ROOT / "resource_packs" / "christmas_event_rp"
+RP_DIR = os.path.join(ROOT, "resource_packs", "christmas_event_rp")
+RP_ENTITIES = os.path.join(RP_DIR, "entity")
+RP_MODELS = os.path.join(RP_DIR, "models", "entity")
+RP_RCS = os.path.join(RP_DIR, "render_controllers")
+RP_FCX_TEX = os.path.join(RP_DIR, "textures", "entity", "fcx")
+DOCS_DIR = os.path.join(ROOT, "docs")
 
-ATLAS_REL_PATH = "textures/entity/fcx/mob_christmas_accessories"
-ATLAS_FILE = TARGET_RP / f"{ATLAS_REL_PATH}.png"
-RC_FILE = TARGET_RP / "render_controllers" / "fcx_mob_christmas_3d.render_controllers.json"
-GEO_FILE = TARGET_RP / "models" / "entity" / "fcx_mobs_christmas_3d.geo.json"
-ENT_OUT_DIR = TARGET_RP / "entity"
+for d in (RP_ENTITIES, RP_MODELS, RP_RCS, RP_FCX_TEX, DOCS_DIR):
+    os.makedirs(d, exist_ok=True)
 
-# ==============================================================================
-# Catálogo de 34 mobs objetivo (Grupo 1: Gorro, Grupo 2: Moño, Grupo 3: Reno)
-# (mob_key, entity_filename, accessory_type, preferred_bone)
-# ==============================================================================
-TARGET_MOBS: List[Tuple[str, str, str, Optional[str]]] = [
-    # Grupo 1 — Gorro de Santa 3D (20 mobs)
-    ("zombie", "zombie.entity.json", "santa_hat", "head"),
-    ("husk", "husk.entity.json", "santa_hat", "head"),
-    ("drowned", "drowned.entity.json", "santa_hat", "head"),
-    ("zombie_villager_v2", "zombie_villager_v2.entity.json", "santa_hat", "head"),
-    ("skeleton", "skeleton.entity.json", "santa_hat", "head"),
-    ("stray", "stray.entity.json", "santa_hat", "head"),
-    ("wither_skeleton", "wither_skeleton.entity.json", "santa_hat", "head"),
-    ("bogged", "bogged.entity.json", "santa_hat", "head"),
-    ("villager_v2", "villager_v2.entity.json", "santa_hat", "head"),
-    ("pillager", "pillager.entity.json", "santa_hat", "head"),
-    ("vindicator", "vindicator.entity.json", "santa_hat", "head"),
-    ("evoker", "evocation_illager.entity.json", "santa_hat", "head"),
-    ("piglin", "piglin.entity.json", "santa_hat", "head"),
-    ("piglin_brute", "piglin_brute.entity.json", "santa_hat", "head"),
-    ("zombie_pigman", "zombie_pigman.entity.json", "santa_hat", "head"),
-    ("enderman", "enderman.entity.json", "santa_hat", "head"),
-    ("iron_golem", "iron_golem.entity.json", "santa_hat", "head"),
-    ("snow_golem", "snow_golem.entity.json", "santa_hat", "head"),
-    ("chicken", "chicken.entity.json", "santa_hat", "head"),
-    ("bee", "bee.entity.json", "santa_hat", "body"),
-    # Grupo 2 — Moño de Regalo 3D (3 mobs)
-    ("creeper", "creeper.entity.json", "gift_bow", "head"),
-    ("ghast", "ghast.entity.json", "gift_bow", "body"),
-    ("slime", "slime.entity.json", "gift_bow", "cube"),
-    # Grupo 3 — Cuernos de Reno + Nariz Roja 3D (11 mobs)
-    ("wolf", "wolf.entity.json", "reindeer", "head"),
-    ("cow", "cow.entity.json", "reindeer", "head"),
-    ("mooshroom", "mooshroom.entity.json", "reindeer", "head"),
-    ("pig", "pig.entity.json", "reindeer", "head"),
-    ("sheep", "sheep.entity.json", "reindeer", "head"),
-    ("fox", "fox.entity.json", "reindeer", "head"),
-    ("cat", "cat.entity.json", "reindeer", "head"),
-    ("panda", "panda.entity.json", "reindeer", "head"),
-    ("polar_bear", "polar_bear.entity.json", "reindeer", "head"),
-    ("horse", "horse_v3.entity.json", "reindeer", "Head"),
-    ("llama", "llama.entity.json", "reindeer", "head"),
+CUSTOM_ENTITY_FILES = {
+    "fcx_christmas_gift.entity.json",
+    "fcx_santa_npc.entity.json",
+    "fcx_frost_golem_boss.entity.json",
+}
+
+
+# =========================================================================
+# CONFIGURACIÓN DE MOBS (~58 MOBS CON 3D REAL VERIFICADO)
+# (mob_key, entity_filename, accessory_type, target_bone_override, hide_if_baby)
+# =========================================================================
+
+MOB_SPECS = [
+    # --- Grupo 1: Gorro de Santa 3D (Humanoides, Jefes, Aves, Artrópodos, Acuáticos) ---
+    ("zombie", "zombie.entity.json", "santa_hat", "head", True),
+    ("husk", "husk.entity.json", "santa_hat", "head", True),
+    ("drowned", "drowned.entity.json", "santa_hat", "head", True),
+    ("zombie_villager_v2", "zombie_villager_v2.entity.json", "santa_hat", "head", True),
+    ("skeleton", "skeleton.entity.json", "santa_hat", "head", False),
+    ("stray", "stray.entity.json", "santa_hat", "head", False),
+    ("wither_skeleton", "wither_skeleton.entity.json", "santa_hat", "head", False),
+    ("bogged", "bogged.entity.json", "santa_hat", "head", False),
+    ("villager_v2", "villager_v2.entity.json", "santa_hat", "head", True),
+    ("pillager", "pillager.entity.json", "santa_hat", "head", False),
+    ("vindicator", "vindicator.entity.json", "santa_hat", "head", False),
+    ("evocation_illager", "evocation_illager.entity.json", "santa_hat", "head", False),
+    ("witch", "witch.entity.json", "witch_festive", "hat", False),
+    ("piglin", "piglin.entity.json", "santa_hat", "head", True),
+    ("piglin_brute", "piglin_brute.entity.json", "santa_hat", "head", False),
+    ("zombie_pigman", "zombie_pigman.entity.json", "santa_hat", "head", True),
+    ("enderman", "enderman.entity.json", "santa_hat", "head", False),
+    ("iron_golem", "iron_golem.entity.json", "santa_hat", "head", False),
+    ("snow_golem", "snow_golem.entity.json", "santa_hat", "head", False),
+    ("chicken", "chicken.entity.json", "santa_hat", "head", True),
+    ("bee", "bee.entity.json", "santa_hat", "body", True),
+    ("warden", "warden.entity.json", "santa_hat", "head", False),
+    ("wither", "wither.entity.json", "santa_hat", "head1", False),
+    ("allay", "allay.entity.json", "santa_hat", "look_at", False),
+    ("breeze", "breeze.entity.json", "santa_hat", "head", False),
+    ("vex", "vex.entity.json", "santa_hat", "head", False),
+    ("parrot", "parrot.entity.json", "santa_hat", "head", False),
+    ("axolotl", "axolotl.entity.json", "santa_hat", "head", True),
+    ("frog", "frog.entity.json", "santa_hat", "head", False),
+    ("turtle", "turtle.entity.json", "santa_hat", "head", True),
+    ("dolphin", "dolphin.entity.json", "santa_hat", "head", True),
+    ("spider", "spider.entity.json", "santa_hat", "head", False),
+    ("cave_spider", "cave_spider.entity.json", "santa_hat", "head", False),
+    ("phantom", "phantom.entity.json", "santa_hat", "head", False),
+    ("ravager", "ravager.entity.json", "santa_hat", "head", False),
+    ("strider", "strider.entity.json", "santa_hat", "body", True),
+
+    # --- Grupo 2: Moño de Regalo 3D Volumétrico ---
+    ("creeper", "creeper.entity.json", "gift_bow", "head", False),
+    ("ghast", "ghast.entity.json", "gift_bow", "body", False),
+    ("slime", "slime.entity.json", "gift_bow", "cube", False),
+    ("magma_cube", "magma_cube.entity.json", "gift_bow", "bodyCube_0", False),
+    ("shulker", "shulker.entity.json", "gift_bow", "lid", False),
+
+    # --- Grupo 3: Cuernos de Reno 3D + Nariz Roja de Rodolfo ---
+    ("rabbit", "rabbit.entity.json", "reindeer", "head", True),
+    ("wolf", "wolf.entity.json", "reindeer", "head", True),
+    ("cow", "cow.entity.json", "reindeer", "head", True),
+    ("mooshroom", "mooshroom.entity.json", "reindeer", "head", True),
+    ("pig", "pig.entity.json", "reindeer", "head", True),
+    ("sheep", "sheep.entity.json", "reindeer", "head", True),
+    ("fox", "fox.entity.json", "reindeer", "head", True),
+    ("cat", "cat.entity.json", "reindeer", "head", True),
+    ("ocelot", "ocelot.entity.json", "reindeer", "head", True),
+    ("panda", "panda.entity.json", "reindeer", "head", True),
+    ("polar_bear", "polar_bear.entity.json", "reindeer", "head", True),
+    ("horse_v3", "horse_v3.entity.json", "reindeer", "Head", True),
+    ("donkey_v3", "donkey_v3.entity.json", "reindeer", "Head", True),
+    ("mule_v3", "mule_v3.entity.json", "reindeer", "Head", True),
+    ("llama", "llama.entity.json", "reindeer", "head", True),
+    ("camel", "camel.entity.json", "reindeer", "head", True),
+    ("goat", "goat.entity.json", "reindeer", "head", True),
+    ("sniffer", "sniffer.entity.json", "reindeer", "head", True),
+    ("armadillo", "armadillo.entity.json", "reindeer", "head", True),
+    ("hoglin", "hoglin.entity.json", "reindeer", "head", True),
+    ("zoglin", "zoglin.entity.json", "reindeer", "head", True),
 ]
 
-# ==============================================================================
-# Utilidades JSONC (comentarios // /* */ y comas finales en bedrock-samples)
-# ==============================================================================
-def load_jsonc(path: Path) -> Any:
-    txt = path.read_text(encoding="utf-8-sig")
-    out: List[str] = []
-    in_str = False
-    esc = False
-    i = 0
-    n = len(txt)
-    while i < n:
-        c = txt[i]
-        if in_str:
-            out.append(c)
-            if esc:
-                esc = False
-            elif c == "\\":
-                esc = True
-            elif c == '"':
-                in_str = False
-            i += 1
-        else:
-            if c == '"':
-                in_str = True
-                out.append(c)
-                i += 1
-            elif c == "/" and i + 1 < n and txt[i + 1] == "/":
-                while i < n and txt[i] != "\n":
-                    i += 1
-            elif c == "/" and i + 1 < n and txt[i + 1] == "*":
-                i += 2
-                while i + 1 < n and not (txt[i] == "*" and txt[i + 1] == "/"):
-                    i += 1
-                i += 2
-            else:
-                out.append(c)
-                i += 1
-    cleaned = re.sub(r",\s*([}\]])", r"\1", "".join(out))
-    return json.loads(cleaned)
+
+# =========================================================================
+# UTILIDADES PIXEL-ART 6A-POLISH (ATLAS 128x128)
+# =========================================================================
+
+def clamp(v):
+    return max(0, min(255, int(round(v))))
 
 
-def r2(val: float) -> float:
-    return round(float(val), 3)
+def shade(rgb, f):
+    return (clamp(rgb[0] * f), clamp(rgb[1] * f), clamp(rgb[2] * f), 255)
 
 
-def face_uv(tile_col: int, tile_row: int, inset: int = 1) -> Dict[str, Any]:
-    """Per-face UV mapping into a 16x16 tile of the 64x64 atlas (strictly inside [0..64])."""
-    u = tile_col * 16 + inset
-    v = tile_row * 16 + inset
-    s = 16 - 2 * inset
-    face = {"uv": [u, v], "uv_size": [s, s]}
-    return {
-        "north": dict(face),
-        "south": dict(face),
-        "east": dict(face),
-        "west": dict(face),
-        "up": dict(face),
-        "down": dict(face),
-    }
+def blend(c1, c2, t):
+    return (
+        clamp(c1[0] + (c2[0] - c1[0]) * t),
+        clamp(c1[1] + (c2[1] - c1[1]) * t),
+        clamp(c1[2] + (c2[2] - c1[2]) * t),
+        255,
+    )
 
 
-# Atlas tile coordinates (col, row)
-UV_WHITE_FUR = (0, 0)
-UV_RED_HAT = (1, 0)
-UV_RED_DARK = (2, 0)
-UV_POMPOM = (3, 0)
-
-UV_RIBBON = (0, 1)
-UV_BOW_LOOP = (1, 1)
-UV_GOLD_KNOT = (2, 1)
-
-UV_ANTLER_BASE = (0, 2)
-UV_ANTLER_TIP = (1, 2)
-UV_RUDOLPH_NOSE = (2, 2)
-UV_GOLD_BELL = (3, 2)
+def hnoise(x, y, seed=0):
+    n = (x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)
+    n = ((n >> 13) ^ n) * 1274126177
+    return ((n >> 16) ^ n) & 255
 
 
-# ==============================================================================
-# 1. Generación del Atlas Pixel-Art 64x64 (`mob_christmas_accessories.png`)
-# ==============================================================================
-def generate_atlas(path: Path) -> None:
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+def generate_atlas_128():
+    """
+    Atlas 128x128 (grilla 4x4 de tiles de 32x32 píxeles) con calidad 6A-Polish:
+      (0,0) Banda blanca mullida con textura de peluche y sombra AO inferior
+      (1,0) Terciopelo rojo nivel base con pliegues y AO inferior
+      (2,0) Terciopelo rojo nivel alto/brillante con costuras suaves
+      (3,0) Pompón blanco mullido con gradiente esférico y brillo superior
+      (0,1) Cinta roja de regalo con ribete dorado y sombra de pliegue
+      (1,1) Cinta dorada metálica brillante con borde bronce oscuro
+      (2,1) Lazo de moño rojo terciopelo con profundidad central
+      (3,1) Nudo dorado luminoso con brillo especular
+      (0,2) Asta de reno orgánica (madera/hueso marrón con vetas y puntas claras)
+      (1,2) Nariz roja brillante de Rodolfo con gradiente esférico y reflejo blanco
+      (2,2) Cascabel/hebilla dorada metálica
+      (3,2) Hojas de acebo verde festivo con bayas rojas (para sombrero de bruja)
+    """
+    img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     px = img.load()
 
-    def fill_tile(col: int, row: int, fn) -> None:
-        ox, oy = col * 16, row * 16
-        for y in range(16):
-            for x in range(16):
-                px[ox + x, oy + y] = fn(x, y)
+    # (0,0) Banda blanca mullida de gorro de Santa (32x32)
+    ox, oy = 0, 0
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 11)
+            tuft = ((x * 2 + y) % 5 == 0) or ((h % 7) == 0)
+            if y >= 28:
+                base = (182, 198, 222)  # AO fuerte contra la cabeza
+            elif y >= 25:
+                base = (210, 222, 238)
+            elif y <= 2:
+                base = (255, 255, 255)
+            elif tuft:
+                base = (232, 240, 250)
+            else:
+                base = (248, 251, 255)
+            sh = 0.96 + (h % 9) * 0.01
+            px[ox + x, oy + y] = shade(base, sh)
 
-    # (0,0) Banda blanca esponjosa
-    def white_fur(x: int, y: int):
-        h = (x * 7 + y * 13 + (x ^ y) * 3) % 11
-        if y == 0 or y == 15:
-            return (222, 230, 240, 255)
-        if h in (0, 1):
-            return (255, 255, 255, 255)
-        if h in (2, 3):
-            return (232, 238, 246, 255)
-        return (246, 248, 252, 255)
+    # (1,0) Terciopelo rojo base con pliegues verticales y AO inferior
+    ox, oy = 32, 0
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 22)
+            fold = math.sin(x * 0.45 + y * 0.15) * 0.12
+            weave = 1.03 if ((x + y) % 2 == 0) else 0.96
+            ao = 0.65 if y >= 29 else (0.82 if y >= 26 else 1.0)
+            if y <= 2:
+                ao *= 1.08
+            sh = (1.0 + fold) * weave * ao * (0.97 + (h % 5) * 0.012)
+            px[ox + x, oy + y] = shade((204, 24, 34), sh)
 
-    # (1,0) Copa roja terciopelo
-    def red_hat(x: int, y: int):
-        stripe = (x + y // 4) % 4
-        if y in (0, 1):
-            return (238, 56, 62, 255)
-        if y in (14, 15):
-            return (168, 20, 28, 255)
-        if stripe == 0:
-            return (226, 38, 46, 255)
-        if stripe == 2:
-            return (196, 26, 34, 255)
-        return (214, 32, 40, 255)
+    # (2,0) Terciopelo rojo superior más brillante (copa/punta)
+    ox, oy = 64, 0
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 33)
+            fold = math.sin(x * 0.5 - y * 0.2) * 0.10
+            weave = 1.03 if ((x + y) % 2 == 0) else 0.97
+            ao = 0.72 if y >= 28 else 1.05
+            px[ox + x, oy + y] = shade((222, 34, 44), (1.0 + fold) * weave * ao * (0.98 + (h % 4) * 0.01))
 
-    # (2,0) Copa roja sombreada
-    def red_dark(x: int, y: int):
-        h = (x * 5 + y * 9) % 7
-        if h == 0:
-            return (204, 30, 38, 255)
-        if h == 1:
-            return (156, 18, 26, 255)
-        return (180, 22, 30, 255)
+    # (3,0) Pompón blanco esférico
+    ox, oy = 96, 0
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 44)
+            dx = (x - 12.0) / 20.0
+            dy = (y - 12.0) / 20.0
+            d = math.sqrt(dx * dx + dy * dy)
+            c = blend((255, 255, 255), (192, 208, 230), min(1.0, d * 0.85))
+            if (h % 6) == 0:
+                c = shade(c, 0.94)
+            px[ox + x, oy + y] = c
 
-    # (3,0) Pompón blanco brillante
-    def pompom(x: int, y: int):
-        d = abs(x - 7.5) + abs(y - 7.5)
-        if d > 11:
-            return (216, 226, 238, 255)
-        if d < 5:
-            return (255, 255, 255, 255)
-        return (242, 246, 252, 255)
+    # (0,1) Cinta roja de regalo con filos dorados
+    ox, oy = 0, 32
+    for y in range(32):
+        for x in range(32):
+            if x in (0, 1, 30, 31) or y in (0, 1, 30, 31):
+                px[ox + x, oy + y] = (152, 16, 24, 255)
+            elif x in (2, 3, 4, 27, 28, 29):
+                px[ox + x, oy + y] = (246, 204, 58, 255)
+            else:
+                fold = math.sin(y * 0.4) * 0.12
+                px[ox + x, oy + y] = shade((212, 28, 38), 1.0 + fold)
 
-    # (0,1) Cinta roja con bordes dorados
-    def ribbon(x: int, y: int):
-        if x in (1, 2, 13, 14) or y in (1, 2, 13, 14):
-            return (248, 204, 52, 255)
-        if (x + y) % 5 == 0:
-            return (238, 54, 60, 255)
-        return (210, 28, 36, 255)
+    # (1,1) Cinta dorada metálica brillante
+    ox, oy = 32, 32
+    for y in range(32):
+        for x in range(32):
+            d = abs(x - 15.5) / 15.5
+            if x in (0, 1, 30, 31):
+                px[ox + x, oy + y] = (164, 112, 16, 255)
+            elif d < 0.25:
+                px[ox + x, oy + y] = (255, 242, 146, 255)
+            else:
+                px[ox + x, oy + y] = shade((246, 198, 46), 1.12 - d * 0.34)
 
-    # (1,1) Lazo de moño rojo/dorado
-    def bow_loop(x: int, y: int):
-        if y in (1, 2, 13, 14):
-            return (252, 212, 64, 255)
-        if y in (3, 12):
-            return (186, 22, 30, 255)
-        if x in (6, 7, 8, 9) and y in (6, 7, 8):
-            return (244, 72, 76, 255)
-        return (220, 32, 40, 255)
+    # (2,1) Lazo de moño rojo terciopelo con doblez
+    ox, oy = 64, 32
+    for y in range(32):
+        for x in range(32):
+            d = abs(y - 15.5) / 15.5
+            fold = math.sin(x * 0.35) * 0.14
+            sh = (1.14 - d * 0.38) * (1.0 + fold)
+            if y in (2, 3, 28, 29):
+                px[ox + x, oy + y] = shade((246, 200, 52), sh)
+            else:
+                px[ox + x, oy + y] = shade((214, 26, 36), sh)
 
-    # (2,1) Nudo dorado brillante
-    def gold_knot(x: int, y: int):
-        if x in (0, 15) or y in (0, 15):
-            return (188, 134, 18, 255)
-        if x in (4, 5, 6) and y in (4, 5, 6):
-            return (255, 246, 168, 255)
-        if (x + y) % 3 == 0:
-            return (252, 214, 66, 255)
-        return (232, 180, 36, 255)
+    # (3,1) Nudo dorado luminoso
+    ox, oy = 96, 32
+    for y in range(32):
+        for x in range(32):
+            dx = (x - 13.0) / 18.0
+            dy = (y - 13.0) / 18.0
+            d = math.sqrt(dx * dx + dy * dy)
+            if d < 0.32:
+                c = (255, 248, 178, 255)
+            elif d < 0.78:
+                c = blend((254, 224, 92), (228, 172, 32), (d - 0.32) / 0.46)
+            else:
+                c = blend((228, 172, 32), (146, 94, 12), min(1.0, (d - 0.78) / 0.45))
+            px[ox + x, oy + y] = c
 
-    # (0,2) Asta de reno marrón base
-    def antler_base(x: int, y: int):
-        grain = (x * 3 + y * 7) % 9
-        if x in (0, 15):
-            return (86, 52, 28, 255)
-        if grain in (0, 1):
-            return (138, 92, 54, 255)
-        if grain == 2:
-            return (98, 60, 34, 255)
-        return (118, 76, 44, 255)
+    # (0,2) Asta de reno orgánica (marrón cálido con vetas verticales y puntas crema)
+    ox, oy = 0, 64
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 55)
+            grain = -12 if (x % 4 == 0) else (10 if (x % 5 == 1) else 0)
+            cx = abs(x - 15.5) / 15.5
+            cyl = 1.12 - cx * 0.35
+            # Puntas más claras arriba, base más oscura abajo
+            if y <= 5:
+                base = (182 + grain // 2, 146 + grain // 2, 108 + grain // 3)
+            elif y >= 26:
+                base = (92 + grain // 2, 58 + grain // 2, 34 + grain // 3)
+            else:
+                t = (y - 5) / 21.0
+                base = (
+                    int(146 - t * 34 + grain),
+                    int(98 - t * 28 + grain // 2),
+                    int(62 - t * 20 + grain // 3),
+                )
+            px[ox + x, oy + y] = shade(base, cyl * (0.96 + (h % 7) * 0.01))
 
-    # (1,2) Punta de asta marrón clara
-    def antler_tip(x: int, y: int):
-        grain = (x * 5 + y * 3) % 7
-        if grain == 0:
-            return (176, 132, 88, 255)
-        if grain == 1:
-            return (132, 90, 54, 255)
-        return (156, 112, 70, 255)
+    # (1,2) Nariz roja brillante de Rodolfo con especular blanco
+    ox, oy = 32, 64
+    for y in range(32):
+        for x in range(32):
+            dx = (x - 11.0) / 20.0
+            dy = (y - 11.0) / 20.0
+            d = math.sqrt(dx * dx + dy * dy)
+            if d < 0.25:
+                c = (255, 232, 232, 255)
+            elif d < 0.65:
+                c = blend((255, 76, 82), (226, 22, 32), (d - 0.25) / 0.40)
+            else:
+                c = blend((226, 22, 32), (124, 10, 18), min(1.0, (d - 0.65) / 0.55))
+            px[ox + x, oy + y] = c
+    for sy in range(6, 11):
+        for sx in range(7, 12):
+            if (sx - 9) ** 2 + (sy - 8) ** 2 <= 4:
+                px[ox + sx, oy + sy] = (255, 255, 255, 255)
 
-    # (2,2) Nariz roja brillante de Rodolfo
-    def rudolph_nose(x: int, y: int):
-        if x in (0, 15) or y in (0, 15):
-            return (168, 14, 20, 255)
-        if x in (4, 5, 6) and y in (4, 5, 6):
-            return (255, 196, 196, 255)
-        if x in (3, 4, 5, 6, 7) and y in (3, 4, 5, 6, 7):
-            return (252, 82, 86, 255)
-        return (234, 24, 30, 255)
+    # (2,2) Cascabel / hebilla dorada
+    ox, oy = 64, 64
+    for y in range(32):
+        for x in range(32):
+            d = math.sqrt(((x - 12.0) / 18.0) ** 2 + ((y - 12.0) / 18.0) ** 2)
+            c = blend((255, 244, 152), (192, 134, 20), min(1.0, d))
+            if 18 <= y <= 21 and 8 <= x <= 23:
+                c = (108, 68, 12, 255)  # Ranura del cascabel
+            px[ox + x, oy + y] = c
 
-    # (3,2) Cascabel dorado
-    def gold_bell(x: int, y: int):
-        if y in (8, 9) and 4 <= x <= 11:
-            return (96, 62, 10, 255)
-        if x in (4, 5) and y in (4, 5):
-            return (255, 248, 180, 255)
-        return (244, 196, 44, 255)
+    # (3,2) Banda de acebo navideño (verde pino + bayas rojas + borde dorado)
+    ox, oy = 96, 64
+    for y in range(32):
+        for x in range(32):
+            h = hnoise(x, y, 77)
+            if y in (0, 1, 2, 29, 30, 31):
+                px[ox + x, oy + y] = (244, 198, 52, 255)
+            else:
+                g = (22, 84, 34) if ((x + y + (h & 1)) % 2 == 0) else (38, 116, 48)
+                px[ox + x, oy + y] = shade(g, 0.94 + (h % 5) * 0.03)
+    # Bayas rojas en el centro
+    for bx, by in ((8, 15), (16, 13), (24, 16)):
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                if dx * dx + dy * dy <= 7:
+                    c = (255, 220, 220, 255) if (dx == -1 and dy == -1) else (228, 26, 36, 255)
+                    px[ox + bx + dx, oy + by + dy] = c
 
-    fill_tile(*UV_WHITE_FUR, white_fur)
-    fill_tile(*UV_RED_HAT, red_hat)
-    fill_tile(*UV_RED_DARK, red_dark)
-    fill_tile(*UV_POMPOM, pompom)
-    fill_tile(*UV_RIBBON, ribbon)
-    fill_tile(*UV_BOW_LOOP, bow_loop)
-    fill_tile(*UV_GOLD_KNOT, gold_knot)
-    fill_tile(*UV_ANTLER_BASE, antler_base)
-    fill_tile(*UV_ANTLER_TIP, antler_tip)
-    fill_tile(*UV_RUDOLPH_NOSE, rudolph_nose)
-    fill_tile(*UV_GOLD_BELL, gold_bell)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(path, format="PNG", optimize=True)
+    out_path = os.path.join(RP_FCX_TEX, "mob_christmas_accessories.png")
+    img.save(out_path, optimize=True)
+    return out_path
 
 
-# ==============================================================================
-# 2. Indexación de geometrías vanilla en bedrock-samples (1.8.0 y 1.12.0+)
-# ==============================================================================
-def build_geometry_index() -> Dict[str, Dict[str, Any]]:
-    geo_index: Dict[str, Dict[str, Any]] = {}
-    mod_dir = SAMPLES_RP / "models" / "entity"
-    for gp in sorted(mod_dir.glob("*.json")):
+def tile_uv(col, row):
+    f = {"uv": [col * 32 + 1, row * 32 + 1], "uv_size": [30, 30]}
+    return {k: dict(f) for k in ("north", "south", "east", "west", "up", "down")}
+
+
+def cube(origin, size, uv, rot=None, piv=None):
+    c = {
+        "origin": [round(float(v), 3) for v in origin],
+        "size": [round(float(v), 3) for v in size],
+        "uv": uv,
+    }
+    if rot is not None:
+        c["rotation"] = [round(float(v), 3) for v in rot]
+    if piv is not None:
+        c["pivot"] = [round(float(v), 3) for v in piv]
+    return c
+
+
+# =========================================================================
+# CARGA Y RESOLUCIÓN DE GEOMETRÍAS VANILLA DE BEDROCK-SAMPLES
+# =========================================================================
+
+def load_json_lenient(path):
+    raw = open(path, encoding="utf-8-sig").read()
+    # Quitar comentarios // de línea completa
+    lines = []
+    for line in raw.splitlines():
+        if re.match(r"^\s*//", line):
+            continue
+        lines.append(line)
+    text = "\n".join(lines)
+    # Quitar comas colgantes
+    text = re.sub(r",\s*([}\]])", r"\1", text)
+    return json.loads(text)
+
+
+def index_vanilla_geometries():
+    """Devuelve dict geo_id -> {'raw_id', 'base_id', 'tex_w', 'tex_h', 'bones'}."""
+    index = {}
+    for p in glob.glob(os.path.join(SAMPLES_MODELS, "*.json")):
         try:
-            data = load_jsonc(gp)
+            data = load_json_lenient(p)
         except Exception:
             continue
         if "minecraft:geometry" in data:
             for g in data["minecraft:geometry"]:
-                ident = g.get("description", {}).get("identifier")
-                if ident:
-                    geo_index[ident] = g
+                desc = g.get("description", {})
+                gid = desc.get("identifier")
+                if not gid:
+                    continue
+                short_id = gid.split(":")[0]
+                base_id = gid.split(":")[1] if ":" in gid else None
+                entry = {
+                    "raw_id": gid,
+                    "base_id": base_id,
+                    "tex_w": desc.get("texture_width", 64),
+                    "tex_h": desc.get("texture_height", 64),
+                    "bones": g.get("bones", []),
+                }
+                index[gid] = entry
+                index.setdefault(short_id, entry)
         else:
             for k, v in data.items():
-                if k.startswith("geometry.") and isinstance(v, dict):
-                    geo_index[k.split(":")[0]] = v
+                if not k.startswith("geometry.") or not isinstance(v, dict):
+                    continue
+                short_id = k.split(":")[0]
+                base_id = k.split(":")[1] if ":" in k else None
+                entry = {
+                    "raw_id": k,
+                    "base_id": base_id,
+                    "tex_w": v.get("texturewidth", 64),
+                    "tex_h": v.get("textureheight", 64),
+                    "bones": v.get("bones", []),
+                }
+                index[k] = entry
+                index.setdefault(short_id, entry)
+    return index
 
-    mobs_json = SAMPLES_RP / "models" / "mobs.json"
-    if mobs_json.exists():
-        mdata = load_jsonc(mobs_json)
-        for k, v in mdata.items():
-            if k.startswith("geometry.") and isinstance(v, dict):
-                base = k.split(":")[0]
-                if base not in geo_index:
-                    geo_index[base] = v
-    return geo_index
+
+def resolve_merged_bones(geo_index, geo_id):
+    """Resuelve herencia ':base' y devuelve lista de huesos fusionados + (tex_w, tex_h)."""
+    entry = geo_index.get(geo_id)
+    if not entry:
+        return None, 64, 64
+
+    chain = []
+    cur = entry
+    visited = set()
+    while cur and cur["raw_id"] not in visited:
+        visited.add(cur["raw_id"])
+        chain.append(cur)
+        cur = geo_index.get(cur["base_id"]) if cur.get("base_id") else None
+    chain.reverse()
+
+    merged = {}
+    order = []
+    tex_w, tex_h = 64, 64
+    for item in chain:
+        tex_w = item.get("tex_w", tex_w)
+        tex_h = item.get("tex_h", tex_h)
+        for b in item.get("bones", []):
+            name = b.get("name")
+            if not name:
+                continue
+            if name not in merged:
+                order.append(name)
+                merged[name] = dict(b)
+            else:
+                # Override properties from child
+                updated = dict(merged[name])
+                for k, v in b.items():
+                    updated[k] = v
+                merged[name] = updated
+
+    return [merged[n] for n in order], tex_w, tex_h
 
 
-def get_primary_cranium_and_snout(
-    mob_key: str, bone: Dict[str, Any], all_bones: Dict[str, Dict[str, Any]]
-) -> Tuple[Tuple[float, float, float, float, float, float], Tuple[float, float, float]]:
-    """
-    Devuelve:
-      cranium_bbox = (minx, miny, minz, maxx, maxy, maxz) del cubo principal del cráneo
-      snout_tip = (sx, sy, sz) centro frontal del hocico/cara para la nariz roja
-    """
+def get_bone_bounds(bone):
+    """Calcula bounding box [minX, maxX, minY, maxY, minZ, maxZ] de los cubos del hueso."""
     cubes = bone.get("cubes", [])
     if not cubes:
-        raise ValueError(f"{mob_key}: el hueso '{bone.get('name')}' no tiene cubos")
-
-    # Cubo principal = mayor volumen (evita orejas, antenas, cuernos o narices)
-    def cube_vol(c: Dict[str, Any]) -> float:
-        sz = c["size"]
-        return abs(sz[0] * sz[1] * sz[2])
-
-    main_cube = max(cubes, key=cube_vol)
-    inf = float(main_cube.get("inflate", 0.0) or 0.0)
-    ox, oy, oz = [float(v) for v in main_cube["origin"]]
-    sx, sy, sz = [float(v) for v in main_cube["size"]]
-    minx, maxx = ox - inf, ox + sx + inf
-    miny, maxy = oy - inf, oy + sy + inf
-    minz, maxz = oz - inf, oz + sz + inf
-
-    # Ajuste especial de Slime: la capa exterior gelatinosa sobresale 1 unidad sobre `cube`
-    if mob_key == "slime":
-        minx, maxx = -4.0, 4.0
-        miny, maxy = 0.0, 8.0
-        minz, maxz = -4.0, 4.0
-
-    # Ajuste especial de Bee: el gorro va sobre la mitad frontal del cuerpo (evitando aguijón)
-    if mob_key == "bee":
-        maxz = minz + 6.5
-
-    # Calcular punta del hocico (cubo más adelantado en -Z dentro de head o Muzzle en horse)
-    snout_candidates = list(cubes)
-    if mob_key == "horse" and "Muzzle" in all_bones:
-        snout_candidates.extend(all_bones["Muzzle"].get("cubes", []))
-
-    front_cube = min(
-        snout_candidates,
-        key=lambda c: float(c["origin"][2]) - float(c.get("inflate", 0.0) or 0.0),
-    )
-    finf = float(front_cube.get("inflate", 0.0) or 0.0)
-    fox, foy, foz = [float(v) for v in front_cube["origin"]]
-    fsx, fsy, fsz = [float(v) for v in front_cube["size"]]
-    snout_x = fox + fsx * 0.5
-    snout_y = foy + fsy * 0.55
-    snout_z = foz - finf
-
-    # En ovejas sin cubo de hocico separado, la nariz va en la parte inferior frontal de la cara
-    if front_cube is main_cube:
-        snout_y = miny + (maxy - miny) * 0.38
-
-    return (minx, miny, minz, maxx, maxy, maxz), (snout_x, snout_y, snout_z)
+        return None
+    min_x = min_y = min_z = 1e9
+    max_x = max_y = max_z = -1e9
+    for c in cubes:
+        ox, oy, oz = c["origin"]
+        sx, sy, sz = c["size"]
+        inf = float(c.get("inflate", 0.0) or 0.0)
+        min_x = min(min_x, ox - inf)
+        max_x = max(max_x, ox + sx + inf)
+        min_y = min(min_y, oy - inf)
+        max_y = max(max_y, oy + sy + inf)
+        min_z = min(min_z, oz - inf)
+        max_z = max(max_z, oz + sz + inf)
+    return (min_x, max_x, min_y, max_y, min_z, max_z)
 
 
-# ==============================================================================
-# 3. Constructores geométricos 3D proporcionales al cráneo real
-# ==============================================================================
-def build_santa_hat_cubes(bbox: Tuple[float, float, float, float, float, float]) -> List[Dict[str, Any]]:
-    minx, miny, minz, maxx, maxy, maxz = bbox
-    w = maxx - minx
-    d = maxz - minz
-    cx = (minx + maxx) * 0.5
-    cz = (minz + maxz) * 0.5
-    top_y = maxy
+def build_bone_chain(all_bones, target_bone_name):
+    """Devuelve lista de huesos ancestros (vacíos, sin cubos) + hueso objetivo."""
+    by_name = {b["name"]: b for b in all_bones}
+    if target_bone_name not in by_name:
+        return None
+    chain = []
+    cur = by_name[target_bone_name]
+    visited = set()
+    while cur and cur["name"] not in visited:
+        visited.add(cur["name"])
+        chain.append(cur)
+        parent = cur.get("parent")
+        cur = by_name.get(parent) if parent else None
+    chain.reverse()
+    return chain
 
-    # Escala proporcional basada en cabeza estándar de 8x8
-    s = max(0.45, min(1.35, min(w, d) / 8.0))
 
-    brim_w = w + 1.4 * s
-    brim_d = d + 1.4 * s
-    brim_h = 2.0 * s
-    # Banda blanca ligeramente abrazando el borde superior (-0.35*s) para cero huecos
-    y0 = top_y - 0.35 * s
+def copy_bone_skeleton(b, cubes=None):
+    out = {"name": b["name"]}
+    if "parent" in b:
+        out["parent"] = b["parent"]
+    out["pivot"] = [round(float(v), 4) for v in b.get("pivot", [0, 0, 0])]
+    if "rotation" in b:
+        out["rotation"] = [round(float(v), 4) for v in b["rotation"]]
+    if "bind_pose_rotation" in b:
+        out["bind_pose_rotation"] = [round(float(v), 4) for v in b["bind_pose_rotation"]]
+    if "mirror" in b:
+        out["mirror"] = b["mirror"]
+    if cubes is not None:
+        out["cubes"] = cubes
+    return out
 
-    lvl1_w = w * 0.88
-    lvl1_d = d * 0.88
-    lvl1_h = 2.4 * s
-    y1 = y0 + brim_h
 
-    lvl2_w = w * 0.64
-    lvl2_d = d * 0.64
-    lvl2_h = 2.2 * s
-    y2 = y1 + lvl1_h - 0.2 * s
+# =========================================================================
+# CONSTRUCTORES DE ACCESORIOS 3D CON HOLGURA REAL (+0.40)
+# =========================================================================
 
-    lvl3_w = w * 0.40
-    lvl3_d = d * 0.40
-    lvl3_h = 1.9 * s
-    y3 = y2 + lvl2_h - 0.2 * s
+def make_santa_hat_cubes(bounds, mob_key):
+    min_x, max_x, min_y, max_y, min_z, max_z = bounds
+    w = max_x - min_x
+    d = max_z - min_z
+    cx = (min_x + max_x) * 0.5
+    cz = (min_z + max_z) * 0.5
+    top_y = max_y
 
-    tip_w = w * 0.28
-    tip_d = d * 0.28
-    tip_h = 1.6 * s
-    y4 = y3 + lvl3_h - 0.4 * s
+    # Escala proporcional al tamaño de la cabeza/cuerpo
+    ref = min(w, d)
+    scale = max(0.35, min(2.0, ref / 8.0))
+    clearance = 0.45 * max(0.7, min(1.3, scale))
 
-    pom_s = max(1.3, 2.2 * s)
+    fur_uv = tile_uv(0, 0)
+    red_uv = tile_uv(1, 0)
+    red_hi_uv = tile_uv(2, 0)
+    pom_uv = tile_uv(3, 0)
+
+    # Banda blanca mullida sobresaliendo claramente fuera de la cabeza (+0.45 en X/Z)
+    bw = w + 2.0 * clearance
+    bd = d + 2.0 * clearance
+    bh = max(1.0, 2.1 * scale)
+    # Empieza ligeramente por debajo de top_y para abrazar la frente sin z-fighting (sobresale +0.45)
+    by = top_y - bh * 0.35
+
+    # Nivel 1 de copa roja
+    c1w = bw * 0.78
+    c1d = bd * 0.78
+    c1h = max(1.2, 2.5 * scale)
+    c1y = by + bh - 0.15
+
+    # Nivel 2 inclinado hacia atrás (+Z)
+    c2w = bw * 0.54
+    c2d = bd * 0.54
+    c2h = max(1.0, 2.3 * scale)
+    c2y = c1y + c1h - 0.25
+    c2z_shift = 0.85 * scale
+
+    # Nivel 3 punta colgante hacia atrás/lado
+    c3w = bw * 0.32
+    c3d = bd * 0.32
+    c3h = max(0.9, 2.0 * scale)
+    c3y = c2y + c2h - 0.35
+    c3z_shift = 2.0 * scale
+    c3x_shift = 0.55 * scale
+
+    # Pompón blanco 3D
+    ps = max(1.1, 2.1 * scale)
+    py = c3y + c3h * 0.45
+    pz = cz + c3z_shift + c3d * 0.45
+    px_c = cx + c3x_shift + ps * 0.15
 
     return [
-        # 1. Banda blanca esponjosa sobresaliente
-        {
-            "origin": [r2(cx - brim_w / 2), r2(y0), r2(cz - brim_d / 2)],
-            "size": [r2(brim_w), r2(brim_h), r2(brim_d)],
-            "uv": face_uv(*UV_WHITE_FUR),
-        },
-        # 2. Nivel 1 de copa roja
-        {
-            "origin": [r2(cx - lvl1_w / 2), r2(y1), r2(cz - lvl1_d / 2 + 0.2 * s)],
-            "size": [r2(lvl1_w), r2(lvl1_h), r2(lvl1_d)],
-            "uv": face_uv(*UV_RED_HAT),
-        },
-        # 3. Nivel 2 de copa roja inclinada hacia atrás/lado
-        {
-            "origin": [r2(cx - lvl2_w / 2 + 0.5 * s), r2(y2), r2(cz - lvl2_d / 2 + 0.8 * s)],
-            "size": [r2(lvl2_w), r2(lvl2_h), r2(lvl2_d)],
-            "pivot": [r2(cx), r2(y2), r2(cz)],
-            "rotation": [-10, 0, 8],
-            "uv": face_uv(*UV_RED_HAT),
-        },
-        # 4. Nivel 3 de copa roja más inclinada
-        {
-            "origin": [r2(cx - lvl3_w / 2 + 1.2 * s), r2(y3), r2(cz - lvl3_d / 2 + 1.6 * s)],
-            "size": [r2(lvl3_w), r2(lvl3_h), r2(lvl3_d)],
-            "pivot": [r2(cx + 0.8 * s), r2(y3), r2(cz + 1.2 * s)],
-            "rotation": [-22, 0, 16],
-            "uv": face_uv(*UV_RED_DARK),
-        },
-        # 5. Punta caída hacia atrás-derecha
-        {
-            "origin": [r2(cx + 1.3 * s), r2(y4 - 0.3 * s), r2(cz + 1.8 * s)],
-            "size": [r2(tip_w), r2(tip_h), r2(tip_d)],
-            "pivot": [r2(cx + 1.6 * s), r2(y4), r2(cz + 2.0 * s)],
-            "rotation": [-34, 0, 24],
-            "uv": face_uv(*UV_RED_DARK),
-        },
-        # 6. Pompón blanco 3D colgando
-        {
-            "origin": [
-                r2(cx + 1.8 * s),
-                r2(y4 - 0.6 * s),
-                r2(cz + 2.4 * s),
-            ],
-            "size": [r2(pom_s), r2(pom_s), r2(pom_s)],
-            "uv": face_uv(*UV_POMPOM),
-        },
+        cube([cx - bw / 2, by, cz - bd / 2], [bw, bh, bd], fur_uv),
+        cube([cx - c1w / 2, c1y, cz - c1d / 2], [c1w, c1h, c1d], red_uv, rot=[-6, 0, 2], piv=[cx, c1y, cz]),
+        cube([cx - c2w / 2 + c3x_shift * 0.35, c2y, cz - c2d / 2 + c2z_shift], [c2w, c2h, c2d], red_hi_uv, rot=[-18, 0, 7], piv=[cx, c2y, cz + c2z_shift]),
+        cube([cx - c3w / 2 + c3x_shift, c3y, cz - c3d / 2 + c3z_shift], [c3w, c3h, c3d], red_hi_uv, rot=[-34, 0, 12], piv=[cx + c3x_shift, c3y, cz + c3z_shift]),
+        cube([px_c - ps / 2, py - ps / 2, pz - ps / 2], [ps, ps, ps], pom_uv),
     ]
 
 
-def build_gift_bow_cubes(bbox: Tuple[float, float, float, float, float, float]) -> List[Dict[str, Any]]:
-    minx, miny, minz, maxx, maxy, maxz = bbox
-    w = maxx - minx
-    d = maxz - minz
-    cx = (minx + maxx) * 0.5
-    cz = (minz + maxz) * 0.5
-    top_y = maxy
+def make_gift_bow_cubes(bounds, mob_key):
+    min_x, max_x, min_y, max_y, min_z, max_z = bounds
+    w = max_x - min_x
+    d = max_z - min_z
+    cx = (min_x + max_x) * 0.5
+    cz = (min_z + max_z) * 0.5
+    top_y = max_y
 
-    # Escala proporcional (funciona desde Slime/Creeper 8x8 hasta Ghast 72x72)
-    s = w / 8.0
-    band_w = 2.0 * s
-    band_h = 0.7 * s
-    knot_s = 2.4 * s
-    loop_w = 4.2 * s
-    loop_h = 2.6 * s
-    loop_d = 2.2 * s
-    tail_w = 1.6 * s
-    tail_h = 0.6 * s
-    tail_d = 3.2 * s
+    ref = min(w, d)
+    scale = max(0.55, min(2.2, ref / 8.0))
+    clearance = 0.40
 
-    y0 = top_y - 0.1 * s
+    ribbon_red = tile_uv(0, 1)
+    ribbon_gold = tile_uv(1, 1)
+    bow_uv = tile_uv(2, 1)
+    knot_uv = tile_uv(3, 1)
+
+    # Banda en cruz sobre la cara superior con relieve claro (+0.40)
+    band_w = max(1.6, 2.2 * scale)
+    band_h = max(0.55, 0.7 * scale)
+    knot_s = max(1.8, 2.4 * scale)
+    loop_w = max(2.4, 3.3 * scale)
+    loop_h = max(1.6, 2.2 * scale)
+    loop_d = max(1.5, 2.0 * scale)
+
+    by = top_y + 0.15
+    ky = by + band_h - 0.1
 
     return [
-        # Banda superior en cruz (eje X)
-        {
-            "origin": [r2(minx - 0.2 * s), r2(y0), r2(cz - band_w / 2)],
-            "size": [r2(w + 0.4 * s), r2(band_h), r2(band_w)],
-            "uv": face_uv(*UV_RIBBON),
-        },
-        # Banda superior en cruz (eje Z)
-        {
-            "origin": [r2(cx - band_w / 2), r2(y0), r2(minz - 0.2 * s)],
-            "size": [r2(band_w), r2(band_h), r2(d + 0.4 * s)],
-            "uv": face_uv(*UV_RIBBON),
-        },
+        # Cintas cruzadas superiores
+        cube([cx - band_w / 2, by, min_z - clearance], [band_w, band_h, d + 2 * clearance], ribbon_gold),
+        cube([min_x - clearance, by, cz - band_w / 2], [w + 2 * clearance, band_h, band_w], ribbon_red),
         # Nudo central dorado
-        {
-            "origin": [r2(cx - knot_s / 2), r2(y0 + band_h * 0.5), r2(cz - knot_s / 2)],
-            "size": [r2(knot_s), r2(knot_s), r2(knot_s)],
-            "uv": face_uv(*UV_GOLD_KNOT),
-        },
-        # Lazo izquierdo inclinado en V
-        {
-            "origin": [r2(cx - loop_w - 0.4 * s), r2(y0 + band_h), r2(cz - loop_d / 2)],
-            "size": [r2(loop_w), r2(loop_h), r2(loop_d)],
-            "pivot": [r2(cx - 0.5 * s), r2(y0 + band_h), r2(cz)],
-            "rotation": [0, 0, -24],
-            "uv": face_uv(*UV_BOW_LOOP),
-        },
-        # Lazo derecho inclinado en V
-        {
-            "origin": [r2(cx + 0.4 * s), r2(y0 + band_h), r2(cz - loop_d / 2)],
-            "size": [r2(loop_w), r2(loop_h), r2(loop_d)],
-            "pivot": [r2(cx + 0.5 * s), r2(y0 + band_h), r2(cz)],
-            "rotation": [0, 0, 24],
-            "uv": face_uv(*UV_BOW_LOOP),
-        },
-        # Cola frontal-izquierda de cinta
-        {
-            "origin": [r2(cx - 2.6 * s), r2(y0 + band_h * 0.7), r2(cz - tail_d - 0.2 * s)],
-            "size": [r2(tail_w), r2(tail_h), r2(tail_d)],
-            "pivot": [r2(cx), r2(y0 + band_h), r2(cz)],
-            "rotation": [8, 20, 0],
-            "uv": face_uv(*UV_RIBBON),
-        },
-        # Cola frontal-derecha de cinta
-        {
-            "origin": [r2(cx + 1.0 * s), r2(y0 + band_h * 0.7), r2(cz - tail_d - 0.2 * s)],
-            "size": [r2(tail_w), r2(tail_h), r2(tail_d)],
-            "pivot": [r2(cx), r2(y0 + band_h), r2(cz)],
-            "rotation": [8, -20, 0],
-            "uv": face_uv(*UV_RIBBON),
-        },
+        cube([cx - knot_s / 2, ky, cz - knot_s / 2], [knot_s, knot_s * 0.85, knot_s], knot_uv),
+        # 4 lazos 3D inclinados en flor
+        cube([cx - knot_s * 0.4 - loop_w, ky + 0.3 * scale, cz - loop_d / 2], [loop_w, loop_h, loop_d], bow_uv, rot=[0, 0, 22], piv=[cx - knot_s * 0.4, ky + 0.6 * scale, cz]),
+        cube([cx + knot_s * 0.4, ky + 0.3 * scale, cz - loop_d / 2], [loop_w, loop_h, loop_d], bow_uv, rot=[0, 0, -22], piv=[cx + knot_s * 0.4, ky + 0.6 * scale, cz]),
+        cube([cx - loop_d / 2, ky + 0.3 * scale, cz - knot_s * 0.4 - loop_w], [loop_d, loop_h, loop_w], ribbon_gold, rot=[-22, 0, 0], piv=[cx, ky + 0.6 * scale, cz - knot_s * 0.4]),
+        cube([cx - loop_d / 2, ky + 0.3 * scale, cz + knot_s * 0.4], [loop_d, loop_h, loop_w], ribbon_gold, rot=[22, 0, 0], piv=[cx, ky + 0.6 * scale, cz + knot_s * 0.4]),
     ]
 
 
-def build_reindeer_cubes(
-    bbox: Tuple[float, float, float, float, float, float],
-    snout_tip: Tuple[float, float, float],
-) -> List[Dict[str, Any]]:
-    minx, miny, minz, maxx, maxy, maxz = bbox
-    w = maxx - minx
-    d = maxz - minz
-    cx = (minx + maxx) * 0.5
-    cz = (minz + maxz) * 0.5
-    top_y = maxy
+def make_reindeer_cubes(bounds, mob_key):
+    min_x, max_x, min_y, max_y, min_z, max_z = bounds
+    w = max_x - min_x
+    h = max_y - min_y
+    d = max_z - min_z
+    cx = (min_x + max_x) * 0.5
+    cz = (min_z + max_z) * 0.5
+    top_y = max_y
 
-    # Escala proporcional al ancho del cráneo
-    s = max(0.55, min(1.35, w / 8.0))
-    antler_x_off = max(1.2, w * 0.28)
-    antler_z = cz - d * 0.05
-    base_y = top_y - 0.4 * s
+    ref = min(w, d)
+    scale = max(0.45, min(1.5, ref / 7.0))
 
-    t = max(0.75, 1.15 * s)  # grosor de asta
-    main_h = 4.6 * s
-    tine1_h = 2.4 * s
-    tine2_h = 2.0 * s
+    antler_uv = tile_uv(0, 2)
+    nose_uv = tile_uv(1, 2)
+    bell_uv = tile_uv(2, 2)
 
-    cubes: List[Dict[str, Any]] = []
-    # Asta izquierda (-1) y derecha (+1)
-    for side in (-1, 1):
-        ax = cx + side * antler_x_off
-        # Tronco principal inclinado hacia afuera
+    # En rabbit desplazamos los cuernos ligeramente hacia el frente (-Z) para dejar espacio a las orejas
+    z_antler = cz - (d * 0.18 if mob_key == "rabbit" else 0.0)
+    x_off = max(1.1, w * 0.30)
+    t_main = max(0.65, 0.95 * scale)
+    h_main = max(2.4, 4.4 * scale)
+    t_prong = max(0.55, 0.75 * scale)
+    h_prong = max(1.3, 2.3 * scale)
+
+    cubes = []
+    # Cuerno izquierdo (-X) y derecho (+X)
+    for sign in (-1, 1):
+        ax = cx + sign * x_off
+        base_y = top_y - 0.15
+        # Tallo principal inclinado hacia afuera
         cubes.append(
-            {
-                "origin": [r2(ax - t / 2), r2(base_y), r2(antler_z - t / 2)],
-                "size": [r2(t), r2(main_h), r2(t)],
-                "pivot": [r2(ax), r2(base_y), r2(antler_z)],
-                "rotation": [-12, 0, side * 22],
-                "uv": face_uv(*UV_ANTLER_BASE),
-            }
+            cube(
+                [ax - t_main / 2, base_y, z_antler - t_main / 2],
+                [t_main, h_main, t_main],
+                antler_uv,
+                rot=[-8, 0, sign * 24],
+                piv=[ax, base_y, z_antler],
+            )
         )
-        # Ramificación superior exterior
-        bx = ax + side * (1.25 * s)
-        by = base_y + 2.4 * s
+        # Rama frontal
+        p1x = ax + sign * (h_main * 0.25)
+        p1y = base_y + h_main * 0.45
         cubes.append(
-            {
-                "origin": [r2(bx - t * 0.42), r2(by), r2(antler_z - t * 0.42)],
-                "size": [r2(t * 0.85), r2(tine1_h), r2(t * 0.85)],
-                "pivot": [r2(bx), r2(by), r2(antler_z)],
-                "rotation": [-18, 0, side * 46],
-                "uv": face_uv(*UV_ANTLER_TIP),
-            }
+            cube(
+                [p1x - t_prong / 2, p1y, z_antler - t_prong / 2 - 0.3 * scale],
+                [t_prong, h_prong, t_prong],
+                antler_uv,
+                rot=[-38, 0, sign * 10],
+                piv=[p1x, p1y, z_antler],
+            )
         )
-        # Ramificación frontal interior
-        fx = ax + side * (0.7 * s)
-        fy = base_y + 2.0 * s
+        # Rama superior exterior
+        p2x = ax + sign * (h_main * 0.42)
+        p2y = base_y + h_main * 0.72
         cubes.append(
-            {
-                "origin": [r2(fx - t * 0.4), r2(fy), r2(antler_z - t * 0.4 - 0.6 * s)],
-                "size": [r2(t * 0.8), r2(tine2_h), r2(t * 0.8)],
-                "pivot": [r2(fx), r2(fy), r2(antler_z)],
-                "rotation": [32, 0, side * 12],
-                "uv": face_uv(*UV_ANTLER_TIP),
-            }
+            cube(
+                [p2x - t_prong / 2, p2y, z_antler - t_prong / 2 + 0.15 * scale],
+                [t_prong, h_prong * 0.85, t_prong],
+                antler_uv,
+                rot=[10, 0, sign * 48],
+                piv=[p2x, p2y, z_antler],
+            )
         )
 
-    # Nariz roja brillante de Rodolfo sobresaliendo del hocico (-Z)
-    sx, sy, sz = snout_tip
-    nose_s = max(1.1, min(2.4, 1.8 * s))
+    # Nariz roja brillante de Rodolfo sobresaliendo limpiamente del hocico (-Z)
+    ns = max(1.1, 1.85 * scale)
+    ny = min_y + h * 0.36
+    nz = min_z - ns * 0.72 - 0.25  # Holgura garantizada fuera de la cara frontal
     cubes.append(
-        {
-            "origin": [
-                r2(sx - nose_s / 2),
-                r2(sy - nose_s / 2),
-                r2(sz - nose_s * 0.72),
-            ],
-            "size": [r2(nose_s), r2(nose_s), r2(nose_s)],
-            "uv": face_uv(*UV_RUDOLPH_NOSE),
-        }
+        cube([cx - ns / 2, ny - ns / 2, nz], [ns, ns, ns], nose_uv)
     )
 
-    # Pequeño cascabel dorado bajo el cuello/mentón frontal
-    bell_s = max(1.0, 1.45 * s)
-    cubes.append(
-        {
-            "origin": [
-                r2(cx - bell_s / 2),
-                r2(miny - bell_s * 0.65),
-                r2(minz + 0.3 * s),
-            ],
-            "size": [r2(bell_s), r2(bell_s), r2(bell_s)],
-            "uv": face_uv(*UV_GOLD_BELL),
-        }
-    )
+    # Pequeño cascabel dorado bajo el cuello/mentón (en animales grandes y medianos)
+    if scale >= 0.55 and mob_key not in ("rabbit", "armadillo"):
+        bs = max(1.0, 1.45 * scale)
+        cubes.append(
+            cube([cx - bs / 2, min_y - bs * 0.85, min_z + d * 0.25], [bs, bs, bs], bell_uv)
+        )
 
     return cubes
 
 
-# ==============================================================================
-# 4. Construcción de huesos (replicando cadena de padres vanilla)
-# ==============================================================================
-def build_overlay_bones(
-    all_bones: Dict[str, Dict[str, Any]], target_bone_name: str, cubes: List[Dict[str, Any]]
-) -> List[Dict[str, Any]]:
-    chain: List[Dict[str, Any]] = []
-    cur = target_bone_name
-    seen = set()
-    while cur and cur in all_bones and cur not in seen:
-        seen.add(cur)
-        chain.append(all_bones[cur])
-        cur = all_bones[cur].get("parent")
-    chain.reverse()
+def make_witch_festive_cubes(bounds, mob_key):
+    """Decora el sombrero de bruja existente con banda de acebo + moño rojo/dorado sin clipping."""
+    min_x, max_x, min_y, max_y, min_z, max_z = bounds
+    w = max_x - min_x
+    d = max_z - min_z
+    cx = (min_x + max_x) * 0.5
+    cz = (min_z + max_z) * 0.5
 
-    out_bones: List[Dict[str, Any]] = []
-    for b in chain:
-        entry: Dict[str, Any] = {"name": b["name"]}
-        if "parent" in b and b["parent"] in seen:
-            entry["parent"] = b["parent"]
-        if "pivot" in b and b["pivot"] is not None:
-            entry["pivot"] = [r2(v) for v in b["pivot"]]
-        else:
-            entry["pivot"] = [0, 0, 0]
-        if "rotation" in b and b["rotation"] is not None:
-            entry["rotation"] = [r2(v) for v in b["rotation"]]
-        if b["name"] == target_bone_name:
-            entry["cubes"] = cubes
-        out_bones.append(entry)
-    return out_bones
+    holly_uv = tile_uv(3, 2)
+    bow_uv = tile_uv(2, 1)
+    knot_uv = tile_uv(3, 1)
+    pom_uv = tile_uv(3, 0)
+
+    return [
+        # Cinta de acebo alrededor del ala del sombrero (sobresaliendo +0.45)
+        cube([min_x - 0.45, min_y + 0.15, min_z - 0.45], [w + 0.9, 1.7, d + 0.9], holly_uv),
+        # Moño navideño al frente del sombrero
+        cube([cx - 1.1, max_y + 0.1, min_z - 1.1], [2.2, 2.0, 1.4], knot_uv),
+        cube([cx - 3.6, max_y + 0.3, min_z - 0.95], [2.6, 1.9, 1.1], bow_uv, rot=[0, 0, 16], piv=[cx - 1.0, max_y + 1.1, min_z - 0.4]),
+        cube([cx + 1.0, max_y + 0.3, min_z - 0.95], [2.6, 1.9, 1.1], bow_uv, rot=[0, 0, -16], piv=[cx + 1.0, max_y + 1.1, min_z - 0.4]),
+        # Pompón blanco festivo en la copa
+        cube([cx - 1.1, max_y + 8.6, cz - 0.2], [2.2, 2.2, 2.2], pom_uv),
+    ]
 
 
-# ==============================================================================
-# 5. Render Controller compartido + Parcheo de .entity.json
-# ==============================================================================
-def write_render_controller(path: Path) -> None:
+# =========================================================================
+# GENERACIÓN DE RENDER CONTROLLERS, GEO Y ENTITY.JSON
+# =========================================================================
+
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def write_render_controllers():
+    """
+    Usa part_visibility dentro del render controller para que los entity.json
+    solo necesiten un STRING plano en render_controllers — 100% compatible con
+    format_version 1.8.0, 1.10.0 y 1.26.0.
+    """
     rc = {
         "format_version": "1.8.0",
         "render_controllers": {
@@ -697,151 +754,376 @@ def write_render_controller(path: Path) -> None:
                 "geometry": "Geometry.fcx_xmas_3d",
                 "materials": [{"*": "Material.fcx_xmas_3d"}],
                 "textures": ["Texture.fcx_xmas_3d"],
-            }
+                "part_visibility": [{"*": "!query.is_invisible"}],
+            },
+            "controller.render.fcx_xmas_3d_adult": {
+                "geometry": "Geometry.fcx_xmas_3d",
+                "materials": [{"*": "Material.fcx_xmas_3d"}],
+                "textures": ["Texture.fcx_xmas_3d"],
+                "part_visibility": [{"*": "!query.is_invisible && !query.is_baby"}],
+            },
         },
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rc, indent=2) + "\n", encoding="utf-8")
+    write_json(os.path.join(RP_RCS, "fcx_mob_christmas_3d.render_controllers.json"), rc)
 
 
-def patch_entity_json(
-    src_path: Path, dst_path: Path, geo_id: str, has_baby: bool
-) -> None:
-    data = load_jsonc(src_path)
-    desc = data.get("minecraft:client_entity", {}).get("description")
-    if not isinstance(desc, dict):
-        raise ValueError(f"{src_path.name}: estructura minecraft:client_entity.description inválida")
+# =========================================================================
+# RENDERIZADOR 3D ISOMÉTRICO DE MOBS ARMADOS (VANILLA + ACCESORIO 3D)
+# =========================================================================
 
-    desc.setdefault("materials", {})["fcx_xmas_3d"] = "entity_alphatest"
-    desc.setdefault("textures", {})["fcx_xmas_3d"] = ATLAS_REL_PATH
-    desc.setdefault("geometry", {})["fcx_xmas_3d"] = geo_id
+def _rot_xyz(pt, rot, piv):
+    if not rot or rot == [0, 0, 0]:
+        return pt
+    px0, py0, pz0 = piv if piv else (0.0, 0.0, 0.0)
+    x, y, z = pt[0] - px0, pt[1] - py0, pt[2] - pz0
+    rx, ry, rz = [math.radians(a) for a in rot]
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x + px0, y + py0, z + pz0)
 
-    rcs = desc.setdefault("render_controllers", [])
-    cond = "!query.is_invisible && !query.is_baby" if has_baby else "!query.is_invisible"
-    # Evitar duplicados si se re-ejecuta
-    rcs = [
-        item
-        for item in rcs
-        if not (isinstance(item, dict) and "controller.render.fcx_xmas_3d" in item)
-        and item != "controller.render.fcx_xmas_3d"
+
+def _apply_bone_chain(pt, bone_name, bones_by_name):
+    chain = []
+    cur = bones_by_name.get(bone_name)
+    seen = set()
+    while cur and cur["name"] not in seen:
+        seen.add(cur["name"])
+        chain.append(cur)
+        cur = bones_by_name.get(cur.get("parent"))
+    # Aplicar desde el hueso hoja hasta la raíz
+    p = pt
+    for b in chain:
+        rot = b.get("rotation") or b.get("bind_pose_rotation")
+        if rot:
+            p = _rot_xyz(p, rot, b.get("pivot", [0, 0, 0]))
+    return p
+
+
+def _box_uv_faces(u, v, sx, sy, sz, mirror=False):
+    """Convierte Box UV estándar de Bedrock a 6 rects (u0, v0, uw, vh)."""
+    w, h, d = sx, sy, sz
+    faces = {
+        "north": (u + d, v + d, w, h),
+        "south": (u + d + w + d, v + d, w, h),
+        "east": (u, v + d, d, h),
+        "west": (u + d + w, v + d, d, h),
+        "up": (u + d, v, w, d),
+        "down": (u + d + w, v, w, d),
+    }
+    if mirror:
+        faces["east"], faces["west"] = faces["west"], faces["east"]
+    return faces
+
+
+def _raster_tri(dst_px, w, h, v0, v1, v2, tex_px, tw, th, light):
+    x0, y0, u0, vv0 = v0
+    x1, y1, u1, vv1 = v1
+    x2, y2, u2, vv2 = v2
+    min_x = max(0, int(math.floor(min(x0, x1, x2))))
+    max_x = min(w - 1, int(math.ceil(max(x0, x1, x2))))
+    min_y = max(0, int(math.floor(min(y0, y1, y2))))
+    max_y = min(h - 1, int(math.ceil(max(y0, y1, y2))))
+    denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+    if abs(denom) < 1e-6:
+        return
+    inv = 1.0 / denom
+    for py in range(min_y, max_y + 1):
+        py_c = py + 0.5
+        for px_i in range(min_x, max_x + 1):
+            px_c = px_i + 0.5
+            w0 = ((y1 - y2) * (px_c - x2) + (x2 - x1) * (py_c - y2)) * inv
+            w1 = ((y2 - y0) * (px_c - x2) + (x0 - x2) * (py_c - y2)) * inv
+            w2 = 1.0 - w0 - w1
+            if w0 >= -1e-4 and w1 >= -1e-4 and w2 >= -1e-4:
+                u = w0 * u0 + w1 * u1 + w2 * u2
+                vv = w0 * vv0 + w1 * vv1 + w2 * vv2
+                tu = max(0, min(tw - 1, int(u)))
+                tv = max(0, min(th - 1, int(vv)))
+                r, g, b, a = tex_px[tu, tv]
+                if a < 20:
+                    continue
+                dst_px[px_i, py] = (clamp(r * light), clamp(g * light), clamp(b * light), 255)
+
+
+def _find_vanilla_texture(tex_rel):
+    for ext in (".png", ".tga"):
+        cand = os.path.join(SAMPLES_RP, tex_rel + ext)
+        if os.path.exists(cand):
+            return Image.open(cand).convert("RGBA")
+    return None
+
+
+def _collect_mesh_quads(bones, tex_img, is_overlay=False):
+    if tex_img is None:
+        return []
+    tw, th = tex_img.size
+    tex_px = tex_img.load()
+    by_name = {b["name"]: b for b in bones}
+    quads = []
+
+    face_defs = [
+        ("north", (0, 1, 2, 3), 0.95),
+        ("south", (5, 4, 7, 6), 0.72),
+        ("west",  (4, 0, 3, 7), 0.80),
+        ("east",  (1, 5, 6, 2), 0.86),
+        ("up",    (4, 5, 1, 0), 1.05),
+        ("down",  (3, 2, 6, 7), 0.58),
     ]
-    rcs.append({"controller.render.fcx_xmas_3d": cond})
-    desc["render_controllers"] = rcs
 
-    dst_path.parent.mkdir(parents=True, exist_ok=True)
-    dst_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    for b in bones:
+        b_mirror = bool(b.get("mirror", False))
+        for c in b.get("cubes", []):
+            ox, oy, oz = c["origin"]
+            sx, sy, sz = c["size"]
+            inf = float(c.get("inflate", 0.0) or 0.0)
+            x0, y0, z0 = ox - inf, oy - inf, oz - inf
+            x1, y1, z1 = ox + sx + inf, oy + sy + inf, oz + sz + inf
+            # 8 corners: 0..3 north (z0), 4..7 south (z1)
+            pts = [
+                (x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0),
+                (x0, y1, z1), (x1, y1, z1), (x1, y0, z1), (x0, y0, z1),
+            ]
+            c_rot = c.get("rotation")
+            c_piv = c.get("pivot", [0, 0, 0])
+            if c_rot:
+                pts = [_rot_xyz(p, c_rot, c_piv) for p in pts]
+            pts = [_apply_bone_chain(p, b["name"], by_name) for p in pts]
+
+            uv_raw = c.get("uv")
+            if isinstance(uv_raw, dict):
+                face_uvs = {}
+                for fn, fobj in uv_raw.items():
+                    u0, v0 = fobj["uv"]
+                    uw, vh = fobj["uv_size"]
+                    face_uvs[fn] = (u0, v0, uw, vh)
+            elif isinstance(uv_raw, list) and len(uv_raw) >= 2:
+                face_uvs = _box_uv_faces(uv_raw[0], uv_raw[1], sx, sy, sz, bool(c.get("mirror", b_mirror)))
+            else:
+                continue
+
+            for fn, idxs, light in face_defs:
+                if fn not in face_uvs:
+                    continue
+                u0, v0, uw, vh = face_uvs[fn]
+                p3 = [pts[i] for i in idxs]
+                uvs = [(u0, v0), (u0 + uw, v0), (u0 + uw, v0 + vh), (u0, v0 + vh)]
+                quads.append((p3, uvs, tex_px, tw, th, light, is_overlay))
+    return quads
 
 
-# ==============================================================================
-# Main
-# ==============================================================================
-def main() -> int:
-    if not SAMPLES_RP.exists():
-        print(
-            f"ERROR: No existe {SAMPLES_RP}. Clona Mojang/bedrock-samples en .tmp/bedrock-samples primero.",
-            file=sys.stderr,
-        )
-        return 1
+def render_mob_tile(vanilla_bones, vanilla_tex, overlay_bones, atlas_img, tile_w=240, tile_h=260):
+    img = Image.new("RGBA", (tile_w, tile_h), (24, 30, 44, 255))
+    dst_px = img.load()
 
-    generate_atlas(ATLAS_FILE)
-    write_render_controller(RC_FILE)
-    geo_index = build_geometry_index()
+    quads = _collect_mesh_quads(vanilla_bones, vanilla_tex, False)
+    quads += _collect_mesh_quads(overlay_bones, atlas_img, True)
+    if not quads:
+        return img
 
-    geometries_out: List[Dict[str, Any]] = []
-    processed: List[Tuple[str, str, str, str, int]] = []
-    skipped: List[Tuple[str, str]] = []
+    # Compute bounding box
+    all_pts = [p for q in quads for p in q[0]]
+    min_x = min(p[0] for p in all_pts)
+    max_x = max(p[0] for p in all_pts)
+    min_y = min(p[1] for p in all_pts)
+    max_y = max(p[1] for p in all_pts)
+    min_z = min(p[2] for p in all_pts)
+    max_z = max(p[2] for p in all_pts)
+    center = ((min_x + max_x) * 0.5, (min_y + max_y) * 0.5, (min_z + max_z) * 0.5)
+    span = max(max_x - min_x, max_y - min_y, max_z - min_z, 8.0)
+    scale = min(tile_w * 0.68, (tile_h - 32) * 0.68) / span
 
-    for mob_key, entity_filename, accessory_type, preferred_bone in TARGET_MOBS:
-        src_entity = SAMPLES_RP / "entity" / entity_filename
-        if not src_entity.exists():
-            skipped.append((mob_key, f"Falta {entity_filename} en bedrock-samples"))
+    # Cámara frontal-3/4 mirando hacia la cara (-Z)
+    yaw_deg = 212.0
+    pitch_deg = 16.0
+    yr = math.radians(yaw_deg)
+    pr = math.radians(pitch_deg)
+    cy_v, sy_v = math.cos(yr), math.sin(yr)
+    cp_v, sp_v = math.cos(pr), math.sin(pr)
+    cx_s, cy_s = tile_w * 0.5, (tile_h - 24) * 0.52
+
+    def proj(pt):
+        x, y, z = pt[0] - center[0], pt[1] - center[1], pt[2] - center[2]
+        x1 = x * cy_v + z * sy_v
+        z1 = -x * sy_v + z * cy_v
+        y2 = y * cp_v + z1 * sp_v
+        z2 = -y * sp_v + z1 * cp_v
+        return (cx_s + x1 * scale, cy_s - y2 * scale, z2)
+
+    projected = []
+    for p3, uvs, tpx, tw, th, light, is_ov in quads:
+        pp = [proj(p) for p in p3]
+        # Backface culling en pantalla
+        ax, ay = pp[1][0] - pp[0][0], pp[1][1] - pp[0][1]
+        bx, by = pp[2][0] - pp[0][0], pp[2][1] - pp[0][1]
+        if ax * by - ay * bx < 0:
+            continue
+        avg_z = sum(p[2] for p in pp) * 0.25 + (0.05 if is_ov else 0.0)
+        projected.append((avg_z, pp, uvs, tpx, tw, th, light))
+
+    projected.sort(key=lambda item: item[0])
+    for _, pp, uvs, tpx, tw, th, light in projected:
+        v0 = (pp[0][0], pp[0][1], uvs[0][0], uvs[0][1])
+        v1 = (pp[1][0], pp[1][1], uvs[1][0], uvs[1][1])
+        v2 = (pp[2][0], pp[2][1], uvs[2][0], uvs[2][1])
+        v3 = (pp[3][0], pp[3][1], uvs[3][0], uvs[3][1])
+        _raster_tri(dst_px, tile_w, tile_h, v0, v1, v2, tpx, tw, th, light)
+        _raster_tri(dst_px, tile_w, tile_h, v0, v2, v3, tpx, tw, th, light)
+    return img
+
+
+def generate_contact_sheet(render_records, atlas_path):
+    showcase_order = [
+        "zombie", "skeleton", "creeper", "villager_v2",
+        "witch", "iron_golem", "snow_golem", "enderman",
+        "wolf", "rabbit", "cow", "pig",
+        "sheep", "fox", "horse_v3", "spider",
+    ]
+    atlas_img = Image.open(atlas_path).convert("RGBA")
+    cols, rows = 4, 4
+    tw, th = 240, 260
+    pad = 12
+    sheet = Image.new("RGBA", (cols * tw + (cols + 1) * pad, rows * th + (rows + 1) * pad + 36), (14, 18, 28, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, 10), "FCX Navidad Fase 6C - Preview 3D Real (16 Mobs Clave: Vanilla + Accesorio 3D)", fill=(245, 224, 132, 255))
+
+    for idx, key in enumerate(showcase_order):
+        rec = render_records.get(key)
+        if not rec:
+            continue
+        r = idx // cols
+        c = idx % cols
+        x0 = pad + c * (tw + pad)
+        y0 = 36 + pad + r * (th + pad)
+        v_tex = _find_vanilla_texture(rec["tex_rel"])
+        tile = render_mob_tile(rec["vanilla_bones"], v_tex, rec["overlay_bones"], atlas_img, tw, th)
+        td = ImageDraw.Draw(tile)
+        td.rectangle([0, th - 26, tw, th], fill=(12, 16, 26, 255))
+        td.text((8, th - 20), f"{key} ({rec['acc_type']})", fill=(235, 242, 255, 255))
+        sheet.paste(tile, (x0, y0))
+
+    out_png = os.path.join(DOCS_DIR, "christmas_mobs_3d_render.png")
+    sheet.save(out_png, optimize=True)
+    return out_png
+
+
+def main():
+    if not os.path.isdir(SAMPLES_ENTITIES):
+        raise RuntimeError(f"No se encontró {SAMPLES_ENTITIES}. Clona bedrock-samples primero.")
+
+    # Limpiar entity/*.entity.json previos de vanilla (conservar custom entities fcx_*)
+    for p in glob.glob(os.path.join(RP_ENTITIES, "*.entity.json")):
+        if os.path.basename(p) not in CUSTOM_ENTITY_FILES:
+            os.remove(p)
+
+    atlas_path = generate_atlas_128()
+    write_render_controllers()
+    geo_index = index_vanilla_geometries()
+
+    all_geometries = []
+    render_records = {}
+    summary = {"santa_hat": [], "gift_bow": [], "reindeer": [], "witch_festive": []}
+    skipped = []
+
+    for mob_key, entity_fname, acc_type, target_bone, hide_if_baby in MOB_SPECS:
+        src_entity = os.path.join(SAMPLES_ENTITIES, entity_fname)
+        if not os.path.exists(src_entity):
+            skipped.append((mob_key, f"missing {entity_fname}"))
             continue
 
-        ent_data = load_jsonc(src_entity)
-        desc = ent_data.get("minecraft:client_entity", {}).get("description", {})
+        entity_data = load_json_lenient(src_entity)
+        desc = entity_data.get("minecraft:client_entity", {}).get("description", {})
         geos = desc.get("geometry", {})
-        has_baby = "baby" in geos
-
-        gid = geos.get("default")
-        if gid not in geo_index and "sheared" in geos and geos["sheared"] in geo_index:
-            gid = geos["sheared"]
-        if not gid or gid not in geo_index:
-            skipped.append((mob_key, f"Geometría base '{gid}' no encontrada"))
+        default_geo = geos.get("default") or (next(iter(geos.values())) if geos else None)
+        if not default_geo:
+            skipped.append((mob_key, "no default geometry"))
             continue
 
-        gobj = geo_index[gid]
-        all_bones = {b["name"]: b for b in gobj.get("bones", []) if "name" in b}
-
-        target_bone_name = None
-        for cand in [preferred_bone, "head", "Head", "body", "cube"]:
-            if cand and cand in all_bones and all_bones[cand].get("cubes"):
-                target_bone_name = cand
-                break
-        if not target_bone_name:
-            skipped.append((mob_key, f"Sin hueso de cabeza válido en {gid}"))
+        vanilla_bones, _, _ = resolve_merged_bones(geo_index, default_geo)
+        if not vanilla_bones:
+            skipped.append((mob_key, f"geo not found: {default_geo}"))
             continue
 
-        cranium_bbox, snout_tip = get_primary_cranium_and_snout(
-            mob_key, all_bones[target_bone_name], all_bones
-        )
+        chain = build_bone_chain(vanilla_bones, target_bone)
+        if not chain:
+            skipped.append((mob_key, f"bone '{target_bone}' not found in {default_geo}"))
+            continue
 
-        if accessory_type == "santa_hat":
-            cubes = build_santa_hat_cubes(cranium_bbox)
-        elif accessory_type == "gift_bow":
-            cubes = build_gift_bow_cubes(cranium_bbox)
-        elif accessory_type == "reindeer":
-            cubes = build_reindeer_cubes(cranium_bbox, snout_tip)
+        target_b = chain[-1]
+        bounds = get_bone_bounds(target_b)
+        if not bounds:
+            skipped.append((mob_key, f"bone '{target_bone}' has no cubes"))
+            continue
+
+        if acc_type == "santa_hat":
+            acc_cubes = make_santa_hat_cubes(bounds, mob_key)
+        elif acc_type == "gift_bow":
+            acc_cubes = make_gift_bow_cubes(bounds, mob_key)
+        elif acc_type == "reindeer":
+            acc_cubes = make_reindeer_cubes(bounds, mob_key)
+        elif acc_type == "witch_festive":
+            acc_cubes = make_witch_festive_cubes(bounds, mob_key)
         else:
-            skipped.append((mob_key, f"Tipo desconocido: {accessory_type}"))
+            skipped.append((mob_key, f"unknown acc_type {acc_type}"))
             continue
 
-        overlay_bones = build_overlay_bones(all_bones, target_bone_name, cubes)
-        overlay_geo_id = f"geometry.fcx_xmas_3d_{mob_key}"
+        overlay_bones = [copy_bone_skeleton(b) for b in chain[:-1]]
+        overlay_bones.append(copy_bone_skeleton(target_b, cubes=acc_cubes))
 
-        vis_w = max(32, int(math.ceil((cranium_bbox[3] - cranium_bbox[0]) * 2.5)))
-        vis_h = max(48, int(math.ceil((cranium_bbox[4] + 16) * 1.4)))
+        geo_id = f"geometry.fcx_xmas_3d_{mob_key}"
+        all_geometries.append({
+            "description": {
+                "identifier": geo_id,
+                "texture_width": 128,
+                "texture_height": 128,
+                "visible_bounds_width": 3.0,
+                "visible_bounds_height": 4.5,
+                "visible_bounds_offset": [0, 2.0, 0],
+            },
+            "bones": overlay_bones,
+        })
 
-        geometries_out.append(
-            {
-                "description": {
-                    "identifier": overlay_geo_id,
-                    "texture_width": 64,
-                    "texture_height": 64,
-                    "visible_bounds_width": round(vis_w / 16.0, 2),
-                    "visible_bounds_height": round(vis_h / 16.0, 2),
-                    "visible_bounds_offset": [0, round(vis_h / 32.0, 2), 0],
-                },
-                "bones": overlay_bones,
-            }
-        )
+        # Parcheo limpio del entity.json preservando TODO lo vanilla
+        desc.setdefault("materials", {})["fcx_xmas_3d"] = "entity_alphatest"
+        desc.setdefault("textures", {})["fcx_xmas_3d"] = "textures/entity/fcx/mob_christmas_accessories"
+        desc.setdefault("geometry", {})["fcx_xmas_3d"] = geo_id
 
-        patch_entity_json(
-            src_entity,
-            ENT_OUT_DIR / entity_filename,
-            overlay_geo_id,
-            has_baby,
-        )
-        processed.append((mob_key, entity_filename, accessory_type, target_bone_name, len(cubes)))
+        rcs = desc.setdefault("render_controllers", [])
+        rc_name = "controller.render.fcx_xmas_3d_adult" if hide_if_baby else "controller.render.fcx_xmas_3d"
+        if rc_name not in rcs:
+            rcs.append(rc_name)
+
+        write_json(os.path.join(RP_ENTITIES, entity_fname), entity_data)
+        summary[acc_type].append(mob_key)
+
+        # Guardar datos para render 3D de inspección
+        tex_dict = desc.get("textures", {})
+        default_tex = tex_dict.get("default") or next((v for k, v in tex_dict.items() if k != "fcx_xmas_3d"), "")
+        render_records[mob_key] = {
+            "vanilla_bones": vanilla_bones,
+            "overlay_bones": overlay_bones,
+            "tex_rel": default_tex,
+            "acc_type": acc_type,
+        }
 
     geo_bundle = {
         "format_version": "1.12.0",
-        "minecraft:geometry": geometries_out,
+        "minecraft:geometry": all_geometries,
     }
-    GEO_FILE.parent.mkdir(parents=True, exist_ok=True)
-    GEO_FILE.write_text(json.dumps(geo_bundle, indent=2) + "\n", encoding="utf-8")
+    write_json(os.path.join(RP_MODELS, "fcx_mobs_christmas_3d.geo.json"), geo_bundle)
 
-    print(f"Atlas generado: {ATLAS_FILE.relative_to(REPO_ROOT)}")
-    print(f"Render controller generado: {RC_FILE.relative_to(REPO_ROOT)}")
-    print(f"Geometría 3D generada: {GEO_FILE.relative_to(REPO_ROOT)} ({len(geometries_out)} modelos)")
-    print(f"Entidades parcheadas: {len(processed)} / {len(TARGET_MOBS)}")
-    for mob_key, ef, acc, bname, n_cubes in processed:
-        print(f"  + {mob_key:18s} | {ef:30s} | {acc:9s} | bone={bname:4s} | cubes={n_cubes}")
+    out_png = generate_contact_sheet(render_records, atlas_path)
+    total = sum(len(v) for v in summary.values())
+    print(f"[OK] Fase 6C Mobs 3D: {total} mobs con accesorio 3D real generados.")
+    for k, v in summary.items():
+        print(f"  - {k}: {len(v)} ({', '.join(v)})")
     if skipped:
-        print(f"Omitidos ({len(skipped)}):")
-        for mob_key, reason in skipped:
-            print(f"  - {mob_key}: {reason}")
-    return 0
+        print(f"  [WARN] Omitidos ({len(skipped)}): {skipped}")
+    print(f"[OK] Preview 3D de 16 mobs generado: {out_png}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -60,9 +60,7 @@
         {
           "controller.render.creeper_armor": "query.is_powered"
         },
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ]
     }
   }

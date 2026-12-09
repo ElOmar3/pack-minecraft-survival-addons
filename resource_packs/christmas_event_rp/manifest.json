@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Navidad — Texturas y Mobs",
-    "description": "Pack de recursos navideño para todos los mobs vanilla de Minecraft Bedrock (Fase 5A).",
+    "description": "Pack de recursos navideño: accesorios 3D en 62 mobs, 5 bloques 3D iluminados, jefe invernal y atmósfera festiva.",
     "uuid": "d4e4083d-a51a-4e31-944d-287d76d882c7",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "ae92b125-8fc0-4319-bf0e-364b1531b729",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }

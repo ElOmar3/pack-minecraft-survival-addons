@@ -87,9 +87,7 @@
       ],
       "render_controllers": [
         "controller.render.wither_skeleton",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible"
-        }
+        "controller.render.fcx_xmas_3d"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_wither_skeleton"

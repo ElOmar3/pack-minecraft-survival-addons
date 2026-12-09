@@ -16,13 +16,18 @@
       }
     },
     "components": {
-      "minecraft:geometry": "geometry.fcx_christmas_wreath",
+      "minecraft:display_name": {
+        "value": "Corona Navideña 3D"
+      },
+      "minecraft:geometry": {
+        "identifier": "geometry.fcx_christmas_wreath"
+      },
       "minecraft:material_instances": {
         "*": {
           "texture": "fcx_christmas_wreath",
           "render_method": "alpha_test",
-          "ambient_occlusion": false,
-          "face_dimming": true
+          "face_dimming": true,
+          "ambient_occlusion": true
         }
       },
       "minecraft:collision_box": false,

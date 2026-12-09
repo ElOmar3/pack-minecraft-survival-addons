@@ -47,9 +47,7 @@
       "render_controllers": [
         "controller.render.saddle",
         "controller.render.pig.v4",
-        {
-          "controller.render.fcx_xmas_3d": "!query.is_invisible && !query.is_baby"
-        }
+        "controller.render.fcx_xmas_3d_adult"
       ],
       "spawn_egg": {
         "texture": "spawn_egg_pig"

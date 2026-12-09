@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:christmas_wreath"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " L ",
+      "L L",
+      "BRB"
+    ],
+    "key": {
+      "L": {
+        "item": "minecraft:spruce_leaves"
+      },
+      "B": {
+        "item": "minecraft:sweet_berries"
+      },
+      "R": {
+        "item": "minecraft:red_wool"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:spruce_leaves"
+      }
+    ],
+    "result": {
+      "item": "fcx:christmas_wreath",
+      "count": 1
+    }
+  }
+}
