@@ -4,6 +4,7 @@ item.fcx:santa_hat.name=Gorro de Santa
 item.fcx:christmas_gift_item.name=Regalo Navideño
 entity.fcx:christmas_gift.name=Caja de Regalo Navideña
 entity.fcx:santa_npc.name=Santa Claus
+entity.fcx:frost_golem_boss.name=Rey de la Escarcha
 tile.fcx:christmas_tree.name=Árbol de Navidad 3D
 tile.fcx:christmas_lights.name=Guirnalda de Luces Navideñas
 tile.fcx:christmas_wreath.name=Corona Navideña 3D

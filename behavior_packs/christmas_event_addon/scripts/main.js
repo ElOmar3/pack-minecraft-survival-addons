@@ -1,6 +1,7 @@
 import {
   CommandPermissionLevel,
   CustomCommandStatus,
+  EnchantmentType,
   EquipmentSlot,
   ItemStack,
   PlayerPermissionLevel,
@@ -223,6 +224,23 @@ const ADVENT_KEY = "christmas_advent_v1";
 const SNOW_PREF_KEY = "christmas_snow_pref_v1";
 const COMBAT_DAILY_KEY = "christmas_combat_daily_v1";
 const AIRDROP_CONFIG_KEY = "christmas_airdrop_config_v1";
+const BOSS_CONFIG_KEY = "christmas_boss_config_v1";
+const MAILBOX_KEY = "christmas_mailbox_v1";
+const KNOWN_PLAYERS_KEY = "christmas_known_players_v1";
+
+// Constantes del Mini-Jefe 3D: Rey de la Escarcha
+const ENTITY_FROST_BOSS = "fcx:frost_golem_boss";
+const BOSS_INTERVAL_MS = 180 * 60 * 1000; // 180 minutos
+const BOSS_TTL_MS = 20 * 60 * 1000; // 20 minutos
+const BOSS_ABILITY_INTERVAL_TICKS = 140; // 7 segundos
+const BOSS_MIN_DAMAGE_REWARD = 20;
+const BOSS_MAX_STRAYS = 3;
+
+// Constantes del Buzón / Amigo Secreto
+const MAILBOX_MAX_PENDING = 20;
+const MAILBOX_SEND_COOLDOWN_MS = 30 * 1000; // 30 segundos
+const MAILBOX_MAX_MESSAGE_LEN = 80;
+const KNOWN_PLAYERS_MAX = 250;
 
 // Constantes de combate anti-AFK
 const COMBAT_DROP_CHANCE = 0.18;
@@ -294,17 +312,25 @@ const UNSAFE_SURFACE_BLOCKS = new Set([
   "minecraft:soul_campfire", "minecraft:fire", "minecraft:soul_fire", "minecraft:sweet_berry_bush",
 ]);
 
-// Estados en memoria (locks, debounces y airdrops activos)
+// Estados en memoria (locks, debounces, airdrops, jefe y jingles)
 const combatDropCooldowns = new Map();
 const santaNpcDebounceTicks = new Map();
 const menuOpenDebounceTicks = new Map();
 const adventClaimLocks = new Set();
 const giftItemOpenLocks = new Set();
 const claimingAirdropIds = new Set();
+const activeJingleLocks = new Set();
+const mailboxSendCooldowns = new Map();
+const mailboxClaimLocks = new Set();
 const activeAirdrops = new Map(); // entityId -> { id, x, y, z, dimensionId, spawnedAt, expiresAt, variantLabel }
 let nextScheduledAirdropAt = Date.now() + AIRDROP_INTERVAL_MS;
 
-console.warn("[FCX Navidad] christmas_event_addon Fase 5C inicializando...");
+// Estado del Mini-Jefe Rey de la Escarcha (máximo 1 activo a la vez)
+let activeBoss = null; // { id, x, y, z, dimensionId, spawnedAt, expiresAt, enraged }
+const bossDamageMap = new Map(); // playerId -> { name, damage }
+let nextScheduledBossAt = Date.now() + BOSS_INTERVAL_MS;
+
+console.warn("[FCX Navidad] christmas_event_addon Fase 6B inicializando...");
 
 // =========================================================================
 // UTILIDADES GENERALES, PERMISOS, FECHA Y FORMULARIOS SEGUROS
@@ -355,6 +381,60 @@ function playSoundSafe(player, soundId, options = {}) {
   try {
     player.playSound(soundId, options);
   } catch (e) {}
+}
+
+// =========================================================================
+// MINI-MOTOR DE VILLANCICOS / JINGLES NAVIDEÑOS (0 KB EXTRA)
+// =========================================================================
+
+const JINGLE_PATTERNS = {
+  // Motivo rápido de 6 notas (Jingle Bells, ~1.2s)
+  gift: [
+    { tick: 0,  sound: "note.bell",  pitch: 1.12, volume: 0.65 },
+    { tick: 4,  sound: "note.bell",  pitch: 1.12, volume: 0.65 },
+    { tick: 8,  sound: "note.chime", pitch: 1.12, volume: 0.65 },
+    { tick: 14, sound: "note.bell",  pitch: 1.33, volume: 0.65 },
+    { tick: 18, sound: "note.bell",  pitch: 0.89, volume: 0.65 },
+    { tick: 22, sound: "note.chime", pitch: 1.12, volume: 0.70 },
+  ],
+  // Acorde festivo ascendente de 5 notas (Adviento)
+  advent: [
+    { tick: 0,  sound: "note.bell",  pitch: 0.89, volume: 0.65 },
+    { tick: 4,  sound: "note.bell",  pitch: 1.00, volume: 0.65 },
+    { tick: 8,  sound: "note.bell",  pitch: 1.12, volume: 0.65 },
+    { tick: 12, sound: "note.chime", pitch: 1.33, volume: 0.65 },
+    { tick: 17, sound: "note.chime", pitch: 1.50, volume: 0.70 },
+  ],
+  // Fanfarria invernal de 7 notas (Victoria contra Rey de la Escarcha)
+  boss: [
+    { tick: 0,  sound: "note.bell",  pitch: 0.89, volume: 0.65 },
+    { tick: 4,  sound: "note.bell",  pitch: 1.12, volume: 0.65 },
+    { tick: 8,  sound: "note.bell",  pitch: 1.33, volume: 0.65 },
+    { tick: 13, sound: "note.chime", pitch: 1.50, volume: 0.65 },
+    { tick: 18, sound: "note.bell",  pitch: 1.33, volume: 0.65 },
+    { tick: 22, sound: "note.chime", pitch: 1.50, volume: 0.65 },
+    { tick: 27, sound: "note.chime", pitch: 1.78, volume: 0.72 },
+  ],
+};
+
+function playChristmasJingle(player, kind = "gift") {
+  if (!isValidPlayer(player)) return;
+  const notes = JINGLE_PATTERNS[kind] || JINGLE_PATTERNS.gift;
+  const lockKey = String(player.id || player.name).toLowerCase();
+  if (activeJingleLocks.has(lockKey)) return;
+  activeJingleLocks.add(lockKey);
+
+  let maxTick = 0;
+  for (const note of notes) {
+    if (note.tick > maxTick) maxTick = note.tick;
+    system.runTimeout(() => {
+      if (!isValidPlayer(player)) return;
+      playSoundSafe(player, note.sound, { pitch: note.pitch, volume: note.volume });
+    }, note.tick);
+  }
+  system.runTimeout(() => {
+    activeJingleLocks.delete(lockKey);
+  }, maxTick + 6);
 }
 
 function spawnParticleSafe(dimension, particleId, location) {
@@ -534,8 +614,16 @@ function saveCombatDailyState(player, state) {
 world.afterEvents.entityDie.subscribe((event) => {
   try {
     const dead = event?.deadEntity;
+    if (!dead) return;
+
+    // 1. Muerte del Mini-Jefe 3D: Rey de la Escarcha
+    if (dead.typeId === ENTITY_FROST_BOSS) {
+      handleFrostBossDeath(dead, event?.damageSource?.damagingEntity);
+      return;
+    }
+
     const killer = event?.damageSource?.damagingEntity;
-    if (!dead || !HOSTILE_MOB_TYPES.has(dead.typeId)) return;
+    if (!HOSTILE_MOB_TYPES.has(dead.typeId)) return;
     if (!isValidPlayer(killer)) return;
 
     const now = Date.now();
@@ -726,7 +814,7 @@ function claimAdventDay(player) {
       sendNavidadCrateKey(player);
     }
 
-    playSoundSafe(player, "random.levelup", { volume: 1.0, pitch: 1.15 });
+    playChristmasJingle(player, "advent");
     spawnParticleSafe(player.dimension, "minecraft:villager_happy", {
       x: player.location.x,
       y: player.location.y + 1.4,
@@ -984,7 +1072,7 @@ world.afterEvents.itemUse.subscribe((event) => {
       const prize = rollWeighted(GIFT_ITEM_LOOT_TABLE);
       const result = prize.grant(player);
 
-      playSoundSafe(player, "random.levelup", { volume: 1.0, pitch: 1.2 });
+      playChristmasJingle(player, "gift");
       const loc = player.location;
       for (let i = 0; i < 6; i++) {
         spawnParticleSafe(player.dimension, "minecraft:villager_happy", {
@@ -1152,7 +1240,7 @@ function claimAirdropEntity(player, target) {
         z: loc.z + (Math.random() - 0.5) * 1.6,
       });
     }
-    playSoundSafe(player, "random.levelup", { volume: 1.0, pitch: 1.1 });
+    playChristmasJingle(player, "gift");
 
     player.sendMessage(
       `${PREFIX} §a¡Abriste el Regalo de Santa! Recibiste §c+${candyBonus} Bastones§a, §e3x Galletas${bonusLabel}§a.`
@@ -1192,24 +1280,755 @@ system.runInterval(() => {
         nextScheduledAirdropAt = now + 2 * 60 * 1000;
       }
     }
+
+    // Ciclo de expiración y programación del Mini-Jefe 3D: Rey de la Escarcha
+    tickFrostBossLifecycle(now);
   } catch (e) {
-    console.warn(`[FCX Navidad] Error en ciclo de Airdrops: ${e}`);
+    console.warn(`[FCX Navidad] Error en ciclo de Airdrops/Jefe: ${e}`);
   }
 }, 100);
 
 // =========================================================================
-// NIEVE AMBIENTAL LIGERA (TOGGLE PERSONAL EN SQLITE)
+// 7. MINI-JEFE 3D: REY DE LA ESCARCHA (fcx:frost_golem_boss)
 // =========================================================================
 
-function isSnowEnabledForPlayer(player) {
-  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY);
-  if (raw === undefined || raw === null) return true;
-  if (typeof raw === "boolean") return raw;
-  return String(raw) !== "false";
+function getBossConfig() {
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", BOSS_CONFIG_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__(raw, null);
+  if (!parsed || typeof parsed !== "object") {
+    return { autoEnabled: true };
+  }
+  return { autoEnabled: parsed.autoEnabled !== false };
 }
 
-function setSnowEnabledForPlayer(player, enabled) {
-  globalThis.__sqlite_set_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY, Boolean(enabled));
+function setBossConfig(config) {
+  globalThis.__sqlite_set_prop_v2__(
+    ADDON_ID,
+    "world",
+    BOSS_CONFIG_KEY,
+    JSON.stringify({ autoEnabled: Boolean(config.autoEnabled) })
+  );
+}
+
+function clearActiveBossState() {
+  activeBoss = null;
+  bossDamageMap.clear();
+}
+
+function spawnFrostGolemBoss(preferredLocation = null, triggeredBy = "automático") {
+  if (activeBoss) {
+    const existing = world.getEntity(activeBoss.id);
+    if (existing && existing.isValid) {
+      return { ok: false, reason: "Ya hay un Rey de la Escarcha activo en el mundo." };
+    }
+    clearActiveBossState();
+  }
+
+  let dim;
+  let spawnLoc = null;
+
+  if (preferredLocation && preferredLocation.dimension) {
+    dim = preferredLocation.dimension;
+    spawnLoc = {
+      x: preferredLocation.x,
+      y: preferredLocation.y,
+      z: preferredLocation.z,
+    };
+  } else {
+    try {
+      dim = world.getDimension("minecraft:overworld");
+    } catch (e) {
+      return { ok: false, reason: "Overworld no disponible." };
+    }
+    const overworldPlayers = world.getAllPlayers().filter(
+      (p) => isValidPlayer(p) && p.dimension?.id === "minecraft:overworld"
+    );
+    if (triggeredBy === "automático" && overworldPlayers.length < 2) {
+      return { ok: false, reason: "Se requieren al menos 2 jugadores en Overworld." };
+    }
+    if (overworldPlayers.length === 0) {
+      return { ok: false, reason: "No hay jugadores en el Overworld." };
+    }
+    const chosen = overworldPlayers[randomInt(0, overworldPlayers.length - 1)];
+    spawnLoc = findSafeAirdropLocation(dim, chosen.location);
+    if (!spawnLoc) {
+      return { ok: false, reason: "No se encontró una superficie segura en chunks cargados." };
+    }
+  }
+
+  try {
+    const boss = dim.spawnEntity(ENTITY_FROST_BOSS, spawnLoc);
+    boss.nameTag = "§b§lRey de la Escarcha §f[Jefe Navideño]";
+
+    const now = Date.now();
+    activeBoss = {
+      id: boss.id,
+      x: Math.floor(spawnLoc.x),
+      y: Math.floor(spawnLoc.y),
+      z: Math.floor(spawnLoc.z),
+      dimensionId: dim.id,
+      spawnedAt: now,
+      expiresAt: now + BOSS_TTL_MS,
+      enraged: false,
+    };
+    bossDamageMap.clear();
+    nextScheduledBossAt = now + BOSS_INTERVAL_MS;
+
+    world.sendMessage(
+      `${PREFIX} §b§l¡HA APARECIDO EL REY DE LA ESCARCHA! §fEn §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §7(Overworld). ¡Derrotadlo juntos para ganar recompensas por participación!`
+    );
+    for (const p of world.getAllPlayers()) {
+      playSoundSafe(p, "mob.wither.spawn", { volume: 0.55, pitch: 1.35 });
+    }
+    console.warn(`[FCX Navidad] Rey de la Escarcha (${triggeredBy}) en ${activeBoss.x}, ${activeBoss.y}, ${activeBoss.z}`);
+    return { ok: true, record: activeBoss };
+  } catch (e) {
+    console.warn(`[FCX Navidad] Error invocando Rey de la Escarcha: ${e}`);
+    return { ok: false, reason: String(e) };
+  }
+}
+
+function tickFrostBossLifecycle(now) {
+  if (activeBoss) {
+    const entity = world.getEntity(activeBoss.id);
+    if (entity && entity.isValid) {
+      activeBoss.x = Math.floor(entity.location.x);
+      activeBoss.y = Math.floor(entity.location.y);
+      activeBoss.z = Math.floor(entity.location.z);
+    }
+    if (now >= activeBoss.expiresAt) {
+      if (entity && entity.isValid) {
+        try { entity.remove(); } catch (e) {}
+      }
+      world.sendMessage(
+        `${PREFIX} §bEl Rey de la Escarcha se ha retirado entre la ventisca al pasar 20 minutos.`
+      );
+      clearActiveBossState();
+    }
+    return;
+  }
+
+  const cfg = getBossConfig();
+  if (cfg.autoEnabled && now >= nextScheduledBossAt) {
+    const res = spawnFrostGolemBoss(null, "automático");
+    if (!res.ok) {
+      // Reintentar en 5 minutos si faltan jugadores o chunk seguro
+      nextScheduledBossAt = now + 5 * 60 * 1000;
+    }
+  }
+}
+
+// Habilidades ligeras del Rey de la Escarcha cada 140 ticks (7s, TPS-safe)
+system.runInterval(() => {
+  try {
+    if (!activeBoss) return;
+    const boss = world.getEntity(activeBoss.id);
+    if (!boss || !boss.isValid) return;
+
+    const loc = boss.location;
+    const dim = boss.dimension;
+    activeBoss.x = Math.floor(loc.x);
+    activeBoss.y = Math.floor(loc.y);
+    activeBoss.z = Math.floor(loc.z);
+
+    const nearbyPlayers = dim.getEntities({
+      type: "minecraft:player",
+      location: loc,
+      maxDistance: 12,
+    });
+    if (nearbyPlayers.length === 0) return;
+
+    // 1. Pulso de Escarcha (Slowness II por 4s + anillo de nieve + sonido)
+    for (const p of nearbyPlayers) {
+      if (!isValidPlayer(p)) continue;
+      try {
+        p.addEffect("slowness", 80, { amplifier: 1, showParticles: true });
+      } catch (e) {}
+      playSoundSafe(p, "mob.snowgolem.shoot", { volume: 0.7, pitch: 0.75 });
+      playSoundSafe(p, "random.glass", { volume: 0.45, pitch: 1.4 });
+    }
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12;
+      spawnParticleSafe(dim, "minecraft:snowflake_particle", {
+        x: loc.x + Math.cos(ang) * 3.2,
+        y: loc.y + 1.2 + (i % 3) * 0.4,
+        z: loc.z + Math.sin(ang) * 3.2,
+      });
+    }
+
+    // 2. Fase Enraged (< 50% HP, una sola vez por jefe)
+    if (!activeBoss.enraged) {
+      const health = boss.getComponent("minecraft:health");
+      if (health && health.effectiveMax > 0 && health.currentValue / health.effectiveMax < 0.5) {
+        activeBoss.enraged = true;
+        world.sendMessage(
+          `${PREFIX} §b§l¡El Rey de la Escarcha entra en FURIA GLACIAL (<50% HP)! §7Invoca guardias de escarcha a su alrededor.`
+        );
+        // Invocar máximo 3 strays alrededor
+        for (let i = 0; i < BOSS_MAX_STRAYS; i++) {
+          const ang = (Math.PI * 2 * i) / BOSS_MAX_STRAYS;
+          try {
+            dim.spawnEntity("minecraft:stray", {
+              x: loc.x + Math.cos(ang) * 3.5,
+              y: loc.y + 0.5,
+              z: loc.z + Math.sin(ang) * 3.5,
+            });
+          } catch (e) {}
+        }
+        // Leve empuje de nieve a jugadores cercanos
+        for (const p of nearbyPlayers) {
+          if (!isValidPlayer(p)) continue;
+          const dx = p.location.x - loc.x;
+          const dz = p.location.z - loc.z;
+          const len = Math.sqrt(dx * dx + dz * dz) || 1;
+          try {
+            p.applyKnockback({ x: (dx / len) * 1.1, z: (dz / len) * 1.1 }, 0.35);
+          } catch (e) {
+            try {
+              p.applyKnockback(dx / len, dz / len, 1.1, 0.35);
+            } catch (e2) {}
+          }
+          playSoundSafe(p, "mob.irongolem.death", { volume: 0.7, pitch: 0.7 });
+        }
+      }
+    }
+  } catch (e) {
+    console.warn(`[FCX Navidad] Error en habilidades del Rey de la Escarcha: ${e}`);
+  }
+}, BOSS_ABILITY_INTERVAL_TICKS);
+
+// Tracking de daño por jugador contra el Rey de la Escarcha
+world.afterEvents.entityHurt.subscribe((event) => {
+  try {
+    const hurt = event?.hurtEntity;
+    if (!hurt || hurt.typeId !== ENTITY_FROST_BOSS) return;
+    const attacker = event?.damageSource?.damagingEntity;
+    if (!isValidPlayer(attacker)) return;
+
+    // Si un admin invocó un jefe con /summon, adoptarlo automáticamente si no hay otro activo
+    if (!activeBoss) {
+      const now = Date.now();
+      activeBoss = {
+        id: hurt.id,
+        x: Math.floor(hurt.location.x),
+        y: Math.floor(hurt.location.y),
+        z: Math.floor(hurt.location.z),
+        dimensionId: hurt.dimension?.id || "minecraft:overworld",
+        spawnedAt: now,
+        expiresAt: now + BOSS_TTL_MS,
+        enraged: false,
+      };
+    }
+    if (hurt.id !== activeBoss.id) return;
+
+    const dmg = Math.max(0, Number(event.damage || 0));
+    if (dmg <= 0) return;
+
+    const pid = String(attacker.id || attacker.name);
+    const prev = bossDamageMap.get(pid) || { name: attacker.name, damage: 0 };
+    prev.name = attacker.name;
+    prev.damage += dmg;
+    bossDamageMap.set(pid, prev);
+  } catch (e) {}
+});
+
+function handleFrostBossDeath(deadBoss, killer) {
+  try {
+    if (isValidPlayer(killer)) {
+      const kId = String(killer.id || killer.name);
+      const prev = bossDamageMap.get(kId) || { name: killer.name, damage: 0 };
+      if (prev.damage < BOSS_MIN_DAMAGE_REWARD) {
+        prev.damage = BOSS_MIN_DAMAGE_REWARD;
+      }
+      prev.name = killer.name;
+      bossDamageMap.set(kId, prev);
+    }
+
+    const qualifiers = Array.from(bossDamageMap.entries())
+      .map(([pid, info]) => ({ pid, name: info.name, damage: Math.round(info.damage) }))
+      .filter((entry) => entry.damage >= BOSS_MIN_DAMAGE_REWARD)
+      .sort((a, b) => b.damage - a.damage);
+
+    const totalDamage = qualifiers.reduce((acc, e) => acc + e.damage, 0) || 1;
+    const onlineById = new Map();
+    const onlineByName = new Map();
+    for (const p of world.getAllPlayers()) {
+      if (!isValidPlayer(p)) continue;
+      onlineById.set(String(p.id), p);
+      onlineByName.set(p.name.toLowerCase(), p);
+    }
+
+    const podiumLines = [];
+    for (let rank = 0; rank < qualifiers.length; rank++) {
+      const entry = qualifiers[rank];
+      const player = onlineById.get(entry.pid) || onlineByName.get(entry.name.toLowerCase());
+      const share = Math.min(1, entry.damage / totalDamage);
+      // 35..75 por contribución + bono MVP (+15 para Top 1, máx 90)
+      const candyReward = Math.min(90, Math.round(35 + share * 40 + (rank === 0 ? 15 : 0)));
+      const giftCount = rank === 0 ? 2 : 1;
+
+      if (rank < 3) {
+        const medal = rank === 0 ? "§6#1 MVP" : rank === 1 ? "§f#2" : "§c#3";
+        podiumLines.push(`${medal} §e${entry.name} §7(${entry.damage} daño)`);
+      }
+
+      if (!player) continue;
+
+      addCandyCanes(player, candyReward);
+      const giftRes = giveItemSafe(player, ITEM_GIFT, giftCount);
+      let extraText = "";
+      let dropped = Boolean(giftRes.dropped);
+
+      if (rank < 3) {
+        if (Math.random() < 0.5) {
+          sendNavidadCrateKey(player);
+          extraText = " + §c§l1x Llave Navideña";
+        } else {
+          const treeRes = giveItemSafe(player, BLOCK_CHRISTMAS_TREE, 1);
+          if (treeRes.dropped) dropped = true;
+          extraText = " + §21x Árbol de Navidad 3D";
+        }
+      }
+
+      playChristmasJingle(player, "boss");
+      player.sendMessage(
+        `${PREFIX} §b§l¡Victoria contra el Rey de la Escarcha! §a(Puesto #${rank + 1}, ${entry.damage} daño) ` +
+        `Recibiste §c+${candyReward} Bastones§a, §6${giftCount}x Caja de Regalo${extraText}§a.`
+      );
+      if (dropped) {
+        player.sendMessage(`${PREFIX} §eAlgunos premios cayeron al suelo porque tu inventario estaba lleno.`);
+      }
+    }
+
+    if (podiumLines.length > 0) {
+      world.sendMessage(
+        `${PREFIX} §b§l¡El Rey de la Escarcha ha sido derrotado! §fPodio: ${podiumLines.join(" §8| ")}`
+      );
+    } else {
+      world.sendMessage(`${PREFIX} §bEl Rey de la Escarcha ha caído.`);
+    }
+  } catch (e) {
+    console.warn(`[FCX Navidad] Error procesando muerte del Rey de la Escarcha: ${e}`);
+  } finally {
+    if (!activeBoss || activeBoss.id === deadBoss.id) {
+      clearActiveBossState();
+    }
+  }
+}
+
+// =========================================================================
+// 8. SISTEMA SOCIAL "AMIGO SECRETO / BUZÓN DE REGALOS" (SQLITE)
+// =========================================================================
+
+function getKnownPlayersList() {
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", KNOWN_PLAYERS_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__(raw, []);
+  return Array.isArray(parsed) ? parsed.filter((n) => typeof n === "string" && n.trim().length > 0) : [];
+}
+
+function registerKnownPlayer(name) {
+  const clean = String(name || "").trim();
+  if (!clean) return;
+  const list = getKnownPlayersList();
+  const idx = list.findIndex((n) => n.toLowerCase() === clean.toLowerCase());
+  if (idx !== -1) list.splice(idx, 1);
+  list.unshift(clean);
+  if (list.length > KNOWN_PLAYERS_MAX) list.length = KNOWN_PLAYERS_MAX;
+  globalThis.__sqlite_set_prop_v2__(ADDON_ID, "world", KNOWN_PLAYERS_KEY, JSON.stringify(list));
+}
+
+function getMailbox(ownerName) {
+  const key = String(ownerName || "").trim().toLowerCase();
+  if (!key) return [];
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, key, MAILBOX_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__(raw, []);
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+function saveMailbox(ownerName, entries) {
+  const key = String(ownerName || "").trim().toLowerCase();
+  if (!key) throw new Error("Destinatario inválido.");
+  globalThis.__sqlite_set_prop_v2__(ADDON_ID, key, MAILBOX_KEY, JSON.stringify(entries));
+}
+
+function sanitizeDedication(text) {
+  return String(text || "")
+    .replace(/§./g, "")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim()
+    .slice(0, MAILBOX_MAX_MESSAGE_LEN);
+}
+
+function formatItemDisplayName(typeId, nameTag) {
+  if (nameTag && String(nameTag).trim()) return String(nameTag).trim();
+  const short = String(typeId || "item").replace(/^minecraft:|^fcx:/, "").replace(/_/g, " ");
+  return short.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// Blindaje anti-dupeo estricto: rechaza contenedores, cheques bancarios y llaves de crates
+function getGiftForbiddenReason(itemStack) {
+  if (!itemStack || !itemStack.typeId || itemStack.typeId === "minecraft:air") {
+    return "Debes sostener un ítem válido en tu mano principal.";
+  }
+  const idLower = String(itemStack.typeId).toLowerCase();
+  if (idLower.includes("shulker_box") || idLower.includes("bundle")) {
+    return "No se pueden envolver Shulker Boxes ni Bundles por seguridad anti-dupeo.";
+  }
+
+  const nameLower = String(itemStack.nameTag || "").replace(/§./g, "").toLowerCase();
+  let loreText = "";
+  try {
+    const lore = itemStack.getLore();
+    if (Array.isArray(lore)) {
+      loreText = lore.join(" ").replace(/§./g, "").toLowerCase();
+    }
+  } catch (e) {}
+
+  const combined = `${nameLower} ${loreText}`;
+  if (
+    combined.includes("cheque") ||
+    combined.includes("bank check") ||
+    combined.includes("llave") ||
+    combined.includes("crate key") ||
+    combined.includes("fcx_key") ||
+    /\bid\s*[:#]\s*[a-z0-9_-]{4,}/i.test(combined)
+  ) {
+    return "No se pueden enviar cheques bancarios ni llaves de crates por el Buzón.";
+  }
+  return null;
+}
+
+function serializeGiftItem(itemStack, amount) {
+  const enchantments = [];
+  try {
+    const enchComp = itemStack.getComponent("minecraft:enchantable");
+    const list = enchComp?.getEnchantments?.() || [];
+    for (const e of list) {
+      const eid = String(e?.type?.id || e?.type || "").trim();
+      const lvl = Math.max(1, Math.floor(Number(e?.level) || 1));
+      if (eid) enchantments.push({ id: eid, level: lvl });
+    }
+  } catch (e) {}
+
+  let lore = [];
+  try {
+    const rawLore = itemStack.getLore();
+    if (Array.isArray(rawLore)) {
+      lore = rawLore.slice(0, 4).map((line) => String(line).slice(0, 64));
+    }
+  } catch (e) {}
+
+  return {
+    typeId: String(itemStack.typeId),
+    amount: Math.max(1, Math.floor(Number(amount) || 1)),
+    nameTag: itemStack.nameTag ? String(itemStack.nameTag).slice(0, 48) : "",
+    lore,
+    enchantments,
+  };
+}
+
+function deserializeGiftItem(gift) {
+  const stack = new ItemStack(gift.typeId, Math.max(1, Math.floor(Number(gift.amount) || 1)));
+  if (gift.nameTag) {
+    try { stack.nameTag = String(gift.nameTag); } catch (e) {}
+  }
+  if (Array.isArray(gift.lore) && gift.lore.length > 0) {
+    try { stack.setLore(gift.lore); } catch (e) {}
+  }
+  if (Array.isArray(gift.enchantments) && gift.enchantments.length > 0) {
+    try {
+      const enchComp = stack.getComponent("minecraft:enchantable");
+      if (enchComp) {
+        for (const e of gift.enchantments) {
+          try {
+            const typeObj = new EnchantmentType(e.id);
+            enchComp.addEnchantment({ type: typeObj, level: Math.max(1, Number(e.level) || 1) });
+          } catch (e2) {}
+        }
+      }
+    } catch (e) {}
+  }
+  return stack;
+}
+
+function openMailboxHub(player) {
+  if (!isValidPlayer(player)) return;
+  const inbox = getMailbox(player.name);
+  const form = new ActionFormData()
+    .title("§d§lAmigo Secreto y Buzón")
+    .body(
+      `§7Regalos esperando en tu buzón: §e§l${inbox.length}§7/${MAILBOX_MAX_PENDING}\n\n` +
+      `§fEnvuelve el ítem que sostienes en tu mano principal y envíalo con dedicatoria (o como §dAmigo Secreto§f).`
+    )
+    .button(`§aAbrir Buzón de Regalos\n§7${inbox.length > 0 ? `¡Tienes ${inbox.length} regalo(s) pendiente(s)!` : "Sin regalos pendientes"}`)
+    .button("§cEnviar Regalo (Ítem en mano)\n§7Envuelve y dedica el ítem actual")
+    .button("§7Volver al Hub Navideño");
+
+  safeOpenForm(form, player, (res) => {
+    if (res.selection === 0) {
+      openMailboxInbox(player);
+    } else if (res.selection === 1) {
+      openSendGiftForm(player);
+    } else {
+      openChristmasHub(player);
+    }
+  }, () => openChristmasHub(player));
+}
+
+function openSendGiftForm(player) {
+  if (!isValidPlayer(player)) return;
+  const now = Date.now();
+  const cdKey = String(player.id || player.name).toLowerCase();
+  const lastSend = mailboxSendCooldowns.get(cdKey) || 0;
+  if (now - lastSend < MAILBOX_SEND_COOLDOWN_MS) {
+    const waitSecs = Math.ceil((MAILBOX_SEND_COOLDOWN_MS - (now - lastSend)) / 1000);
+    player.sendMessage(`${PREFIX} §eEspera §f${waitSecs}s §eantes de enviar otro regalo.`);
+    return;
+  }
+
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  const heldSlot = player.selectedSlotIndex;
+  const held = inv?.getItem(heldSlot);
+  const forbidden = getGiftForbiddenReason(held);
+  if (forbidden) {
+    player.sendMessage(`${PREFIX} §c${forbidden}`);
+    playSoundSafe(player, "note.bass", { volume: 0.8, pitch: 0.6 });
+    return;
+  }
+
+  const onlineOthers = world.getAllPlayers()
+    .filter((p) => isValidPlayer(p) && p.name.toLowerCase() !== player.name.toLowerCase())
+    .map((p) => p.name);
+  const dropdownOptions = ["(Escribir nombre abajo)", ...onlineOthers];
+  const itemLabel = formatItemDisplayName(held.typeId, held.nameTag);
+
+  const form = new ModalFormData()
+    .title("§c§lEnviar Regalo Navideño")
+    .dropdown(`Jugador conectado (Ítem: ${itemLabel} x${held.amount}):`, dropdownOptions)
+    .textField("O escribe el nombre exacto del destinatario:", "Ej: Steve")
+    .textField("Dedicatoria corta (máx. 80 caracteres):", "¡Feliz Navidad!")
+    .slider("Cantidad a envolver:", 1, Math.max(1, held.amount), { valueStep: 1, defaultValue: 1 })
+    .toggle("Enviar como Amigo Secreto (Anónimo)", { defaultValue: false });
+
+  safeOpenForm(form, player, (res) => {
+    const dropIdx = Number(res.formValues?.[0] || 0);
+    const typedName = String(res.formValues?.[1] || "").trim();
+    const dedication = sanitizeDedication(res.formValues?.[2] || "¡Feliz Navidad!") || "¡Feliz Navidad!";
+    const requestedAmount = Math.max(1, Math.floor(Number(res.formValues?.[3] || 1)));
+    const isAnonymous = Boolean(res.formValues?.[4]);
+
+    let targetName = dropIdx > 0 ? dropdownOptions[dropIdx] : typedName;
+    if (!targetName) {
+      player.sendMessage(`${PREFIX} §cDebes seleccionar o escribir un destinatario válido.`);
+      return;
+    }
+    if (targetName.toLowerCase() === player.name.toLowerCase()) {
+      player.sendMessage(`${PREFIX} §cNo puedes enviarte un regalo a ti mismo.`);
+      return;
+    }
+
+    // Validar destinatario contra jugadores conectados o conocidos en el servidor
+    const onlineTarget = world.getAllPlayers().find(
+      (p) => isValidPlayer(p) && p.name.toLowerCase() === targetName.toLowerCase()
+    );
+    const knownList = getKnownPlayersList();
+    const knownMatch = knownList.find((n) => n.toLowerCase() === targetName.toLowerCase());
+    if (!onlineTarget && !knownMatch) {
+      player.sendMessage(`${PREFIX} §cNo se encontró al jugador §f${targetName} §cen el servidor.`);
+      return;
+    }
+    targetName = onlineTarget ? onlineTarget.name : knownMatch;
+
+    // Verificar límite de 20 regalos pendientes en el buzón destino
+    const targetInbox = getMailbox(targetName);
+    if (targetInbox.length >= MAILBOX_MAX_PENDING) {
+      player.sendMessage(`${PREFIX} §cEl buzón de §f${targetName} §cestá lleno (${MAILBOX_MAX_PENDING}/${MAILBOX_MAX_PENDING}).`);
+      return;
+    }
+
+    // Revalidar ítem en mano en vivo justo antes de descontar (atomicidad anti-dupeo)
+    const liveInv = player.getComponent("minecraft:inventory")?.container;
+    const liveSlot = player.selectedSlotIndex;
+    const liveHeld = liveInv?.getItem(liveSlot);
+    const liveForbidden = getGiftForbiddenReason(liveHeld);
+    if (
+      liveForbidden ||
+      !liveHeld ||
+      liveHeld.typeId !== held.typeId ||
+      liveHeld.amount < requestedAmount
+    ) {
+      player.sendMessage(`${PREFIX} §cTu ítem en mano cambió o ya no es válido. Inténtalo de nuevo.`);
+      return;
+    }
+
+    const serialized = serializeGiftItem(liveHeld, requestedAmount);
+    const backupStack = liveHeld.clone();
+
+    // 1) Descontar ítem de la mano PRIMERO
+    if (liveHeld.amount > requestedAmount) {
+      liveHeld.amount -= requestedAmount;
+      liveInv.setItem(liveSlot, liveHeld);
+    } else {
+      liveInv.setItem(liveSlot, undefined);
+    }
+
+    // 2) Persistir en SQLite; si falla, restaurar el ítem al instante
+    const giftRecord = {
+      id: `${Date.now().toString(36)}_${randomInt(100, 999)}`,
+      ...serialized,
+      senderName: player.name,
+      anonymous: isAnonymous,
+      message: dedication,
+      sentAt: getTodayDateKey(),
+    };
+    targetInbox.push(giftRecord);
+
+    try {
+      saveMailbox(targetName, targetInbox);
+    } catch (err) {
+      try {
+        liveInv.setItem(liveSlot, backupStack);
+      } catch (e2) {}
+      player.sendMessage(`${PREFIX} §cError guardando el regalo. Tu ítem fue restaurado.`);
+      return;
+    }
+
+    mailboxSendCooldowns.set(cdKey, Date.now());
+    playSoundSafe(player, "note.bell", { volume: 0.7, pitch: 1.25 });
+    player.sendMessage(
+      `${PREFIX} §a¡Enviaste §f${requestedAmount}x ${formatItemDisplayName(serialized.typeId, serialized.nameTag)} §aa §e${targetName}§a` +
+      `${isAnonymous ? " §d(como Amigo Secreto)" : ""}§a!`
+    );
+
+    if (onlineTarget && isValidPlayer(onlineTarget)) {
+      const fromText = isAnonymous ? "§dun Amigo Secreto" : `§e${player.name}`;
+      onlineTarget.sendMessage(
+        `${PREFIX} §a¡Has recibido un regalo navideño de ${fromText}§a! Ábrelo en §f/s:navidad §7-> §dBuzón§a.`
+      );
+      playChristmasJingle(onlineTarget, "gift");
+    }
+  }, () => openMailboxHub(player));
+}
+
+function openMailboxInbox(player) {
+  if (!isValidPlayer(player)) return;
+  const inbox = getMailbox(player.name);
+  if (inbox.length === 0) {
+    const emptyForm = new ActionFormData()
+      .title("§d§lTu Buzón de Regalos")
+      .body("§7No tienes regalos pendientes en este momento.\n§7¡Pide a tus amigos que te envíen un detalle navideño!")
+      .button("§7Volver");
+    safeOpenForm(emptyForm, player, () => openMailboxHub(player), () => openMailboxHub(player));
+    return;
+  }
+
+  const form = new ActionFormData()
+    .title(`§d§lTu Buzón (${inbox.length}/${MAILBOX_MAX_PENDING})`)
+    .body("§7Selecciona un regalo para ver su dedicatoria y reclamarlo:");
+
+  for (const gift of inbox) {
+    const senderLabel = gift.anonymous ? "§dAmigo Secreto" : `§e${gift.senderName}`;
+    const itemLabel = formatItemDisplayName(gift.typeId, gift.nameTag);
+    form.button(`${senderLabel} §8- §f${gift.amount}x ${itemLabel}\n§7"${gift.message}"`);
+  }
+  form.button("§7Volver");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = Number(res.selection);
+    if (idx < 0 || idx >= inbox.length) {
+      openMailboxHub(player);
+      return;
+    }
+    claimMailboxGift(player, inbox[idx].id);
+  }, () => openMailboxHub(player));
+}
+
+function claimMailboxGift(player, giftId) {
+  if (!isValidPlayer(player)) return;
+  const lockKey = String(player.id || player.name).toLowerCase();
+  if (mailboxClaimLocks.has(lockKey)) return;
+  mailboxClaimLocks.add(lockKey);
+
+  try {
+    // Verificar espacio libre en inventario ANTES de borrar del buzón (atomicidad total)
+    if (getEmptyInventorySlots(player) < 1) {
+      player.sendMessage(`${PREFIX} §cTu inventario está lleno. Libera al menos 1 espacio para reclamar tu regalo.`);
+      playSoundSafe(player, "note.bass", { volume: 0.8, pitch: 0.6 });
+      return;
+    }
+
+    const inbox = getMailbox(player.name);
+    const idx = inbox.findIndex((g) => g.id === giftId);
+    if (idx === -1) {
+      player.sendMessage(`${PREFIX} §eEse regalo ya fue reclamado.`);
+      return;
+    }
+
+    const gift = inbox[idx];
+    let rebuilt;
+    try {
+      rebuilt = deserializeGiftItem(gift);
+    } catch (e) {
+      player.sendMessage(`${PREFIX} §cNo se pudo reconstruir el ítem del regalo (${gift.typeId}).`);
+      return;
+    }
+
+    const inv = player.getComponent("minecraft:inventory")?.container;
+    if (!inv) return;
+
+    // Quitar del buzón y guardar antes de entregar para evitar doble reclamo
+    inbox.splice(idx, 1);
+    saveMailbox(player.name, inbox);
+
+    const leftover = inv.addItem(rebuilt);
+    if (leftover) {
+      // Si por alguna razón falló la inserción, restaurar al buzón sin perder nada
+      inbox.splice(idx, 0, gift);
+      saveMailbox(player.name, inbox);
+      player.sendMessage(`${PREFIX} §cNo hubo espacio suficiente en tu inventario. El regalo sigue seguro en tu buzón.`);
+      return;
+    }
+
+    playChristmasJingle(player, "gift");
+    const loc = player.location;
+    for (let i = 0; i < 6; i++) {
+      spawnParticleSafe(player.dimension, "minecraft:villager_happy", {
+        x: loc.x + (Math.random() - 0.5) * 1.4,
+        y: loc.y + 1.0 + Math.random() * 0.8,
+        z: loc.z + (Math.random() - 0.5) * 1.4,
+      });
+    }
+
+    const fromText = gift.anonymous ? "§dAmigo Secreto" : `§e${gift.senderName}`;
+    player.sendMessage(
+      `${PREFIX} §a¡Reclamaste §f${gift.amount}x ${formatItemDisplayName(gift.typeId, gift.nameTag)} §ade ${fromText}§a! §7("${gift.message}")`
+    );
+  } finally {
+    mailboxClaimLocks.delete(lockKey);
+  }
+}
+
+// =========================================================================
+// NIEVE AMBIENTAL DE 3 NIVELES (OFF / EVENTOS / GLOBAL) EN SQLITE
+// =========================================================================
+
+function getSnowModeForPlayer(player) {
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY);
+  if (raw === undefined || raw === null) return "events";
+  if (raw === false || String(raw) === "false" || String(raw) === "off") return "off";
+  if (String(raw) === "global") return "global";
+  return "events";
+}
+
+function setSnowModeForPlayer(player, mode) {
+  const valid = mode === "off" || mode === "global" ? mode : "events";
+  globalThis.__sqlite_set_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY, valid);
+}
+
+function getSnowModeLabel(mode) {
+  if (mode === "global") return "§bNevada Global";
+  if (mode === "events") return "§aEventos y Spawn";
+  return "§cOFF";
 }
 
 function isNearSnowZone(player) {
@@ -1230,7 +2049,24 @@ function isNearSnowZone(player) {
     const adz = loc.z - drop.z;
     if (adx * adx + adz * adz <= SNOW_AIRDROP_RADIUS_SQ) return true;
   }
+
+  if (activeBoss && activeBoss.dimensionId === "minecraft:overworld") {
+    const bdx = loc.x - activeBoss.x;
+    const bdz = loc.z - activeBoss.z;
+    if (bdx * bdx + bdz * bdz <= SNOW_AIRDROP_RADIUS_SQ) return true;
+  }
   return false;
+}
+
+function isOutdoorsOverworld(player) {
+  try {
+    const loc = player.location;
+    const top = player.dimension.getTopmostBlock({ x: Math.floor(loc.x), z: Math.floor(loc.z) });
+    if (!top) return true;
+    return top.y <= Math.floor(loc.y) + 2;
+  } catch (e) {
+    return true;
+  }
 }
 
 system.runInterval(() => {
@@ -1239,15 +2075,31 @@ system.runInterval(() => {
     if (players.length === 0) return;
     for (const player of players) {
       if (!isValidPlayer(player)) continue;
-      if (!isSnowEnabledForPlayer(player)) continue;
-      if (!isNearSnowZone(player)) continue;
+      if (player.dimension?.id !== "minecraft:overworld") continue;
+      const mode = getSnowModeForPlayer(player);
+      if (mode === "off") continue;
+
       const loc = player.location;
-      for (let i = 0; i < 2; i++) {
-        spawnParticleSafe(player.dimension, "minecraft:snowflake_particle", {
-          x: loc.x + (Math.random() - 0.5) * 10,
-          y: loc.y + 3 + Math.random() * 4,
-          z: loc.z + (Math.random() - 0.5) * 10,
-        });
+      if (mode === "global") {
+        if (!isOutdoorsOverworld(player)) continue;
+        const count = randomInt(4, 6);
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 2 + Math.random() * 8; // radio hasta 10 bloques alrededor
+          spawnParticleSafe(player.dimension, "minecraft:snowflake_particle", {
+            x: loc.x + Math.cos(angle) * dist,
+            y: loc.y + 4.5 + Math.random() * 4.5,
+            z: loc.z + Math.sin(angle) * dist,
+          });
+        }
+      } else if (isNearSnowZone(player)) {
+        for (let i = 0; i < 2; i++) {
+          spawnParticleSafe(player.dimension, "minecraft:snowflake_particle", {
+            x: loc.x + (Math.random() - 0.5) * 10,
+            y: loc.y + 3 + Math.random() * 4,
+            z: loc.z + (Math.random() - 0.5) * 10,
+          });
+        }
       }
     }
   } catch (e) {}
@@ -1260,32 +2112,47 @@ system.runInterval(() => {
 function openAirdropStatusMenu(player) {
   if (!isValidPlayer(player)) return;
   const cfg = getAirdropConfig();
+  const bossCfg = getBossConfig();
+  const now = Date.now();
   const lines = [
-    `§7Airdrops automáticos: ${cfg.autoEnabled ? "§aACTIVOS" : "§cPAUSADOS"}`,
-    "",
+    "§6§l--- Airdrops de Santa ---",
+    `§7Automáticos: ${cfg.autoEnabled ? "§aACTIVOS" : "§cPAUSADOS"}`,
   ];
 
   if (activeAirdrops.size > 0) {
-    lines.push("§a§lAirdrops activos ahora:");
-    const now = Date.now();
     for (const drop of activeAirdrops.values()) {
       const minsLeft = Math.max(1, Math.ceil((drop.expiresAt - now) / 60000));
       lines.push(`§7- §f(${drop.variantLabel}) §eX: ${drop.x}, Y: ${drop.y}, Z: ${drop.z} §8(~${minsLeft}m)`);
     }
   } else {
-    const minsToNext = Math.max(1, Math.ceil((nextScheduledAirdropAt - Date.now()) / 60000));
-    lines.push("§7No hay ningún Regalo de Santa activo en este momento.");
+    const minsToNext = Math.max(1, Math.ceil((nextScheduledAirdropAt - now) / 60000));
+    lines.push("§7Sin Airdrop activo ahora.");
     if (cfg.autoEnabled) {
-      lines.push(`§7Próximo airdrop aproximado en: §e~${minsToNext} minutos§7.`);
+      lines.push(`§7Próximo aproximado en: §e~${minsToNext}m§7.`);
+    }
+  }
+
+  lines.push("");
+  lines.push("§b§l--- Mini-Jefe: Rey de la Escarcha ---");
+  lines.push(`§7Aparición automática: ${bossCfg.autoEnabled ? "§aACTIVA" : "§cPAUSADA"}`);
+  if (activeBoss) {
+    const minsLeft = Math.max(1, Math.ceil((activeBoss.expiresAt - now) / 60000));
+    lines.push(`§b§l¡ACTIVO AHORA! §eX: ${activeBoss.x}, Y: ${activeBoss.y}, Z: ${activeBoss.z} §8(~${minsLeft}m)`);
+    lines.push(`§7Participantes en combate: §f${bossDamageMap.size}`);
+  } else {
+    const minsBoss = Math.max(1, Math.ceil((nextScheduledBossAt - now) / 60000));
+    lines.push("§7Sin Rey de la Escarcha activo ahora.");
+    if (bossCfg.autoEnabled) {
+      lines.push(`§7Próximo posible en: §e~${minsBoss}m §8(req. 2+ jugadores)`);
     }
   }
 
   const form = new ActionFormData()
-    .title("§c§lAirdrop de Santa")
+    .title("§c§lEventos: Airdrops y Jefe")
     .body(lines.join("\n"))
     .button("§7Volver al Hub Navideño");
 
-  safeOpenForm(form, player, () => openChristmasHub(player));
+  safeOpenForm(form, player, () => openChristmasHub(player), () => openChristmasHub(player));
 }
 
 function openAdminGiveForm(admin) {
@@ -1380,16 +2247,19 @@ function openChristmasAdminMenu(player) {
     return;
   }
   const cfg = getAirdropConfig();
+  const bossCfg = getBossConfig();
   const form = new ActionFormData()
     .title("§c§lPanel Admin Navidad")
     .body(
-      `§7Airdrops activos: §e${activeAirdrops.size}\n` +
-      `§7Airdrops automáticos: ${cfg.autoEnabled ? "§aACTIVOS" : "§cPAUSADOS"}`
+      `§7Airdrops activos: §e${activeAirdrops.size} §8(${cfg.autoEnabled ? "§aAuto ON" : "§cAuto OFF"}§8)\n` +
+      `§7Rey de la Escarcha: ${activeBoss ? "§bACTIVO" : "§7Inactivo"} §8(${bossCfg.autoEnabled ? "§aAuto ON" : "§cAuto OFF"}§8)`
     )
     .button("§aInvocar NPC Santa Claus\n§7En tu posición actual")
     .button("§eLanzar Airdrop de Santa ahora\n§7Cerca de tu posición / Overworld")
-    .button("§bEntregar Bastones o Ítems\n§7A un jugador conectado")
+    .button("§b§lInvocar Rey de la Escarcha aquí\n§7Mini-Jefe 3D (450 HP)")
+    .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button(cfg.autoEnabled ? "§cPausar Airdrops automáticos" : "§aActivar Airdrops automáticos")
+    .button(bossCfg.autoEnabled ? "§cPausar Jefe automático (180m)" : "§aActivar Jefe automático (180m)")
     .button("§7Volver al Hub Navideño");
 
   safeOpenForm(form, player, (res) => {
@@ -1410,11 +2280,27 @@ function openChristmasAdminMenu(player) {
         player.sendMessage(`${PREFIX} §cNo se pudo lanzar el Airdrop: ${result.reason}`);
       }
     } else if (idx === 2) {
-      openAdminGiveForm(player);
+      const loc = {
+        dimension: player.dimension,
+        x: player.location.x,
+        y: player.location.y,
+        z: player.location.z,
+      };
+      const result = spawnFrostGolemBoss(loc, `admin:${player.name}`);
+      if (!result.ok) {
+        player.sendMessage(`${PREFIX} §cNo se pudo invocar al Rey de la Escarcha: ${result.reason}`);
+      }
     } else if (idx === 3) {
+      openAdminGiveForm(player);
+    } else if (idx === 4) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
+      openChristmasAdminMenu(player);
+    } else if (idx === 5) {
+      const nextBossEnabled = !bossCfg.autoEnabled;
+      setBossConfig({ autoEnabled: nextBossEnabled });
+      player.sendMessage(`${PREFIX} §bRey de la Escarcha automático: ${nextBossEnabled ? "§aACTIVADO" : "§cPAUSADO"}§b.`);
       openChristmasAdminMenu(player);
     } else {
       openChristmasHub(player);
@@ -1433,7 +2319,8 @@ function openChristmasHub(player) {
   const advent = getAdventState(player);
   const today = getTodayDateKey();
   const canClaimToday = advent.totalClaims < 24 && advent.lastClaimDate !== today;
-  const snowOn = isSnowEnabledForPlayer(player);
+  const snowMode = getSnowModeForPlayer(player);
+  const inboxCount = getMailbox(player.name).length;
   const isAdmin = isChristmasAdmin(player);
 
   const adventStatus = advent.totalClaims >= 24
@@ -1442,9 +2329,15 @@ function openChristmasHub(player) {
       ? `§a¡Día ${advent.totalClaims + 1} disponible!`
       : `§7Día ${advent.totalClaims}/24 (reclamado hoy)`;
 
-  const airdropSub = activeAirdrops.size > 0
-    ? `§a${activeAirdrops.size} activo(s) ahora`
-    : `§7Próximo en ~${Math.max(1, Math.ceil((nextScheduledAirdropAt - Date.now()) / 60000))}m`;
+  const mailboxSub = inboxCount > 0
+    ? `§a¡${inboxCount} regalo(s) esperando!`
+    : "§7Envía o recibe regalos con dedicatoria";
+
+  const eventsSub = activeBoss
+    ? `§b¡Rey de la Escarcha activo! §8(${activeAirdrops.size} airdrop)`
+    : activeAirdrops.size > 0
+      ? `§a${activeAirdrops.size} Airdrop(s) activo(s)`
+      : `§7Próximo Airdrop en ~${Math.max(1, Math.ceil((nextScheduledAirdropAt - Date.now()) / 60000))}m`;
 
   const form = new ActionFormData()
     .title("§c§lEvento Navideño FCX")
@@ -1455,11 +2348,12 @@ function openChristmasHub(player) {
     )
     .button(`§eCalendario de Adviento\n${adventStatus}`)
     .button(`§cTienda de Bastones\n§7Saldo: §f${balance} Bastones`)
-    .button(`§6Estado del Airdrop de Santa\n${airdropSub}`)
-    .button(`§bNieve Ambiental: ${snowOn ? "§aON" : "§cOFF"}\n§7Partículas ligeras en Spawn y eventos`);
+    .button(`§dAmigo Secreto / Buzón\n${mailboxSub}`)
+    .button(`§6Eventos: Airdrops y Jefe\n${eventsSub}`)
+    .button(`§bNieve Ambiental: ${getSnowModeLabel(snowMode)}\n§7Clic para cambiar (OFF / Eventos / Global)`);
 
   if (isAdmin) {
-    form.button("§dPanel Admin Navidad\n§7NPC Santa, Airdrops y entregas");
+    form.button("§5Panel Admin Navidad\n§7NPC Santa, Rey de la Escarcha y Airdrops");
   }
   form.button("§7Cerrar");
 
@@ -1470,13 +2364,15 @@ function openChristmasHub(player) {
     } else if (idx === 1) {
       openCandyShop(player);
     } else if (idx === 2) {
-      openAirdropStatusMenu(player);
+      openMailboxHub(player);
     } else if (idx === 3) {
-      const next = !snowOn;
-      setSnowEnabledForPlayer(player, next);
-      player.sendMessage(`${PREFIX} §bNieve ambiental: ${next ? "§aACTIVADA" : "§cDESACTIVADA"}§b.`);
+      openAirdropStatusMenu(player);
+    } else if (idx === 4) {
+      const nextMode = snowMode === "events" ? "global" : snowMode === "global" ? "off" : "events";
+      setSnowModeForPlayer(player, nextMode);
+      player.sendMessage(`${PREFIX} §bNieve ambiental cambiada a: ${getSnowModeLabel(nextMode)}§b.`);
       openChristmasHub(player);
-    } else if (isAdmin && idx === 4) {
+    } else if (isAdmin && idx === 5) {
       openChristmasAdminMenu(player);
     }
   });
@@ -1568,10 +2464,30 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
   }
 });
 
+world.afterEvents.playerSpawn.subscribe((event) => {
+  try {
+    const player = event?.player;
+    if (!isValidPlayer(player)) return;
+    registerKnownPlayer(player.name);
+    if (!event.initialSpawn) return;
+
+    system.runTimeout(() => {
+      if (!isValidPlayer(player)) return;
+      const pending = getMailbox(player.name);
+      if (pending.length > 0) {
+        player.sendMessage(
+          `${PREFIX} §d¡Tienes §e${pending.length} regalo(s) §dpendiente(s) en tu Buzón! Abre §f/s:navidad §dpara reclamarlos.`
+        );
+        playSoundSafe(player, "note.bell", { volume: 0.65, pitch: 1.25 });
+      }
+    }, 60);
+  } catch (e) {}
+});
+
 world.afterEvents.worldLoad.subscribe(() => {
   try {
     getCandyCanesObjective();
-    console.warn("[FCX Navidad] christmas_event_addon listo (Fase 5C).");
+    console.warn("[FCX Navidad] christmas_event_addon listo (Fase 6B).");
   } catch (e) {
     console.warn(`[FCX Navidad] Error en worldLoad: ${e}`);
   }

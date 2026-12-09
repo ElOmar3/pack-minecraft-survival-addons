@@ -1,0 +1,40 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:frost_golem_boss",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/frost_golem_boss"
+      },
+      "geometry": {
+        "default": "geometry.fcx_frost_golem_boss"
+      },
+      "animations": {
+        "idle": "animation.fcx_frost_golem_boss.idle",
+        "walk": "animation.fcx_frost_golem_boss.walk",
+        "attack": "animation.fcx_frost_golem_boss.attack",
+        "look_at_target": "animation.fcx_frost_golem_boss.look_at_target"
+      },
+      "scripts": {
+        "animate": [
+          "idle",
+          "walk",
+          {
+            "attack": "variable.attack_time > 0.0"
+          },
+          "look_at_target"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_frost_golem_boss"
+      ],
+      "spawn_egg": {
+        "base_color": "#48A6DE",
+        "overlay_color": "#D42632"
+      }
+    }
+  }
+}

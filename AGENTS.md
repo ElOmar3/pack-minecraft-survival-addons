@@ -79,7 +79,7 @@ Cualquier cambio en estos módulos requiere validación explícita con sus scrip
 El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
 
 ### Resource Pack (`resource_packs/christmas_event_rp/`)
-- **Peso total:** `< 2.0 MB` (~1.61 MB optimizado) y **cero toggles experimentales**.
+- **Peso total:** `< 2.0 MB` (~1.73 MB optimizado) y **cero toggles experimentales**.
 - **Texturas vanilla tematizadas:** 403 texturas de mobs vanilla + 4 cofres festivos en `textures/entity/**` (soportando `.png` y `.tga` y preservando exactamente canales alfa/emisivos y máscaras de tinte en `spider.tga`, `cave_spider.tga`, `sheep.tga`, `drowned.tga` y `enderman.tga`). En los 34 mobs promovidos a accesorios 3D se omite el gorro/nariz 2D plano para evitar superposición, conservando solo el detalle corporal.
 - **Accesorios 3D reales sobre 34 mobs vanilla (Overlay por 2.º Render Controller):**
   - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d`) con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas compartido `textures/entity/fcx/mob_christmas_accessories.png` (`64x64`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (34 geometrías acopladas al hueso real de cabeza/cuerpo sin reescribir geometrías ni animaciones vanilla).
@@ -92,6 +92,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
   - `fcx:santa_hat`: geometría 3D + attachable equipable en cabeza (`models/entity/fcx_santa_hat.geo.json`, `attachables/fcx_santa_hat.attachable.json`).
   - `fcx:christmas_gift`: caja de regalo 3D con 3 variantes de textura (`red`, `green`, `ice`), animación flotante/rotatoria y render controller por `query.variant`.
   - `fcx:santa_npc`: NPC Santa Claus 3D con barba, gorro y saco en espalda, más animaciones idle/look.
+  - `fcx:frost_golem_boss`: Mini-Jefe 3D "Rey de la Escarcha" (~2.8 bloques de alto, `128x128` pixel-art, 7 huesos jerárquicos, núcleo cristalino, bufanda navideña 3D, barba de carámbanos, corona de hielo + gorro de Santa 3D y animaciones `idle`/`walk`/`attack`).
 - **4 ítems pixel-art (`16x16` RGBA):** `fcx:candy_cane`, `fcx:christmas_cookie`, `fcx:santa_hat`, `fcx:christmas_gift_item` (`textures/items/` + `textures/item_texture.json`).
 - **Traducciones:** `texts/languages.json`, `texts/es_MX.lang`, `texts/es_ES.lang` y `texts/en_US.lang`.
 
@@ -101,6 +102,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - `tools/generate-christmas-hero-assets.py`: genera por código (Python + `Pillow`) los 4 ítems `16x16`, geometrías `.geo.json`, texturas 3D, attachables, animaciones, render controllers y traducciones del RP.
 - `tools/generate-christmas-decor-blocks.py`: genera los 5 bloques decorativos 3D colocables (BP `blocks/*.json`, RP `models/blocks/*.geo.json`, texturas `64x64`, `terrain_texture.json` y `blocks.json`).
 - `tools/generate-christmas-world-textures.py`: genera las texturas de atmósfera invernal del mundo (faroles, pastel, galleta, hojas de abeto escarchadas biome-tint safe, nieve y luna invernal) desde `bedrock-samples`.
+- `tools/generate-christmas-boss.py`: genera el Mini-Jefe 3D `fcx:frost_golem_boss` (BP `entities/fcx_frost_golem_boss.json`, RP geometría `128x128`, textura pixel-art, animaciones, render controller y entidad cliente).
 
 ### Behavior Pack (`behavior_packs/christmas_event_addon/`)
 - **Economía aislada:** scoreboard `candy_canes` independiente de `money` y `emission_earned`, con tope diario anti-granjas AFK (`150`/día) en drops de combate.
@@ -109,6 +111,9 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
 - **Tienda de Bastones:** compra de ítems navideños y Llave Navideña, más canje asimétrico de bastones físicos a saldo.
 - **Consumibles e ítems interactivos:** `fcx:candy_cane` y `fcx:christmas_cookie` con efectos vía `player.addEffect(...)`; `fcx:christmas_gift_item` con consumo atómico de 1 unidad y loot ponderado.
 - **Airdrops 3D de Santa (`fcx:christmas_gift`):** programador automático cada 50 minutos, búsqueda sin lag con `getTopmostBlock`, reclamo atómico con lock por entidad y limpieza automática a los 15 minutos.
+- **Mini-Jefe 3D "Rey de la Escarcha" (`fcx:frost_golem_boss`):** invocable desde Panel Admin o programado cada 180 min (req. 2+ jugadores en Overworld, máx. 1 activo), con Pulso de Escarcha cada 7s, fase Enraged (<50% HP con máx. 3 strays), tracking de daño por jugador y recompensas escaladas por participación + podio Top 3.
+- **Sistema Social "Amigo Secreto / Buzón" (`christmas_mailbox_v1`):** envío/recepción de regalos envueltos con dedicatoria (opción anónima), límite de 20 pendientes por buzón, cooldown de 30s, blindaje anti-dupeo (bloquea shulkers, bundles, cheques y llaves) y entrega/descuento atómicos.
+- **Jingles Navideños y Nevada Global Opcional:** villancicos con `note.bell`/`note.chime` (0 KB extra) para regalos, adviento y victoria de jefe; nieve personal de 3 niveles en SQLite (`OFF` / `Eventos y Spawn` / `Nevada Global` al aire libre en Overworld).
 
 ### Contratos `scriptevent`
 - `navidad:open_menu`: abre el Hub Navideño para el jugador indicado (disparado por `core_commands_addon` y `home_spawn_addon`).
@@ -119,7 +124,7 @@ El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clie
    - `behavior_packs/core_commands_addon/scripts/main.js` (botón y ruta `/s:navidad` en el menú principal).
    - `behavior_packs/home_spawn_addon/scripts/main.js` (saludo navideño al primer spawn y enrutamiento de NPCs con `"santa"`).
    - `behavior_packs/crates_addon/scripts/main.js` (tipo de cofre/llave `"navidad"` y listener `crates:give_navidad_key`).
-   - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` e ítems `fcx:*`).
+   - `behavior_packs/lag_cleaner_addon/scripts/main.js` (protección de entidades `fcx:santa_npc` / `fcx:christmas_gift` / `fcx:frost_golem_boss` e ítems `fcx:*`).
 2. **Retirar el BP y RP del mundo** (sin afectar al resto de los 26 addons):
    - Quitar la entrada de `christmas_event_addon` (`b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7`) de `world_config/world_behavior_packs.json`.
    - Quitar la entrada de `christmas_event_rp` (`d4e4083d-a51a-4e31-944d-287d76d882c7`) de `world_config/world_resource_packs.json`.

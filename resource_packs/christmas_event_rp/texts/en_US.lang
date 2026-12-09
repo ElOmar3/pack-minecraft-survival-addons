@@ -4,6 +4,7 @@ item.fcx:santa_hat.name=Santa Hat
 item.fcx:christmas_gift_item.name=Christmas Gift
 entity.fcx:christmas_gift.name=Christmas Gift Box
 entity.fcx:santa_npc.name=Santa Claus
+entity.fcx:frost_golem_boss.name=Frost Golem King
 tile.fcx:christmas_tree.name=3D Christmas Tree
 tile.fcx:christmas_lights.name=3D Christmas Lights
 tile.fcx:christmas_wreath.name=3D Christmas Wreath

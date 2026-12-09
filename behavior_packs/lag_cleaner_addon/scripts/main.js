@@ -272,7 +272,7 @@ function isShulkerBoxItemEntity(entity) {
 
 function isProtectedEntity(entity) {
   try {
-    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift")) return true;
+    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss")) return true;
     if (String(entity?.nameTag || "").trim()) return true;
     const tameable = entity?.getComponent?.("minecraft:tameable");
     if (tameable?.isTamed === true) return true;
