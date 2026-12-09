@@ -529,9 +529,17 @@ def make_santa_hat_cubes(bounds, mob_key):
     cz = (min_z + max_z) * 0.5
     top_y = max_y
 
+    # Bee: gorro mini proporcional sobre la frente del cuerpo (evita tragarse toda la abeja y antenas)
+    if mob_key == "bee":
+        w = 5.2
+        d = 5.2
+        cz = min_z + 2.8
+
     # Escala proporcional al tamaño de la cabeza/cuerpo
     ref = min(w, d)
     scale = max(0.35, min(2.0, ref / 8.0))
+    if mob_key == "bee":
+        scale = 0.52
     clearance = 0.45 * max(0.7, min(1.3, scale))
 
     fur_uv = tile_uv(0, 0)
@@ -624,7 +632,7 @@ def make_gift_bow_cubes(bounds, mob_key):
     ]
 
 
-def make_reindeer_cubes(bounds, mob_key):
+def make_reindeer_cubes(bounds, mob_key, target_bone=None, all_bones=None):
     min_x, max_x, min_y, max_y, min_z, max_z = bounds
     w = max_x - min_x
     h = max_y - min_y
@@ -632,6 +640,56 @@ def make_reindeer_cubes(bounds, mob_key):
     cx = (min_x + max_x) * 0.5
     cz = (min_z + max_z) * 0.5
     top_y = max_y
+
+    # Recolectar cubos reales (excluyendo planos 2D como barba de cabra) para detectar hocico y cráneo exactos
+    valid_cubes = []
+    if target_bone:
+        for c in target_bone.get("cubes", []):
+            sx, sy, sz = c["size"]
+            if sx > 0.1 and sy > 0.1 and sz > 0.1:
+                valid_cubes.append(c)
+    # En equinos v3 (horse_v3, donkey_v3, mule_v3), el hocico vive en el hueso hijo "Muzzle" (mismo pivot)
+    if all_bones and mob_key in ("horse_v3", "donkey_v3", "mule_v3"):
+        for b in all_bones:
+            if b.get("name") == "Muzzle":
+                for c in b.get("cubes", []):
+                    sx, sy, sz = c["size"]
+                    if sx > 0.1 and sy > 0.1 and sz > 0.1:
+                        valid_cubes.append(c)
+
+    # Cubo de hocico: el cubo válido más adelantado (menor Z)
+    snout_cube = None
+    if valid_cubes:
+        snout_cube = min(valid_cubes, key=lambda c: c["origin"][2] - float(c.get("inflate", 0.0) or 0.0))
+
+    # Ajustes precisos de cráneo para mobs de cuello largo o con orejas altas
+    if mob_key == "llama":
+        # Cráneo real: [-4, 15, -12] size [8, 18, 6] -> top_y=33.0, cz=-9.0
+        top_y = 33.0
+        cz = -10.2
+        w = 8.0
+        d = 6.0
+    elif mob_key == "camel":
+        # Cráneo superior: [-3.5, 30, -25] size [7, 14, 7] -> top_y=44.0, cz=-21.5
+        top_y = 44.0
+        cz = -21.5
+        w = 7.0
+        d = 7.0
+    elif mob_key in ("horse_v3", "donkey_v3", "mule_v3"):
+        # Head: [-3, 28, -11] size [6, 5, 7] -> top_y=33.0, delante de orejas cz=-8.2
+        top_y = 33.0
+        cz = -8.2
+        w = 6.0
+        d = 7.0
+    elif mob_key == "goat":
+        # Cráneo principal: [-2, 15, -16] size [5, 7, 10] -> ignora plano de barba en Y=6
+        min_y = 15.0
+        max_y = 22.0
+        top_y = 22.0
+        h = 7.0
+        cz = -11.0
+        w = 5.0
+        d = 10.0
 
     ref = min(w, d)
     scale = max(0.45, min(1.5, ref / 7.0))
@@ -643,6 +701,8 @@ def make_reindeer_cubes(bounds, mob_key):
     # En rabbit desplazamos los cuernos ligeramente hacia el frente (-Z) para dejar espacio a las orejas
     z_antler = cz - (d * 0.18 if mob_key == "rabbit" else 0.0)
     x_off = max(1.1, w * 0.30)
+    if mob_key == "llama":
+        x_off = 2.0
     t_main = max(0.65, 0.95 * scale)
     h_main = max(2.4, 4.4 * scale)
     t_prong = max(0.55, 0.75 * scale)
@@ -688,19 +748,30 @@ def make_reindeer_cubes(bounds, mob_key):
             )
         )
 
-    # Nariz roja brillante de Rodolfo sobresaliendo limpiamente del hocico (-Z)
-    ns = max(1.1, 1.85 * scale)
-    ny = min_y + h * 0.36
-    nz = min_z - ns * 0.72 - 0.25  # Holgura garantizada fuera de la cara frontal
+    # Nariz roja brillante de Rodolfo acoplada al cubo real del hocico (-Z)
+    ns = max(1.15, 1.85 * scale)
+    if snout_cube is not None:
+        sox, soy, soz = snout_cube["origin"]
+        ssx, ssy, ssz = snout_cube["size"]
+        sinf = float(snout_cube.get("inflate", 0.0) or 0.0)
+        snout_cx = sox + ssx * 0.5
+        ny = soy + ssy * 0.52
+        if mob_key in ("horse_v3", "donkey_v3", "mule_v3"):
+            ny = soy + ssy * 0.60
+        nz = (soz - sinf) - ns * 0.72 - 0.15
+    else:
+        snout_cx = cx
+        ny = min_y + h * 0.36
+        nz = min_z - ns * 0.72 - 0.20
     cubes.append(
-        cube([cx - ns / 2, ny - ns / 2, nz], [ns, ns, ns], nose_uv)
+        cube([snout_cx - ns / 2, ny - ns / 2, nz], [ns, ns, ns], nose_uv)
     )
 
-    # Pequeño cascabel dorado bajo el cuello/mentón (en animales grandes y medianos)
-    if scale >= 0.55 and mob_key not in ("rabbit", "armadillo"):
-        bs = max(1.0, 1.45 * scale)
+    # Cascabel dorado ajustado bajo el cuello solo en cuadrúpedos compactos (cero cascabeles flotantes)
+    if scale >= 0.65 and mob_key in ("cow", "mooshroom", "pig", "sheep", "panda", "polar_bear"):
+        bs = max(1.0, 1.35 * scale)
         cubes.append(
-            cube([cx - bs / 2, min_y - bs * 0.85, min_z + d * 0.25], [bs, bs, bs], bell_uv)
+            cube([cx - bs / 2, min_y - bs * 0.50, min_z + d * 0.48], [bs, bs, bs], bell_uv)
         )
 
     return cubes
@@ -1063,7 +1134,7 @@ def main():
         elif acc_type == "gift_bow":
             acc_cubes = make_gift_bow_cubes(bounds, mob_key)
         elif acc_type == "reindeer":
-            acc_cubes = make_reindeer_cubes(bounds, mob_key)
+            acc_cubes = make_reindeer_cubes(bounds, mob_key, target_bone=target_b, all_bones=vanilla_bones)
         elif acc_type == "witch_festive":
             acc_cubes = make_witch_festive_cubes(bounds, mob_key)
         else:

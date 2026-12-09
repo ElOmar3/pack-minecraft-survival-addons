@@ -996,11 +996,11 @@ def write_rp_registries():
         "padding": 8,
         "num_mip_levels": 4,
         "texture_data": {
-            "fcx_christmas_tree": {"textures": "textures/blocks/fcx/christmas_tree"},
-            "fcx_christmas_lights": {"textures": "textures/blocks/fcx/christmas_lights"},
-            "fcx_christmas_wreath": {"textures": "textures/blocks/fcx/christmas_wreath"},
-            "fcx_christmas_stocking": {"textures": "textures/blocks/fcx/christmas_stocking"},
-            "fcx_gift_decor_block": {"textures": "textures/blocks/fcx/gift_decor_block"},
+            "fcx_christmas_tree": {"textures": ["textures/blocks/fcx/christmas_tree"]},
+            "fcx_christmas_lights": {"textures": ["textures/blocks/fcx/christmas_lights"]},
+            "fcx_christmas_wreath": {"textures": ["textures/blocks/fcx/christmas_wreath"]},
+            "fcx_christmas_stocking": {"textures": ["textures/blocks/fcx/christmas_stocking"]},
+            "fcx_gift_decor_block": {"textures": ["textures/blocks/fcx/gift_decor_block"]},
         },
     }
     write_json(os.path.join(RP_DIR, "textures", "terrain_texture.json"), terrain_texture)

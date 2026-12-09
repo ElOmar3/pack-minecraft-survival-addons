@@ -78,7 +78,7 @@ Cualquier cambio en estos módulos requiere validación explícita con sus scrip
 
 El evento de Navidad fue diseñado para ser 100% autocontenido, ligero para clientes móviles y desactivable al finalizar la temporada sin afectar la economía ni el progreso del survival.
 
-### Resource Pack (`resource_packs/christmas_event_rp/`, v1.1.0)
+### Resource Pack (`resource_packs/christmas_event_rp/`, v1.1.1)
 - **Peso total:** `< 1.5 MB` (~1.23 MB optimizado) y **cero toggles experimentales**.
 - **Accesorios 3D reales sobre 62 mobs vanilla (Overlay por 2.º Render Controller):**
   - `render_controllers/fcx_mob_christmas_3d.render_controllers.json` (`controller.render.fcx_xmas_3d` y `controller.render.fcx_xmas_3d_adult`) usando `part_visibility` interno (`!query.is_invisible` / `!query.is_invisible && !query.is_baby`) para que cada `entity/*.entity.json` use un string plano 100% compatible con `1.8.0`, `1.10.0` y `1.26.0`, con material aislado (`Material.fcx_xmas_3d = "entity_alphatest"`), atlas pixel-art `textures/entity/fcx/mob_christmas_accessories.png` (`128x128`) y `models/entity/fcx_mobs_christmas_3d.geo.json` (62 geometrías con holgura `+0.40` acopladas a la cadena exacta de huesos vanilla sin reescribir geometrías ni animaciones base).
@@ -147,10 +147,14 @@ node -e 'for (const f of ["manifest_addons.json","world_config/world_behavior_pa
 # 3. Sintaxis del instalador Linux
 bash -n install.sh
 
-# 4. Empaquetado (cuando se modifiquen packs o manifests)
+# 4. Validación estructural y Microsoft Creator Tools del pack navideño (obligatorio al editar assets 3D/texturas)
+node tools/validate-christmas-pack.mjs --mct
+# (Además, al modificar modelos 3D o texturas, inspeccionar visualmente los renders locales en docs/ antes de hacer push)
+
+# 5. Empaquetado (cuando se modifiquen packs o manifests)
 node tools/build-mcpacks.js
 
-# 5. Revisión estricta de archivos staged (NUNCA usar git add . ni git add -A)
+# 6. Revisión estricta de archivos staged (NUNCA usar git add . ni git add -A)
 git diff --cached --name-only
 ```
 

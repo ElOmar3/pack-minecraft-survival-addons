@@ -11,6 +11,6 @@ tile.fcx:christmas_lights.name=Luces Navideñas 3D
 tile.fcx:christmas_wreath.name=Corona Navideña 3D
 tile.fcx:christmas_stocking.name=Bota Navideña 3D
 tile.fcx:gift_decor_block.name=Regalo Decorativo 3D
-entity.fcx:santa_npc.name=Santa Claus
 entity.fcx:christmas_gift.name=Caja de Regalo Navideña
+entity.fcx:santa_npc.name=Santa Claus
 entity.fcx:frost_golem_boss.name=Rey de la Escarcha

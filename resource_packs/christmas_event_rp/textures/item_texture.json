@@ -3,16 +3,24 @@
   "texture_name": "atlas.items",
   "texture_data": {
     "fcx_candy_cane": {
-      "textures": "textures/items/fcx_candy_cane"
+      "textures": [
+        "textures/items/fcx_candy_cane"
+      ]
     },
     "fcx_christmas_cookie": {
-      "textures": "textures/items/fcx_christmas_cookie"
+      "textures": [
+        "textures/items/fcx_christmas_cookie"
+      ]
     },
     "fcx_santa_hat_icon": {
-      "textures": "textures/items/fcx_santa_hat_icon"
+      "textures": [
+        "textures/items/fcx_santa_hat_icon"
+      ]
     },
     "fcx_christmas_gift_icon": {
-      "textures": "textures/items/fcx_christmas_gift_icon"
+      "textures": [
+        "textures/items/fcx_christmas_gift_icon"
+      ]
     }
   }
 }
