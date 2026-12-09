@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Navidad — Texturas y Mobs",
-    "description": "Pack de recursos navideño: accesorios 3D en 62 mobs, 9 bloques 3D, Piñata 7 Picos, pirotecnia 2.0 (3 castillos), comidas de posada y 3 jefes.",
+    "description": "Pack de recursos navideño: accesorios 3D en 62 mobs, 9 bloques 3D, Piñata 7 Picos, pirotecnia 2.0 (3 castillos), comidas de posada y 3 jefes 2.0.",
     "uuid": "d4e4083d-a51a-4e31-944d-287d76d882c7",
     "version": [
       1,
-      5,
+      6,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "ae92b125-8fc0-4319-bf0e-364b1531b729",
       "version": [
         1,
-        5,
+        6,
         0
       ]
     }

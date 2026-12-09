@@ -1331,35 +1331,34 @@ try {
           if (!welcomedPlayers.has(name)) {
             welcomedPlayers.add(name);
 
-            try {
-              player.runCommand("playsound random.levelup @s");
-              player.runCommand("title @s title §b§l¡Bienvenido!");
-              player.runCommand("title @s subtitle §7a Pacífico Comunitario");
-            } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
-
-            const obj = world.scoreboard.getObjective("money");
-            let bal = 0;
-            if (obj) {
+            if (!CHRISTMAS_EVENT_ENABLED) {
               try {
-                bal = (function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return 0;}} })(obj, player) ?? 0;
-              } catch (e) {
+                player.runCommand("playsound random.levelup @s");
+                player.runCommand("title @s title §b§l¡Bienvenido!");
+                player.runCommand("title @s subtitle §7a Pacífico Comunitario");
+              } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
+
+              const obj = world.scoreboard.getObjective("money");
+              let bal = 0;
+              if (obj) {
                 try {
-                  bal = obj.getScore(player.name) ?? 0;
-                } catch (e2) {
-                  bal = 0;
+                  bal = (function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return 0;}} })(obj, player) ?? 0;
+                } catch (e) {
+                  try {
+                    bal = obj.getScore(player.name) ?? 0;
+                  } catch (e2) {
+                    bal = 0;
+                  }
                 }
               }
-            }
 
-            player.sendMessage("§e==================================");
-            player.sendMessage(`§b§l¡Bienvenido a Pacífico Comunitario, §e${name}§b!`);
-            player.sendMessage(`§7Tu Dinero actual: §a$${bal}`);
-            player.sendMessage("§7Escribe §b/s:guias §7para abrir el tutorial visual interactivo.");
-            player.sendMessage("§7Lee y acepta las normas de convivencia con §b/s:reglas§7.");
-            if (CHRISTMAS_EVENT_ENABLED && event.initialSpawn) {
-              player.sendMessage("§c§l[Navidad] §f¡El Evento Navideño está activo! Usa §e/s:navidad §fpara abrir tu Calendario de Adviento y la Tienda.");
+              player.sendMessage("§e==================================");
+              player.sendMessage(`§b§l¡Bienvenido a Pacífico Comunitario, §e${name}§b!`);
+              player.sendMessage(`§7Tu Dinero actual: §a$${bal}`);
+              player.sendMessage("§7Escribe §b/s:guias §7para abrir el tutorial visual interactivo.");
+              player.sendMessage("§7Lee y acepta las normas de convivencia con §b/s:reglas§7.");
+              player.sendMessage("§e==================================");
             }
-            player.sendMessage("§e==================================");
           }
 
           checkServerMenuBook(player);

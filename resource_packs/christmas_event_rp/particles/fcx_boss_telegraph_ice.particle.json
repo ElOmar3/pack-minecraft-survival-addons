@@ -1,0 +1,72 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "fcx:boss_telegraph_ice",
+      "basic_render_parameters": {
+        "material": "particles_add",
+        "texture": "textures/particle/fcx_spark"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 28
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.15
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "math.random(0.85, 1.15)"
+      },
+      "minecraft:particle_initial_speed": "math.random(0.8, 1.8)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          1.2,
+          0
+        ],
+        "linear_drag_coefficient": 1.8
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.24 * (1.0 - v.particle_age / v.particle_lifetime * 0.45)",
+          "0.24 * (1.0 - v.particle_age / v.particle_lifetime * 0.45)"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 16,
+          "texture_height": 16,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            16,
+            16
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": {
+          "interpolant": "v.particle_age / v.particle_lifetime",
+          "gradient": {
+            "0.0": "#FFFFFFFF",
+            "0.25": "#FF6AF5FF",
+            "0.65": "#FF1CA8FF",
+            "1.0": "#0040C8FF"
+          }
+        }
+      },
+      "minecraft:emitter_shape_disc": {
+        "radius": 2.2,
+        "plane_normal": "y",
+        "surface_only": true,
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      }
+    }
+  }
+}

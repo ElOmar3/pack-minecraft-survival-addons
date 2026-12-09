@@ -21,8 +21,8 @@
         "height": 2.9
       },
       "minecraft:health": {
-        "value": 500,
-        "max": 500
+        "value": 850,
+        "max": 850
       },
       "minecraft:boss": {
         "hud_range": 48,
@@ -30,17 +30,17 @@
         "should_darken_sky": false
       },
       "minecraft:knockback_resistance": {
-        "value": 0.9
+        "value": 0.95
       },
       "minecraft:movement": {
-        "value": 0.22
+        "value": 0.24
       },
       "minecraft:attack": {
-        "damage": 9
+        "damage": 13
       },
       "minecraft:follow_range": {
-        "value": 40,
-        "max": 48
+        "value": 44,
+        "max": 52
       },
       "minecraft:breathable": {
         "breathes_air": true,
@@ -67,14 +67,14 @@
       },
       "minecraft:behavior.melee_attack": {
         "priority": 2,
-        "speed_multiplier": 1.15,
+        "speed_multiplier": 1.18,
         "track_target": true
       },
       "minecraft:behavior.nearest_attackable_target": {
         "priority": 1,
         "must_see": false,
         "reselect_targets": true,
-        "within_radius": 36.0,
+        "within_radius": 40.0,
         "entity_types": [
           {
             "filters": {
@@ -82,7 +82,7 @@
               "subject": "other",
               "value": "player"
             },
-            "max_dist": 36
+            "max_dist": 40
           }
         ]
       },
@@ -102,16 +102,29 @@
         "priority": 7
       },
       "minecraft:experience_reward": {
-        "on_death": "query.last_hit_by_player ? 140 : 0"
+        "on_death": "query.last_hit_by_player ? 210 : 0"
       },
       "minecraft:damage_sensor": {
         "triggers": [
           {
             "cause": "freezing",
             "deals_damage": "no"
+          },
+          {
+            "cause": "fall",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "drowning",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "suffocation",
+            "deals_damage": "no"
           }
         ]
-      }
+      },
+      "minecraft:fire_immune": {}
     }
   }
 }
