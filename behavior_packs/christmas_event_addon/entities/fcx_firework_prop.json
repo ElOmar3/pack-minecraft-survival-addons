@@ -27,6 +27,64 @@
         "minecraft:variant": {
           "value": 3
         }
+      },
+      "fcx:var_4": {
+        "minecraft:variant": {
+          "value": 4
+        }
+      },
+      "fcx:var_5": {
+        "minecraft:variant": {
+          "value": 5
+        }
+      },
+      "fcx:mode_thrown": {
+        "minecraft:collision_box": {
+          "width": 0.35,
+          "height": 0.35
+        },
+        "minecraft:physics": {
+          "has_gravity": true,
+          "has_collision": true
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        }
+      },
+      "fcx:mode_rocket": {
+        "minecraft:collision_box": {
+          "width": 0.4,
+          "height": 0.4
+        },
+        "minecraft:physics": {
+          "has_gravity": false,
+          "has_collision": false
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:knockback_resistance": {
+          "value": 1.0
+        }
+      },
+      "fcx:mode_castle": {
+        "minecraft:collision_box": {
+          "width": 0.9,
+          "height": 1.8
+        },
+        "minecraft:physics": {
+          "has_gravity": true,
+          "has_collision": true
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:knockback_resistance": {
+          "value": 1.0
+        }
       }
     },
     "components": {
@@ -34,19 +92,16 @@
         "value": 0
       },
       "minecraft:collision_box": {
-        "width": 0.4,
-        "height": 0.4
+        "width": 0.35,
+        "height": 0.35
       },
       "minecraft:physics": {
-        "has_gravity": false,
-        "has_collision": false
+        "has_gravity": true,
+        "has_collision": true
       },
       "minecraft:pushable": {
         "is_pushable": false,
         "is_pushable_by_piston": false
-      },
-      "minecraft:knockback_resistance": {
-        "value": 1.0
       },
       "minecraft:fire_immune": true,
       "minecraft:damage_sensor": {
@@ -59,31 +114,100 @@
       }
     },
     "events": {
-      "fcx:set_cebollita": {
+      "fcx:set_thrown": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_rocket",
+            "fcx:mode_castle"
+          ]
+        },
         "add": {
           "component_groups": [
-            "fcx:var_0"
+            "fcx:mode_thrown"
+          ]
+        }
+      },
+      "fcx:set_cebollita": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_rocket",
+            "fcx:mode_castle"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:mode_thrown"
           ]
         }
       },
       "fcx:set_coheton": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_rocket",
+            "fcx:mode_castle"
+          ]
+        },
         "add": {
           "component_groups": [
-            "fcx:var_1"
+            "fcx:var_1",
+            "fcx:mode_thrown"
           ]
         }
       },
       "fcx:set_rocket": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_thrown",
+            "fcx:mode_castle"
+          ]
+        },
         "add": {
           "component_groups": [
-            "fcx:var_2"
+            "fcx:var_2",
+            "fcx:mode_rocket"
           ]
         }
       },
       "fcx:set_castillo": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_thrown",
+            "fcx:mode_rocket"
+          ]
+        },
         "add": {
           "component_groups": [
-            "fcx:var_3"
+            "fcx:var_3",
+            "fcx:mode_castle"
+          ]
+        }
+      },
+      "fcx:set_castillo_mediano": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_thrown",
+            "fcx:mode_rocket"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_4",
+            "fcx:mode_castle"
+          ]
+        }
+      },
+      "fcx:set_castillo_grande": {
+        "remove": {
+          "component_groups": [
+            "fcx:mode_thrown",
+            "fcx:mode_rocket"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_5",
+            "fcx:mode_castle"
           ]
         }
       }

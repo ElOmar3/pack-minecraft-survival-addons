@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:castillo_mediano_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "FGF",
+      "WCW",
+      "TBT"
+    ],
+    "key": {
+      "F": {
+        "item": "fcx:christmas_firework"
+      },
+      "G": {
+        "item": "minecraft:gold_ingot"
+      },
+      "W": {
+        "item": "minecraft:gunpowder"
+      },
+      "C": {
+        "item": "fcx:castillo_pirotecnico"
+      },
+      "T": {
+        "item": "minecraft:stick"
+      },
+      "B": {
+        "item": "minecraft:gold_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:castillo_pirotecnico"
+      }
+    ],
+    "result": {
+      "item": "fcx:castillo_mediano",
+      "count": 1
+    }
+  }
+}

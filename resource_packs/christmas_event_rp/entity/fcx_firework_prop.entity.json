@@ -10,13 +10,17 @@
         "cebollita": "textures/entity/fcx/firework_cebollita",
         "coheton": "textures/entity/fcx/firework_coheton",
         "rocket": "textures/entity/fcx/firework_rocket",
-        "castillo": "textures/entity/fcx/firework_castillo"
+        "castillo": "textures/entity/fcx/firework_castillo",
+        "castillo_mediano": "textures/entity/fcx/firework_castillo_mediano",
+        "castillo_grande": "textures/entity/fcx/firework_castillo_grande"
       },
       "geometry": {
         "cebollita": "geometry.fcx_firework_cebollita",
         "coheton": "geometry.fcx_firework_coheton",
         "rocket": "geometry.fcx_firework_rocket",
-        "castillo": "geometry.fcx_firework_castillo"
+        "castillo": "geometry.fcx_firework_castillo",
+        "castillo_mediano": "geometry.fcx_firework_castillo_mediano",
+        "castillo_grande": "geometry.fcx_firework_castillo_grande"
       },
       "animations": {
         "spin": "animation.fcx_firework_prop.spin",
@@ -32,7 +36,7 @@
             "rocket_wobble": "query.variant == 2"
           },
           {
-            "wheel_spin": "query.variant == 3"
+            "wheel_spin": "query.variant >= 3"
           }
         ]
       },

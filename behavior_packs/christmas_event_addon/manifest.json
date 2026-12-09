@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Navidad — Evento y Recompensas",
-    "description": "Evento Navideño FCX: 9 bloques 3D, Piñata de Posada, 6 comidas mexicanas, pirotecnia, adviento, airdrops, 3 jefes 3D en rotación y Amigo Secreto.",
+    "description": "Evento Navideño FCX: 9 bloques 3D, Piñata, 6 comidas, pirotecnia 2.0 arrojadiza + 3 castillos, adviento, airdrops, 3 jefes y Amigo Secreto.",
     "uuid": "b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7",
     "version": [
       1,
-      4,
+      5,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "a03db870-16fe-44d3-9ebf-2d7c6ff9dab7",
       "version": [
         1,
-        4,
+        5,
         0
       ]
     },
@@ -31,7 +31,7 @@
       "uuid": "9b774fe0-4884-4712-95b1-f9a4916eba0d",
       "version": [
         1,
-        4,
+        5,
         0
       ],
       "entry": "scripts/main.js"

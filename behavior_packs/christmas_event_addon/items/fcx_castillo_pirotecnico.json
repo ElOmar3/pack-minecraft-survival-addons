@@ -10,7 +10,7 @@
     "components": {
       "minecraft:icon": "fcx_castillo_pirotecnico",
       "minecraft:display_name": {
-        "value": "Castillo Pirotécnico"
+        "value": "Castillo Pirotécnico Chico"
       },
       "minecraft:max_stack_size": 8,
       "minecraft:hand_equipped": false

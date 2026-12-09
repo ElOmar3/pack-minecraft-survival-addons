@@ -32,14 +32,28 @@
           "rotation": [
             0,
             0,
-            "query.life_time * 420.0"
+            "query.life_time * 360.0"
           ]
         },
-        "wheel_high": {
+        "wheel_mid": {
           "rotation": [
             0,
             0,
-            "query.life_time * -540.0"
+            "query.life_time * -450.0"
+          ]
+        },
+        "wheel_top": {
+          "rotation": [
+            0,
+            0,
+            "query.life_time * 540.0"
+          ]
+        },
+        "crown_star": {
+          "rotation": [
+            0,
+            "query.life_time * 180.0",
+            0
           ]
         }
       }

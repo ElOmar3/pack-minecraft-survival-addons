@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:castillo_grande_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "FDF",
+      "CMC",
+      "BGB"
+    ],
+    "key": {
+      "F": {
+        "item": "fcx:christmas_firework"
+      },
+      "D": {
+        "item": "minecraft:diamond"
+      },
+      "C": {
+        "item": "fcx:castillo_pirotecnico"
+      },
+      "M": {
+        "item": "fcx:castillo_mediano"
+      },
+      "B": {
+        "item": "minecraft:gold_block"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:castillo_mediano"
+      }
+    ],
+    "result": {
+      "item": "fcx:castillo_grande",
+      "count": 1
+    }
+  }
+}

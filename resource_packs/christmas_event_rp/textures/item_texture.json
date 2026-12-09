@@ -81,6 +81,16 @@
       "textures": [
         "textures/items/fcx_rosca_reyes"
       ]
+    },
+    "fcx_castillo_mediano": {
+      "textures": [
+        "textures/items/fcx_castillo_mediano"
+      ]
+    },
+    "fcx_castillo_grande": {
+      "textures": [
+        "textures/items/fcx_castillo_grande"
+      ]
     }
   }
 }

@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:castillo_mediano",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_castillo_mediano",
+      "minecraft:display_name": {
+        "value": "Castillo Pirotécnico Mediano"
+      },
+      "minecraft:max_stack_size": 4,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

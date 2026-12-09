@@ -8,7 +8,9 @@
             "Geometry.cebollita",
             "Geometry.coheton",
             "Geometry.rocket",
-            "Geometry.castillo"
+            "Geometry.castillo",
+            "Geometry.castillo_mediano",
+            "Geometry.castillo_grande"
           ]
         },
         "textures": {
@@ -16,7 +18,9 @@
             "Texture.cebollita",
             "Texture.coheton",
             "Texture.rocket",
-            "Texture.castillo"
+            "Texture.castillo",
+            "Texture.castillo_mediano",
+            "Texture.castillo_grande"
           ]
         }
       },
