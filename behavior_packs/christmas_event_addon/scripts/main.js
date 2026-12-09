@@ -300,10 +300,13 @@ const AIRDROP_VARIANTS = [
   { event: "fcx:set_ice", label: "Azul Hielo" },
 ];
 
-// Constantes de nieve ambiental ligera
-const SNOW_INTERVAL_TICKS = 20;
+// Constantes de nieve ambiental ligera (compatible con /reload)
+const SNOW_INTERVAL_TICKS = 8;
 const SNOW_SPAWN_RADIUS_SQ = 96 * 96;
 const SNOW_AIRDROP_RADIUS_SQ = 80 * 80;
+const SNOW_OVERWORLD_MIN_Y = -60;
+const SNOW_OVERWORLD_MAX_Y = 315;
+const SNOW_CACHE_MAX_ENTRIES = 200;
 
 // Ítems, bloques y entidades custom del evento
 const ITEM_CANDY_CANE = "fcx:candy_cane";
@@ -3904,20 +3907,100 @@ function claimMailboxGift(player, giftId) {
 }
 
 // =========================================================================
-// NIEVE AMBIENTAL DE 3 NIVELES (OFF / EVENTOS / GLOBAL) EN SQLITE
+// NIEVE AMBIENTAL DE 3 NIVELES (OFF / EVENTOS / GLOBAL) EN SQLITE + CACHÉ
 // =========================================================================
 
+const snowModeCache = new Map(); // ownerKey -> { mode, writtenAt, syncedAt }
+let snowLoopStep = 0;
+
+function getSnowOwnerKey(player) {
+  if (typeof globalThis.__sqlite_owner_key_v2__ === "function") {
+    return globalThis.__sqlite_owner_key_v2__(player);
+  }
+  return String(player?.name || player?.id || "world").toLowerCase();
+}
+
+function normalizeSnowMode(raw) {
+  if (raw === undefined || raw === null) return null;
+  let val = raw;
+  if (typeof val === "string" && typeof globalThis.__sqlite_read_json_v3__ === "function") {
+    const trimmed = val.trim();
+    if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || trimmed === "true" || trimmed === "false") {
+      val = globalThis.__sqlite_read_json_v3__(trimmed, trimmed);
+    }
+  }
+  if (val === false) return "off";
+  if (val === true) return "events";
+  const str = String(val).trim().toLowerCase();
+  if (str === "off" || str === "false" || str === "0") return "off";
+  if (str === "global" || str === "2") return "global";
+  if (str === "events" || str === "true" || str === "1" || str === "spawn") return "events";
+  return "events";
+}
+
+function setSnowCacheEntry(ownerKey, entry) {
+  if (snowModeCache.has(ownerKey)) snowModeCache.delete(ownerKey);
+  snowModeCache.set(ownerKey, entry);
+  while (snowModeCache.size > SNOW_CACHE_MAX_ENTRIES) {
+    const oldestKey = snowModeCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    snowModeCache.delete(oldestKey);
+  }
+}
+
 function getSnowModeForPlayer(player) {
+  const ownerKey = getSnowOwnerKey(player);
+  const syncTs = Number(globalThis.__sqlite_sync_complete_v2__?.get(ADDON_ID) || 0);
+  const cached = snowModeCache.get(ownerKey);
+  if (cached) {
+    if (cached.writtenAt > 0 && cached.writtenAt >= syncTs) return cached.mode;
+    if (syncTs > 0 && cached.syncedAt >= syncTs) return cached.mode;
+  }
+
   const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY);
-  if (raw === undefined || raw === null) return "events";
-  if (raw === false || String(raw) === "false" || String(raw) === "off") return "off";
-  if (String(raw) === "global") return "global";
+  const normalized = normalizeSnowMode(raw);
+  if (normalized !== null) {
+    setSnowCacheEntry(ownerKey, { mode: normalized, writtenAt: 0, syncedAt: syncTs });
+    return normalized;
+  }
+
+  if (cached) return cached.mode;
+  if (syncTs > 0) {
+    setSnowCacheEntry(ownerKey, { mode: "events", writtenAt: 0, syncedAt: syncTs });
+  }
   return "events";
 }
 
 function setSnowModeForPlayer(player, mode) {
-  const valid = mode === "off" || mode === "global" ? mode : "events";
+  const valid = normalizeSnowMode(mode) || "events";
+  const ownerKey = getSnowOwnerKey(player);
+  const syncTs = Number(globalThis.__sqlite_sync_complete_v2__?.get(ADDON_ID) || 0);
+  setSnowCacheEntry(ownerKey, { mode: valid, writtenAt: Date.now(), syncedAt: syncTs });
   globalThis.__sqlite_set_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY, valid);
+  return valid;
+}
+
+function rehydrateOnlineSnowModes() {
+  try {
+    const syncTs = Number(globalThis.__sqlite_sync_complete_v2__?.get(ADDON_ID) || 0);
+    const players = world.getAllPlayers();
+    for (const player of players) {
+      if (!isValidPlayer(player)) continue;
+      const ownerKey = getSnowOwnerKey(player);
+      const cached = snowModeCache.get(ownerKey);
+      if (cached && cached.writtenAt > 0 && cached.writtenAt >= syncTs) continue;
+      const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, player, SNOW_PREF_KEY);
+      const normalized = normalizeSnowMode(raw);
+      if (normalized !== null) {
+        setSnowCacheEntry(ownerKey, { mode: normalized, writtenAt: 0, syncedAt: syncTs });
+      }
+    }
+  } catch (e) {}
+}
+
+// Re-hidratación automática tras /reload para jugadores ya conectados
+for (const delayTick of [10, 40, 100, 210]) {
+  system.runTimeout(() => rehydrateOnlineSnowModes(), delayTick);
 }
 
 function getSnowModeLabel(mode) {
@@ -3954,18 +4037,97 @@ function isNearSnowZone(player) {
 }
 
 function isOutdoorsOverworld(player) {
+  if (player.dimension?.id !== "minecraft:overworld") return false;
   try {
     const loc = player.location;
-    const top = player.dimension.getTopmostBlock({ x: Math.floor(loc.x), z: Math.floor(loc.z) });
-    if (!top) return true;
-    return top.y <= Math.floor(loc.y) + 2;
+    const topBlock = player.dimension.getTopmostBlock({
+      x: Math.floor(loc.x),
+      z: Math.floor(loc.z),
+    });
+    if (!topBlock) return true;
+    const topY = topBlock.location ? topBlock.location.y : topBlock.y;
+    if (!Number.isFinite(topY)) return false;
+    return topY <= Math.floor(loc.y) + 2;
   } catch (e) {
-    return true;
+    // Chunk aún no listo o límite vertical: omitir este tick sin romper el intervalo
+    return false;
   }
+}
+
+function spawnSnowParticleAt(dimension, particleId, x, y, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+  if (y < SNOW_OVERWORLD_MIN_Y || y > SNOW_OVERWORLD_MAX_Y) return;
+  try {
+    dimension.spawnParticle(particleId, { x, y, z });
+  } catch (e) {}
+}
+
+function spawnSnowFlurryAroundPlayer(
+  player,
+  fallingCount,
+  flakeCount,
+  minRadius,
+  maxRadius,
+  forwardBias,
+  minYOffset,
+  maxYOffset
+) {
+  const dim = player.dimension;
+  const loc = player.location;
+  let fx = 0;
+  let fz = 0;
+  try {
+    const view = player.getViewDirection();
+    const horizLen = Math.hypot(view.x, view.z);
+    if (horizLen > 0.01) {
+      fx = view.x / horizLen;
+      fz = view.z / horizLen;
+    }
+  } catch (e) {}
+
+  const cx = loc.x + fx * forwardBias;
+  const cz = loc.z + fz * forwardBias;
+  const radiusSpan = Math.max(0.1, maxRadius - minRadius);
+  const ySpan = Math.max(0.1, maxYOffset - minYOffset);
+
+  for (let i = 0; i < fallingCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = minRadius + Math.random() * radiusSpan;
+    spawnSnowParticleAt(
+      dim,
+      "minecraft:falling_dust_top_snow_particle",
+      cx + Math.cos(angle) * dist,
+      loc.y + minYOffset + Math.random() * ySpan,
+      cz + Math.sin(angle) * dist
+    );
+  }
+
+  for (let i = 0; i < flakeCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = minRadius + Math.random() * radiusSpan;
+    spawnSnowParticleAt(
+      dim,
+      "minecraft:snowflake_particle",
+      cx + Math.cos(angle) * dist,
+      loc.y + minYOffset + Math.random() * ySpan,
+      cz + Math.sin(angle) * dist
+    );
+  }
+}
+
+function spawnSnowTestBurst(player) {
+  if (!isValidPlayer(player)) return;
+  spawnSnowFlurryAroundPlayer(player, 10, 6, 1.0, 4.5, 2.5, 1.8, 4.2);
+  playSoundSafe(player, "dig.snow", { volume: 0.6, pitch: 1.25 });
+  system.runTimeout(() => {
+    if (!isValidPlayer(player)) return;
+    spawnSnowFlurryAroundPlayer(player, 8, 5, 1.2, 5.5, 2.5, 2.2, 5.0);
+  }, 6);
 }
 
 system.runInterval(() => {
   try {
+    snowLoopStep++;
     const players = world.getAllPlayers();
     if (players.length === 0) return;
     for (const player of players) {
@@ -3974,27 +4136,11 @@ system.runInterval(() => {
       const mode = getSnowModeForPlayer(player);
       if (mode === "off") continue;
 
-      const loc = player.location;
       if (mode === "global") {
         if (!isOutdoorsOverworld(player)) continue;
-        const count = randomInt(4, 6);
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const dist = 2 + Math.random() * 8; // radio hasta 10 bloques alrededor
-          spawnParticleSafe(player.dimension, "minecraft:snowflake_particle", {
-            x: loc.x + Math.cos(angle) * dist,
-            y: loc.y + 4.5 + Math.random() * 4.5,
-            z: loc.z + Math.sin(angle) * dist,
-          });
-        }
-      } else if (isNearSnowZone(player)) {
-        for (let i = 0; i < 2; i++) {
-          spawnParticleSafe(player.dimension, "minecraft:snowflake_particle", {
-            x: loc.x + (Math.random() - 0.5) * 10,
-            y: loc.y + 3 + Math.random() * 4,
-            z: loc.z + (Math.random() - 0.5) * 10,
-          });
-        }
+        spawnSnowFlurryAroundPlayer(player, 5, 3, 1.5, 9.0, 2.5, 2.5, 6.5);
+      } else if (snowLoopStep % 2 === 0 && isNearSnowZone(player) && isOutdoorsOverworld(player)) {
+        spawnSnowFlurryAroundPlayer(player, 3, 2, 1.5, 8.0, 2.0, 2.5, 6.0);
       }
     }
   } catch (e) {}
@@ -4225,6 +4371,7 @@ function openChristmasAdminMenu(player) {
     .button("§bKit Fase 8C (6 Bloques + 5 Ítems)\n§7Chimenea, Trineo, Buzón, Campana, Varita...")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button("§dProbar Bienvenida + Música Navideña\n§7Previsualiza título, banner y canción")
+    .button("§bProbar Ráfaga de Nieve aquí\n§7Dispara partículas de nieve al instante")
     .button(cfg.autoEnabled ? "§cPausar Airdrops automáticos" : "§aActivar Airdrops automáticos")
     .button(bossCfg.autoEnabled ? "§cPausar Rotación de Jefes (180m)" : "§aActivar Rotación de Jefes (180m)")
     .button("§7Volver al Hub Navideño");
@@ -4279,11 +4426,14 @@ function openChristmasAdminMenu(player) {
     } else if (idx === 6) {
       showChristmasWelcome(player, true);
     } else if (idx === 7) {
+      spawnSnowTestBurst(player);
+      player.sendMessage(`${PREFIX} §bRáfaga de nieve de prueba disparada frente a ti.`);
+    } else if (idx === 8) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 8) {
+    } else if (idx === 9) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
       player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);
@@ -4355,8 +4505,20 @@ function openChristmasHub(player) {
       openAirdropStatusMenu(player);
     } else if (idx === 4) {
       const nextMode = snowMode === "events" ? "global" : snowMode === "global" ? "off" : "events";
-      setSnowModeForPlayer(player, nextMode);
-      player.sendMessage(`${PREFIX} §bNieve ambiental cambiada a: ${getSnowModeLabel(nextMode)}§b.`);
+      const applied = setSnowModeForPlayer(player, nextMode);
+      if (applied === "global") {
+        player.sendMessage(`${PREFIX} §bModo de nieve activo: §b§lNevada Global §7(nieva al aire libre en todo el Overworld).`);
+        if (player.dimension?.id === "minecraft:overworld") {
+          spawnSnowTestBurst(player);
+        } else {
+          player.sendMessage(`${PREFIX} §7(Verás la nevada al volver al Overworld.)`);
+        }
+      } else if (applied === "events") {
+        player.sendMessage(`${PREFIX} §bModo de nieve activo: §a§lEventos y Spawn §7(nieva cerca del spawn, airdrops y jefes).`);
+      } else {
+        player.sendMessage(`${PREFIX} §bModo de nieve activo: §c§lOFF §7(nieve ambiental desactivada).`);
+      }
+      menuOpenDebounceTicks.delete(key);
       openChristmasHub(player);
     } else if (isAdmin && idx === 5) {
       openChristmasAdminMenu(player);
