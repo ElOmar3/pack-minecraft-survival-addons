@@ -248,11 +248,16 @@ const SNOW_INTERVAL_TICKS = 20;
 const SNOW_SPAWN_RADIUS_SQ = 96 * 96;
 const SNOW_AIRDROP_RADIUS_SQ = 80 * 80;
 
-// Ítems y entidades custom del evento
+// Ítems, bloques y entidades custom del evento
 const ITEM_CANDY_CANE = "fcx:candy_cane";
 const ITEM_COOKIE = "fcx:christmas_cookie";
 const ITEM_SANTA_HAT = "fcx:santa_hat";
 const ITEM_GIFT = "fcx:christmas_gift_item";
+const BLOCK_CHRISTMAS_TREE = "fcx:christmas_tree";
+const BLOCK_CHRISTMAS_LIGHTS = "fcx:christmas_lights";
+const BLOCK_CHRISTMAS_WREATH = "fcx:christmas_wreath";
+const BLOCK_CHRISTMAS_STOCKING = "fcx:christmas_stocking";
+const BLOCK_GIFT_DECOR = "fcx:gift_decor_block";
 const ENTITY_GIFT = "fcx:christmas_gift";
 const ENTITY_SANTA_NPC = "fcx:santa_npc";
 
@@ -263,6 +268,13 @@ const SHOP_PRICE_NAVIDAD_KEY = 90;
 const SHOP_PRICE_COOKIES_PACK = 20;
 const SHOP_PRICE_CANDY_PACK = 25;
 const EXCHANGE_CANDY_TO_SCORE = 5; // Asimétrico frente a compra (25 / 4 = 6.25)
+
+// Precios de Decoración 3D (Fase 6A)
+const SHOP_PRICE_DECOR_TREE = 45;
+const SHOP_PRICE_DECOR_LIGHTS = 20;
+const SHOP_PRICE_DECOR_WREATH = 25;
+const SHOP_PRICE_DECOR_STOCKING = 20;
+const SHOP_PRICE_DECOR_GIFT = 25;
 
 const HOSTILE_MOB_TYPES = new Set([
   "minecraft:blaze", "minecraft:bogged", "minecraft:breeze", "minecraft:cave_spider",
@@ -585,6 +597,7 @@ function getAdventRewardSpec(dayNumber) {
       items: [
         { typeId: ITEM_GIFT, amount: 2, label: "2x Caja de Regalo" },
         { typeId: ITEM_SANTA_HAT, amount: 1, label: "1x Gorro de Santa 3D" },
+        { typeId: BLOCK_CHRISTMAS_TREE, amount: 1, label: "1x Árbol de Navidad 3D" },
       ],
       navidadKey: true,
     };
@@ -603,12 +616,18 @@ function getAdventRewardSpec(dayNumber) {
   if (dayNumber === 5 || dayNumber === 15) {
     items.push({ typeId: ITEM_GIFT, amount: 1, label: "1x Caja de Regalo" });
     title = `Hito Especial - Día ${dayNumber}`;
+  } else if (dayNumber === 8) {
+    items.push({ typeId: BLOCK_CHRISTMAS_LIGHTS, amount: 2, label: "2x Luces Navideñas 3D" });
+    title = "Hito Decoración - Día 8";
   } else if (dayNumber === 10 || dayNumber === 20) {
     navidadKey = true;
     title = `Hito de Llave Navideña - Día ${dayNumber}`;
   } else if (dayNumber === 12) {
     items.push({ typeId: ITEM_SANTA_HAT, amount: 1, label: "1x Gorro de Santa 3D" });
     title = "Hito de Gorro de Santa - Día 12";
+  } else if (dayNumber === 18) {
+    items.push({ typeId: BLOCK_CHRISTMAS_TREE, amount: 1, label: "1x Árbol de Navidad 3D" });
+    title = "Hito Decoración - Día 18";
   }
 
   return { title, candyCanes, items, navidadKey };
@@ -772,6 +791,7 @@ function openCandyShop(player) {
     .button(`§cGorro de Santa 3D\n§7Costo: §e${SHOP_PRICE_SANTA_HAT} Bastones`)
     .button(`§6Caja de Regalo Sorpresa\n§7Costo: §e${SHOP_PRICE_GIFT_ITEM} Bastones`)
     .button(`§bLlave Cofre Navideño\n§7Costo: §e${SHOP_PRICE_NAVIDAD_KEY} Bastones`)
+    .button(`§2§lDecoración 3D Colocable\n§7Árbol, Luces, Corona, Bota y Regalo`)
     .button(`§ePack 4x Galletas Navideñas\n§7Costo: §e${SHOP_PRICE_COOKIES_PACK} Bastones`)
     .button(`§fPack 4x Bastones Físicos\n§7Costo: §e${SHOP_PRICE_CANDY_PACK} Bastones`)
     .button(`§aCanjear Bastones Físicos -> Saldo\n§7${EXCHANGE_CANDY_TO_SCORE} Bastones c/u (tienes ${physicalCanes})`)
@@ -786,15 +806,52 @@ function openCandyShop(player) {
     } else if (idx === 2) {
       buyShopItem(player, "Llave Cofre Navideño", SHOP_PRICE_NAVIDAD_KEY, () => ({ ok: sendNavidadCrateKey(player), dropped: false }), 1);
     } else if (idx === 3) {
-      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
+      openDecorShop(player);
     } else if (idx === 4) {
-      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+      buyShopItem(player, "4x Galletas Navideñas", SHOP_PRICE_COOKIES_PACK, () => giveItemSafe(player, ITEM_COOKIE, 4), 1);
     } else if (idx === 5) {
+      buyShopItem(player, "4x Bastones Físicos", SHOP_PRICE_CANDY_PACK, () => giveItemSafe(player, ITEM_CANDY_CANE, 4), 1);
+    } else if (idx === 6) {
       exchangePhysicalCandyCanes(player);
     } else {
       openChristmasHub(player);
     }
   });
+}
+
+function openDecorShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+
+  const form = new ActionFormData()
+    .title("§2§lTienda: Decoración 3D")
+    .body(
+      `§7Tu saldo actual: §c§l${balance} Bastones\n` +
+      `§7Bloques 3D colocables e iluminados para decorar tu base:`
+    )
+    .button(`§2Árbol de Navidad 3D\n§7Costo: §e${SHOP_PRICE_DECOR_TREE} Bastones §8(Luz 10)`)
+    .button(`§e2x Guirnalda de Luces 3D\n§7Costo: §e${SHOP_PRICE_DECOR_LIGHTS} Bastones §8(Luz 13)`)
+    .button(`§aCorona Navideña 3D\n§7Costo: §e${SHOP_PRICE_DECOR_WREATH} Bastones §8(Pared/Puerta)`)
+    .button(`§cBota Navideña 3D\n§7Costo: §e${SHOP_PRICE_DECOR_STOCKING} Bastones §8(Chimenea)`)
+    .button(`§62x Caja de Regalo Decorativa\n§7Costo: §e${SHOP_PRICE_DECOR_GIFT} Bastones §8(Bloque 3D)`)
+    .button("§7Volver a Tienda de Bastones");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) {
+      buyShopItem(player, "Árbol de Navidad 3D", SHOP_PRICE_DECOR_TREE, () => giveItemSafe(player, BLOCK_CHRISTMAS_TREE, 1), 1);
+    } else if (idx === 1) {
+      buyShopItem(player, "2x Guirnalda de Luces 3D", SHOP_PRICE_DECOR_LIGHTS, () => giveItemSafe(player, BLOCK_CHRISTMAS_LIGHTS, 2), 1);
+    } else if (idx === 2) {
+      buyShopItem(player, "Corona Navideña 3D", SHOP_PRICE_DECOR_WREATH, () => giveItemSafe(player, BLOCK_CHRISTMAS_WREATH, 1), 1);
+    } else if (idx === 3) {
+      buyShopItem(player, "Bota Navideña 3D", SHOP_PRICE_DECOR_STOCKING, () => giveItemSafe(player, BLOCK_CHRISTMAS_STOCKING, 1), 1);
+    } else if (idx === 4) {
+      buyShopItem(player, "2x Caja de Regalo Decorativa", SHOP_PRICE_DECOR_GIFT, () => giveItemSafe(player, BLOCK_GIFT_DECOR, 2), 1);
+    } else {
+      openCandyShop(player);
+    }
+  }, () => openCandyShop(player));
 }
 
 function buyShopItem(player, label, cost, deliverFn, minSlots = 1) {
@@ -878,14 +935,16 @@ world.afterEvents.itemCompleteUse.subscribe((event) => {
 });
 
 const GIFT_ITEM_LOOT_TABLE = [
-  { weight: 22, label: "§c30 Bastones Navideños", grant: (p) => { addCandyCanes(p, 30); return { ok: true }; } },
-  { weight: 16, label: "§e4x Galletas Navideñas", grant: (p) => giveItemSafe(p, ITEM_COOKIE, 4) },
-  { weight: 14, label: "§f4x Bastones de Caramelo", grant: (p) => giveItemSafe(p, ITEM_CANDY_CANE, 4) },
-  { weight: 12, label: "§b3x Diamantes", grant: (p) => giveItemSafe(p, "minecraft:diamond", 3) },
-  { weight: 10, label: "§a6x Esmeraldas", grant: (p) => giveItemSafe(p, "minecraft:emerald", 6) },
+  { weight: 18, label: "§c30 Bastones Navideños", grant: (p) => { addCandyCanes(p, 30); return { ok: true }; } },
+  { weight: 14, label: "§e4x Galletas Navideñas", grant: (p) => giveItemSafe(p, ITEM_COOKIE, 4) },
+  { weight: 12, label: "§f4x Bastones de Caramelo", grant: (p) => giveItemSafe(p, ITEM_CANDY_CANE, 4) },
+  { weight: 11, label: "§b3x Diamantes", grant: (p) => giveItemSafe(p, "minecraft:diamond", 3) },
+  { weight: 9, label: "§a6x Esmeraldas", grant: (p) => giveItemSafe(p, "minecraft:emerald", 6) },
   { weight: 8, label: "§62x Manzana Dorada", grant: (p) => giveItemSafe(p, "minecraft:golden_apple", 2) },
-  { weight: 10, label: "§c§l1x Llave de Crate Navideño", grant: (p) => ({ ok: sendNavidadCrateKey(p) }) },
-  { weight: 8, label: "§c§l1x Gorro de Santa 3D", grant: (p) => giveItemSafe(p, ITEM_SANTA_HAT, 1) },
+  { weight: 6, label: "§21x Árbol de Navidad 3D", grant: (p) => giveItemSafe(p, BLOCK_CHRISTMAS_TREE, 1) },
+  { weight: 6, label: "§e2x Guirnalda de Luces 3D", grant: (p) => giveItemSafe(p, BLOCK_CHRISTMAS_LIGHTS, 2) },
+  { weight: 9, label: "§c§l1x Llave de Crate Navideño", grant: (p) => ({ ok: sendNavidadCrateKey(p) }) },
+  { weight: 7, label: "§c§l1x Gorro de Santa 3D", grant: (p) => giveItemSafe(p, ITEM_SANTA_HAT, 1) },
 ];
 
 function rollWeighted(table) {
@@ -1244,6 +1303,12 @@ function openAdminGiveForm(admin) {
     "Bastón físico (fcx:candy_cane)",
     "Galleta Navideña (fcx:christmas_cookie)",
     "Llave Cofre Navideño",
+    "Árbol de Navidad 3D (fcx:christmas_tree)",
+    "Guirnalda de Luces 3D (fcx:christmas_lights)",
+    "Corona Navideña 3D (fcx:christmas_wreath)",
+    "Bota Navideña 3D (fcx:christmas_stocking)",
+    "Regalo Decorativo 3D (fcx:gift_decor_block)",
+    "Pack Completo Decoración 3D (1 de c/u)",
   ];
 
   const form = new ModalFormData()
@@ -1282,6 +1347,29 @@ function openAdminGiveForm(admin) {
       const count = Math.min(amount, 16);
       for (let i = 0; i < count; i++) sendNavidadCrateKey(target);
       admin.sendMessage(`${PREFIX} §aEnviaste ${count}x Llave Navideña a §f${target.name}§a.`);
+    } else if (choiceIdx === 6) {
+      giveItemSafe(target, BLOCK_CHRISTMAS_TREE, Math.min(amount, 64));
+      admin.sendMessage(`${PREFIX} §aEntregaste ${Math.min(amount, 64)}x Árbol de Navidad 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 7) {
+      giveItemSafe(target, BLOCK_CHRISTMAS_LIGHTS, Math.min(amount, 64));
+      admin.sendMessage(`${PREFIX} §aEntregaste ${Math.min(amount, 64)}x Guirnalda de Luces 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 8) {
+      giveItemSafe(target, BLOCK_CHRISTMAS_WREATH, Math.min(amount, 64));
+      admin.sendMessage(`${PREFIX} §aEntregaste ${Math.min(amount, 64)}x Corona Navideña 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 9) {
+      giveItemSafe(target, BLOCK_CHRISTMAS_STOCKING, Math.min(amount, 64));
+      admin.sendMessage(`${PREFIX} §aEntregaste ${Math.min(amount, 64)}x Bota Navideña 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 10) {
+      giveItemSafe(target, BLOCK_GIFT_DECOR, Math.min(amount, 64));
+      admin.sendMessage(`${PREFIX} §aEntregaste ${Math.min(amount, 64)}x Regalo Decorativo 3D a §f${target.name}§a.`);
+    } else if (choiceIdx === 11) {
+      const count = Math.min(amount, 16);
+      giveItemSafe(target, BLOCK_CHRISTMAS_TREE, count);
+      giveItemSafe(target, BLOCK_CHRISTMAS_LIGHTS, count * 2);
+      giveItemSafe(target, BLOCK_CHRISTMAS_WREATH, count);
+      giveItemSafe(target, BLOCK_CHRISTMAS_STOCKING, count);
+      giveItemSafe(target, BLOCK_GIFT_DECOR, count * 2);
+      admin.sendMessage(`${PREFIX} §aEntregaste ${count}x Pack Completo de Decoración 3D a §f${target.name}§a.`);
     }
   }, () => openChristmasAdminMenu(admin));
 }

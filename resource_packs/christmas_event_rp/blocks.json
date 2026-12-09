@@ -1,0 +1,22 @@
+{
+  "format_version": [
+    1,
+    1,
+    0
+  ],
+  "fcx:christmas_tree": {
+    "sound": "wood"
+  },
+  "fcx:christmas_lights": {
+    "sound": "glass"
+  },
+  "fcx:christmas_wreath": {
+    "sound": "grass"
+  },
+  "fcx:christmas_stocking": {
+    "sound": "cloth"
+  },
+  "fcx:gift_decor_block": {
+    "sound": "cloth"
+  }
+}

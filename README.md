@@ -10,7 +10,8 @@ Incluye sistemas avanzados de economía, protección con partículas y banderas,
 
 La suite incluye una actualización estacional completa sin toggles experimentales, diseñada para funcionar en survival 24/7 sin alterar la economía principal:
 
-- **Texturas Navideñas + Accesorios 3D Reales (`resource_packs/christmas_event_rp`):** 403 texturas tematizadas para todos los mobs vanilla (preservando canales alfa, emisivos y máscaras de tinte) más **accesorios 3D reales en los 34 mobs principales** (20 Gorros de Santa 3D, 3 Moños de Regalo 3D y 11 Cuernos de Reno + Nariz Roja 3D mediante overlay independiente que conserva 100% de las animaciones vanilla), todo empaquetado en **< 1.5 MB** para descarga rápida en dispositivos móviles.
+- **Texturas Navideñas + Accesorios 3D Reales (`resource_packs/christmas_event_rp`):** 403 texturas tematizadas para todos los mobs vanilla (preservando canales alfa, emisivos y máscaras de tinte) más **accesorios 3D reales en los 34 mobs principales** (20 Gorros de Santa 3D, 3 Moños de Regalo 3D y 11 Cuernos de Reno + Nariz Roja 3D mediante overlay independiente que conserva 100% de las animaciones vanilla) y **atmósfera invernal del mundo** (faroles festivos, pastel navideño con acebo, hojas de abeto escarchadas, copos de nieve definidos y luna llena con halo invernal), todo empaquetado en **< 2 MB** (~1.61 MB) para descarga rápida en dispositivos móviles.
+- **5 Bloques Decorativos 3D Colocables e Iluminados (sin experimentales):** **Árbol de Navidad 3D** (`fcx:christmas_tree`, luz 10), **Guirnalda de Luces 3D** (`fcx:christmas_lights`, luz 13), **Corona Navideña 3D** (`fcx:christmas_wreath`, luz 4), **Bota Navideña 3D** (`fcx:christmas_stocking`) y **Caja de Regalo Decorativa 3D** (`fcx:gift_decor_block`, luz 2), rotables en 4 direcciones y adquiribles en la Tienda de Bastones.
 - **Modelos 3D e Ítems Custom (sin experimentales):** **Gorro de Santa 3D** equipable (`fcx:santa_hat`), **Caja de Regalo 3D** en 3 variantes (`fcx:christmas_gift`), **NPC Santa Claus 3D** (`fcx:santa_npc`), **Bastón de Caramelo** (`fcx:candy_cane`) y **Galleta Navideña** (`fcx:christmas_cookie`).
 - **Sistemas de Temporada (`behavior_packs/christmas_event_addon`):**
   - Hub gráfico en `/s:navidad` (también accesible interactuando con `fcx:santa_npc`).
@@ -83,7 +84,7 @@ La suite incluye una actualización estacional completa sin toggles experimental
 27. **`christmas_event_addon`**: Evento estacional de Navidad (`/s:navidad`): Calendario de Adviento de 24 días, economía aislada de `candy_canes`, Tienda de Bastones, consumibles festivos y Airdrops 3D de Santa.
 
 ### 🎨 Resource Pack Incluido
-- **`christmas_event_rp`** (`resource_packs/christmas_event_rp`): Pack visual de temporada (< 1.5 MB) con 403 texturas navideñas para mobs vanilla, accesorios 3D reales en 34 mobs principales (gorros de Santa, moños de regalo y cuernos de reno con nariz roja), modelos 3D propios (`fcx:santa_hat`, `fcx:christmas_gift`, `fcx:santa_npc`), 4 ítems pixel-art (`16x16`) y traducciones (`es_MX`, `es_ES`, `en_US`).
+- **`christmas_event_rp`** (`resource_packs/christmas_event_rp`): Pack visual de temporada (~1.61 MB) con 403 texturas navideñas para mobs vanilla, accesorios 3D reales en 34 mobs principales (gorros de Santa, moños de regalo y cuernos de reno con nariz roja), 5 bloques decorativos 3D colocables (`fcx:christmas_tree`, `fcx:christmas_lights`, `fcx:christmas_wreath`, `fcx:christmas_stocking`, `fcx:gift_decor_block`), atmósfera invernal del mundo (faroles, pastel, galleta, pinos escarchados, nieve y luna), modelos 3D propios (`fcx:santa_hat`, `fcx:christmas_gift`, `fcx:santa_npc`), 4 ítems pixel-art (`16x16`) y traducciones (`es_MX`, `es_ES`, `en_US`).
 
 ---
 
