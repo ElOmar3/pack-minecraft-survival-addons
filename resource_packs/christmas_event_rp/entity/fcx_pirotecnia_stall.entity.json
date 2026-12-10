@@ -1,0 +1,35 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:pirotecnia_stall",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/pirotecnia_stall"
+      },
+      "geometry": {
+        "default": "geometry.fcx_pirotecnia_stall"
+      },
+      "animations": {
+        "idle_ambient": "animation.fcx_pirotecnia_stall.idle_ambient",
+        "head_look": "animation.fcx_pirotecnia_stall.head_look",
+        "wave_greet": "animation.fcx_pirotecnia_stall.wave_greet",
+        "stall_ctrl": "controller.animation.fcx_pirotecnia_stall"
+      },
+      "scripts": {
+        "animate": [
+          "stall_ctrl"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_pirotecnia_stall"
+      ],
+      "spawn_egg": {
+        "base_color": "#B82026",
+        "overlay_color": "#F4C636"
+      }
+    }
+  }
+}

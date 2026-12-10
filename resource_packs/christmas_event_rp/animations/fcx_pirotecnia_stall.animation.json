@@ -1,0 +1,138 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_pirotecnia_stall.idle_ambient": {
+      "loop": true,
+      "bones": {
+        "npc_body": {
+          "position": [
+            0,
+            "math.sin(query.life_time * 110.0) * 0.22",
+            0
+          ]
+        },
+        "npc_left_arm": {
+          "rotation": [
+            "-12.0 + math.sin(query.life_time * 95.0) * 3.0",
+            0,
+            "-3.0 - math.cos(query.life_time * 95.0) * 1.5"
+          ]
+        },
+        "npc_right_arm": {
+          "rotation": [
+            "-8.0 - math.sin(query.life_time * 95.0) * 2.5",
+            0,
+            "3.0 + math.cos(query.life_time * 95.0) * 1.5"
+          ]
+        },
+        "papel_picado": {
+          "rotation": [
+            "math.sin(query.life_time * 85.0) * 5.5",
+            0,
+            "math.cos(query.life_time * 60.0) * 1.2"
+          ]
+        },
+        "lanterns": {
+          "rotation": [
+            "math.sin(query.life_time * 70.0) * 2.5",
+            0,
+            "math.cos(query.life_time * 55.0) * 1.8"
+          ],
+          "scale": [
+            "1.0 + math.sin(query.life_time * 160.0) * 0.015",
+            "1.0 + math.sin(query.life_time * 160.0) * 0.015",
+            "1.0 + math.sin(query.life_time * 160.0) * 0.015"
+          ]
+        },
+        "display_wheel": {
+          "rotation": [
+            0,
+            0,
+            "math.sin(query.life_time * 45.0) * 12.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pirotecnia_stall.head_look": {
+      "loop": true,
+      "bones": {
+        "npc_head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -20.0, 20.0)",
+            "math.clamp(query.target_y_rotation, -38.0, 38.0)",
+            0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pirotecnia_stall.wave_greet": {
+      "loop": false,
+      "animation_length": 1.6,
+      "bones": {
+        "npc_right_arm": {
+          "rotation": {
+            "0.0": [
+              -10.0,
+              0.0,
+              4.0
+            ],
+            "0.25": [
+              -142.0,
+              0.0,
+              -14.0
+            ],
+            "0.55": [
+              -148.0,
+              0.0,
+              14.0
+            ],
+            "0.85": [
+              -142.0,
+              0.0,
+              -14.0
+            ],
+            "1.15": [
+              -146.0,
+              0.0,
+              10.0
+            ],
+            "1.6": [
+              -10.0,
+              0.0,
+              4.0
+            ]
+          }
+        },
+        "npc_head": {
+          "rotation": {
+            "0.0": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "0.35": [
+              10.0,
+              0.0,
+              -4.0
+            ],
+            "0.75": [
+              -3.0,
+              0.0,
+              4.0
+            ],
+            "1.2": [
+              6.0,
+              0.0,
+              0.0
+            ],
+            "1.6": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  }
+}

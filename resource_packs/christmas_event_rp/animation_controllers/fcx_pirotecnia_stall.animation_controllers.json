@@ -1,0 +1,33 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.fcx_pirotecnia_stall": {
+      "initial_state": "idle",
+      "states": {
+        "idle": {
+          "animations": [
+            "idle_ambient",
+            "head_look"
+          ],
+          "transitions": [
+            {
+              "greeting": "query.mark_variant == 1"
+            }
+          ]
+        },
+        "greeting": {
+          "animations": [
+            "idle_ambient",
+            "head_look",
+            "wave_greet"
+          ],
+          "transitions": [
+            {
+              "idle": "query.mark_variant == 0 || query.all_animations_finished"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

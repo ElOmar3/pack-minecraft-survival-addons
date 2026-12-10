@@ -233,6 +233,7 @@ const AIRDROP_CONFIG_KEY = "christmas_airdrop_config_v1";
 const BOSS_CONFIG_KEY = "christmas_boss_config_v1";
 const MAILBOX_KEY = "christmas_mailbox_v1";
 const KNOWN_PLAYERS_KEY = "christmas_known_players_v1";
+const STALL_LIGHTS_KEY = "christmas_stall_lights_v1";
 
 // Constantes de los 3 Mini-Jefes 3D Navideños (Rotación Unificada Fase 7C)
 const ENTITY_FROST_BOSS = "fcx:frost_golem_boss";
@@ -324,6 +325,7 @@ const BLOCK_CHRISTMAS_STOCKING = "fcx:christmas_stocking";
 const BLOCK_GIFT_DECOR = "fcx:gift_decor_block";
 const ENTITY_GIFT = "fcx:christmas_gift";
 const ENTITY_SANTA_NPC = "fcx:santa_npc";
+const ENTITY_PIROTECNIA_STALL = "fcx:pirotecnia_stall";
 const ENTITY_FIREWORK_PROP = "fcx:firework_prop";
 const ENTITY_FIREWORK_CAKE = "fcx:firework_cake";
 const ENTITY_FIREWORK_FERIA = "fcx:firework_feria_prop";
@@ -4823,6 +4825,11 @@ world.afterEvents.entityHitEntity.subscribe((event) => {
     }
     if (hit.typeId === ENTITY_PINATA) {
       system.run(() => handlePinataHit(damager, hit));
+      return;
+    }
+    if (hit.typeId === ENTITY_PIROTECNIA_STALL) {
+      if (isChristmasAdmin(damager) && damager.isSneaking) return;
+      system.run(() => openFireworksStallCatalog(damager, hit));
     }
   } catch (e) {}
 });
@@ -6816,6 +6823,7 @@ function openChristmasAdminMenu(player) {
       `§7Jefe Navideño: ${activeBoss ? `${activeBoss.color || "§b"}${activeBoss.name || "ACTIVO"}` : "§7Inactivo"} §8(${bossCfg.autoEnabled ? "§aRotación ON" : "§cRotación OFF"}§8)`
     )
     .button("§aInvocar NPC Santa Claus\n§7En tu posición actual")
+    .button("§6§lPuesto de Pirotecnia (Spawn)\n§7Colocar, girar 90° o retirar Puesto 3D")
     .button("§eLanzar Airdrop de Santa ahora\n§7Cerca de tu posición / Overworld")
     .button("§b§lInvocar Jefe Navideño aquí\n§7Elegir: Escarcha / Krampus / Coloso")
     .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
@@ -6841,14 +6849,16 @@ function openChristmasAdminMenu(player) {
         player.sendMessage(`${PREFIX} §cNo se pudo invocar a Santa Claus: ${e}`);
       }
     } else if (idx === 1) {
+      openAdminStallMenu(player);
+    } else if (idx === 2) {
       const anchor = player.dimension?.id === "minecraft:overworld" ? player.location : null;
       const result = spawnSantaAirdrop(anchor, `admin:${player.name}`);
       if (!result.ok) {
         player.sendMessage(`${PREFIX} §cNo se pudo lanzar el Airdrop: ${result.reason}`);
       }
-    } else if (idx === 2) {
-      openAdminBossSelector(player);
     } else if (idx === 3) {
+      openAdminBossSelector(player);
+    } else if (idx === 4) {
       giveItemSafe(player, BLOCK_CHRISTMAS_TREE, 2);
       giveItemSafe(player, BLOCK_CHRISTMAS_LIGHTS, 4);
       giveItemSafe(player, BLOCK_CHRISTMAS_WREATH, 2);
@@ -6860,7 +6870,7 @@ function openChristmasAdminMenu(player) {
       giveItemSafe(player, BLOCK_CANDLE_CENTER, 2);
       player.sendMessage(`${PREFIX} §aRecibiste el §2Kit Rápido de Decoración 3D §a(los 9 bloques navideños).`);
       playChristmasJingle(player, "gift");
-    } else if (idx === 4) {
+    } else if (idx === 5) {
       giveItemSafe(player, BLOCK_FIREPLACE, 1);
       giveItemSafe(player, BLOCK_SLEIGH, 1);
       giveItemSafe(player, BLOCK_MAILBOX, 1);
@@ -6874,14 +6884,14 @@ function openChristmasAdminMenu(player) {
       giveItemSafe(player, ITEM_MUSIC_BOX, 1);
       player.sendMessage(`${PREFIX} §aRecibiste el §bKit Fase 8C §a(6 bloques 3D nuevos + 5 ítems interactivos).`);
       playChristmasJingle(player, "gift");
-    } else if (idx === 5) {
+    } else if (idx === 6) {
       giveItemSafe(player, ITEM_BATERIA_CHICA, 1);
       giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1);
       giveItemSafe(player, ITEM_BATERIA_GRANDE, 1);
       giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1);
       player.sendMessage(`${PREFIX} §aRecibiste el §6Kit 4 Baterías Pirotécnicas §a(Chica, Mediana, Grande y Suprema).`);
       playChristmasJingle(player, "gift");
-    } else if (idx === 6) {
+    } else if (idx === 7) {
       giveItemSafe(player, ITEM_BRUJITA, 16);
       giveItemSafe(player, ITEM_HUEVO_CODORNIZ, 4);
       giveItemSafe(player, ITEM_BOMBA_HUMO, 4);
@@ -6900,19 +6910,19 @@ function openChristmasAdminMenu(player) {
       giveItemSafe(player, ITEM_TORITO_FERIA, 1);
       player.sendMessage(`${PREFIX} §aRecibiste el §c§lKit Gran Feria 9B §a(las 16 pirotecnias mexicanas 3D + Torito).`);
       playChristmasJingle(player, "gift");
-    } else if (idx === 7) {
-      openAdminGiveForm(player);
     } else if (idx === 8) {
-      showChristmasWelcome(player, true);
+      openAdminGiveForm(player);
     } else if (idx === 9) {
+      showChristmasWelcome(player, true);
+    } else if (idx === 10) {
       spawnSnowTestBurst(player);
       player.sendMessage(`${PREFIX} §bRáfaga de nieve de prueba disparada frente a ti.`);
-    } else if (idx === 10) {
+    } else if (idx === 11) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 11) {
+    } else if (idx === 12) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
       player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);
@@ -7099,6 +7109,11 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
       if (nowTick - (santaNpcDebounceTicks.get(key) || -999) < 15) return;
       santaNpcDebounceTicks.set(key, nowTick);
       system.run(() => openChristmasHub(player));
+      return;
+    }
+
+    if (target.typeId === ENTITY_PIROTECNIA_STALL) {
+      system.run(() => openFireworksStallCatalog(player, target));
       return;
     }
 
@@ -7642,10 +7657,854 @@ try {
   });
 } catch (e) {}
 
+// =========================================================================
+// FASE 9C (v1.10.0): PUESTO 3D DE PIROTECNIA ("EL PUESTO DE DON COHETE")
+// =========================================================================
+
+const STALL_MAX_MONEY = 2147483647;
+const STALL_INTERACT_DEBOUNCE_TICKS = 15;
+const STALL_GREET_COOLDOWN_MS = 10000;
+const STALL_AMBIENT_INTERVAL_TICKS = 110;
+const STALL_AMBIENT_RADIUS_SQ = 14 * 14;
+
+const stallInteractDebounceTicks = new Map(); // playerKey -> tick
+const stallGreetCooldowns = new Map();        // playerKey -> timestampMs
+const stallPurchaseLocks = new Set();         // playerKey
+const stallCurrencyPref = new Map();          // playerKey -> "bastones" | "money"
+let stallGreetIndex = 0;
+
+const STALL_GREETINGS = [
+  '§6Don Cohete: §f"¡Pásele! Hay baterías, toritos y cohetes recién salidos."',
+  '§6Don Cohete: §f"¡Aproveche los Combos de Fiesta con 15% de ahorro!"',
+  '§6Don Cohete: §f"Pura pólvora segura: show en grande y cero daño a bloques."',
+  '§6Don Cohete: §f"¿Armando la posada? Aquí hay desde brujitas hasta la Suprema."',
+];
+
+const STALL_CATALOG = {
+  throwables: {
+    title: "§c§lArrojadizos y Chispas",
+    subtitle: "§7Pirotecnia arrojadiza con física real (0 daño a bloques):",
+    items: [
+      { id: ITEM_CEBOLLITA, name: "Cebollita Pirotécnica", desc: "Gira 4.2s en suelo", bastones: 3, money: 25, maxStack: 64, icon: "textures/items/fcx_cebollita" },
+      { id: ITEM_COHETON, name: "Paloma / Cohetón", desc: "Mecha + gran estallido", bastones: 8, money: 40, maxStack: 32, icon: "textures/items/fcx_coheton_mexicano" },
+      { id: ITEM_BRUJITA, name: "Brujitas / Tronadores", desc: "Impacto instantáneo", bastones: 1, money: 15, maxStack: 32, icon: "textures/items/fcx_brujita" },
+      { id: ITEM_HUEVO_CODORNIZ, name: "Huevo de Codorniz", desc: "Rebota + lluvia crepitante", bastones: 3, money: 35, maxStack: 16, icon: "textures/items/fcx_huevo_codorniz" },
+      { id: ITEM_BOMBA_HUMO, name: "Bomba de Humo Colores", desc: "5s de nube RGB densa", bastones: 4, money: 45, maxStack: 16, icon: "textures/items/fcx_bomba_humo" },
+      { id: ITEM_BUSCAPIES, name: "Buscapiés / Ratón Loco", desc: "Zigzaguea 3.5s en piso", bastones: 4, money: 45, maxStack: 16, icon: "textures/items/fcx_buscapies" },
+      { id: ITEM_PALOMA_R15, name: "R-15 Cañón Trueno", desc: "Detonación + onda de choque", bastones: 11, money: 95, maxStack: 8, icon: "textures/items/fcx_paloma_r15" },
+      { id: ITEM_ABEJITA, name: "Abejita Giratoria", desc: "Despega en espiral", bastones: 4, money: 50, maxStack: 16, icon: "textures/items/fcx_abejita" },
+      { id: ITEM_FLASH_STROBE, name: "Bomba Estroboscópica", desc: "12 flashes acelerados", bastones: 6, money: 65, maxStack: 12, icon: "textures/items/fcx_flash_strobe" },
+    ],
+  },
+  handheld: {
+    title: "§e§lDe Mano y Apuntados",
+    subtitle: "§7Se disparan directo desde tu mano hacia donde miras:",
+    items: [
+      { id: ITEM_XMAS_FIREWORK, name: "Cohete Navideño", desc: "Doble corona en el cielo", bastones: 6, money: 50, maxStack: 64, icon: "textures/items/fcx_christmas_firework" },
+      { id: ITEM_LUZ_BENGALA, name: "Luz de Bengala", desc: "10s en mano • agacha=arcoíris", bastones: 3, money: 30, maxStack: 16, icon: "textures/items/fcx_luz_bengala" },
+      { id: ITEM_CHIFLADOR, name: "Chiflador de Varita", desc: "Silbido agudo dirigido", bastones: 4, money: 45, maxStack: 16, icon: "textures/items/fcx_chiflador" },
+      { id: ITEM_VELA_ROMANA, name: "Vela Romana (8 Tiros)", desc: "8 bolas luminosas", bastones: 13, money: 110, maxStack: 4, icon: "textures/items/fcx_vela_romana" },
+      { id: ITEM_MORTERO_MANO, name: "Mortero de Mano Festivo", desc: "Reutilizable • 6 diseños", bastones: 240, money: 1200, maxStack: 1, icon: "textures/items/fcx_mortero_mano" },
+    ],
+  },
+  ground: {
+    title: "§6§lPiso 3D y Torito de Feria",
+    subtitle: "§7Espectáculos 3D colocables en el suelo y Torito artesanal:",
+    items: [
+      { id: ITEM_VOLCAN_DORADO, name: "Volcán Dorado 3D", desc: "Erupción 8s hasta 7b", bastones: 14, money: 140, maxStack: 8, icon: "textures/items/fcx_volcan_dorado" },
+      { id: ITEM_REHILETE, name: "Rehilete 3D", desc: "Rueda giratoria 7s", bastones: 15, money: 160, maxStack: 8, icon: "textures/items/fcx_rehilete" },
+      { id: ITEM_METRALLETA, name: "Metralleta 24 Tiros 3D", desc: "Ristra rápida + remate", bastones: 17, money: 185, maxStack: 8, icon: "textures/items/fcx_metralleta" },
+      { id: ITEM_TUBO_MORTERO, name: "Mortero Calibre Grueso 3D", desc: "Mega-bomba a 24b", bastones: 42, money: 240, maxStack: 8, icon: "textures/items/fcx_tubo_mortero" },
+      { id: ITEM_TORITO_FERIA, name: "Torito de Feria 3D", desc: "Show 16s + final tricolor", bastones: 210, money: 950, maxStack: 2, icon: "textures/items/fcx_torito_feria" },
+    ],
+  },
+  bigshows: {
+    title: "§d§lBaterías y Castillos",
+    subtitle: "§7Baterías 3D (15 diseños) y Castillos monumentales:",
+    items: [
+      { id: ITEM_BATERIA_CHICA, name: "Batería Chica (9 Tiros)", desc: "Show ~12s • 3x3", bastones: 65, money: 280, maxStack: 8, icon: "textures/items/fcx_bateria_chica" },
+      { id: ITEM_BATERIA_MEDIANA, name: "Batería Mediana (25 Tiros)", desc: "Show ~22s • 5x5", bastones: 150, money: 680, maxStack: 4, icon: "textures/items/fcx_bateria_mediana" },
+      { id: ITEM_BATERIA_GRANDE, name: "Batería Grande (49 Tiros)", desc: "Show ~34s • abanico", bastones: 300, money: 1450, maxStack: 2, icon: "textures/items/fcx_bateria_grande" },
+      { id: ITEM_BATERIA_SUPREMA, name: "Batería Suprema (80 Tiros)", desc: "15 Diseños • ~46s", bastones: 550, money: 2800, maxStack: 1, icon: "textures/items/fcx_bateria_suprema" },
+      { id: ITEM_CASTILLO, name: "Castillo Chico", desc: "Torre 3D • 12s", bastones: 85, money: 350, maxStack: 8, icon: "textures/items/fcx_castillo_pirotecnico" },
+      { id: ITEM_CASTILLO_MEDIANO, name: "Castillo Mediano", desc: "2 ruedas + 6 cohetes • 20s", bastones: 190, money: 850, maxStack: 4, icon: "textures/items/fcx_castillo_mediano" },
+      { id: ITEM_CASTILLO_GRANDE, name: "Castillo Grande", desc: "Monumental 5b • 30s", bastones: 380, money: 1800, maxStack: 2, icon: "textures/items/fcx_castillo_grande" },
+    ],
+  },
+};
+
+const STALL_COMBOS = [
+  {
+    id: "bolsa_callejera",
+    name: "Bolsa Callejera",
+    summary: "16x Brujitas • 4x Cebollitas • 4x Bengala • 2x Buscapiés",
+    bastones: 40,
+    bastonesRegular: 48,
+    money: 465,
+    moneyRegular: 550,
+    slotsNeeded: 4,
+    icon: "textures/items/fcx_brujita",
+    items: [
+      { id: ITEM_BRUJITA, amount: 16 },
+      { id: ITEM_CEBOLLITA, amount: 4 },
+      { id: ITEM_LUZ_BENGALA, amount: 4 },
+      { id: ITEM_BUSCAPIES, amount: 2 },
+    ],
+  },
+  {
+    id: "posada_familiar",
+    name: "Pack Posada Familiar",
+    summary: "1x Batería Chica • 2x Volcán • 1x Rehilete • 2x Vela Romana",
+    bastones: 114,
+    bastonesRegular: 134,
+    money: 799,
+    moneyRegular: 940,
+    slotsNeeded: 4,
+    icon: "textures/items/fcx_bateria_chica",
+    items: [
+      { id: ITEM_BATERIA_CHICA, amount: 1 },
+      { id: ITEM_VOLCAN_DORADO, amount: 2 },
+      { id: ITEM_REHILETE, amount: 1 },
+      { id: ITEM_VELA_ROMANA, amount: 2 },
+    ],
+  },
+  {
+    id: "gran_feria",
+    name: "Pack Gran Feria Mexicana",
+    summary: "1x Batería Grande • 1x Torito • 1x Metralleta • 2x R-15",
+    bastones: 465,
+    bastonesRegular: 549,
+    money: 2355,
+    moneyRegular: 2775,
+    slotsNeeded: 4,
+    icon: "textures/items/fcx_torito_feria",
+    items: [
+      { id: ITEM_BATERIA_GRANDE, amount: 1 },
+      { id: ITEM_TORITO_FERIA, amount: 1 },
+      { id: ITEM_METRALLETA, amount: 1 },
+      { id: ITEM_PALOMA_R15, amount: 2 },
+    ],
+  },
+  {
+    id: "show_supremo",
+    name: "Pack Show Supremo",
+    summary: "1x Batería Suprema • 1x Castillo Mediano • 2x Mortero • 1x Torito",
+    bastones: 879,
+    bastonesRegular: 1034,
+    money: 4315,
+    moneyRegular: 5080,
+    slotsNeeded: 4,
+    icon: "textures/items/fcx_bateria_suprema",
+    items: [
+      { id: ITEM_BATERIA_SUPREMA, amount: 1 },
+      { id: ITEM_CASTILLO_MEDIANO, amount: 1 },
+      { id: ITEM_TUBO_MORTERO, amount: 2 },
+      { id: ITEM_TORITO_FERIA, amount: 1 },
+    ],
+  },
+];
+
+function getMoneyObjectiveSafe() {
+  try {
+    return world.scoreboard.getObjective("money") || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getMoneyBalanceSafe(player) {
+  if (!isValidPlayer(player)) return 0;
+  const obj = getMoneyObjectiveSafe();
+  if (!obj) return 0;
+  try {
+    const score = obj.getScore(player);
+    if (score !== undefined) return Math.max(0, Math.min(STALL_MAX_MONEY, Math.floor(Number(score) || 0)));
+  } catch (e) {}
+  try {
+    const score = obj.getScore(player.name);
+    return Math.max(0, Math.min(STALL_MAX_MONEY, Math.floor(Number(score) || 0)));
+  } catch (e) {
+    return 0;
+  }
+}
+
+function writeMoneyBalanceSafe(player, amount) {
+  const obj = getMoneyObjectiveSafe();
+  if (!obj || !isValidPlayer(player)) return false;
+  const normalized = Math.floor(Number(amount));
+  if (!Number.isSafeInteger(normalized) || normalized < 0 || normalized > STALL_MAX_MONEY) return false;
+  try {
+    try {
+      obj.setScore(player, normalized);
+    } catch (e) {
+      obj.setScore(player.name, normalized);
+    }
+    return getMoneyBalanceSafe(player) === normalized;
+  } catch (e) {
+    return false;
+  }
+}
+
+function formatStallCurrency(amount) {
+  return String(Math.max(0, Math.floor(Number(amount) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function executeStallPurchase(player, label, costBastones, costMoney, currencyMode, deliverItems, slotsNeeded) {
+  if (!isValidPlayer(player)) return false;
+  const pKey = String(player.id || player.name).toLowerCase();
+  if (stallPurchaseLocks.has(pKey)) return false;
+  stallPurchaseLocks.add(pKey);
+
+  try {
+    const useMoney = currencyMode === "money";
+    const cost = useMoney ? Math.floor(costMoney) : Math.floor(costBastones);
+    if (!Number.isSafeInteger(cost) || cost <= 0) return false;
+
+    const emptySlots = getEmptyInventorySlots(player);
+    if (emptySlots < slotsNeeded) {
+      player.sendMessage(
+        `${PREFIX} §cNecesitas al menos §e${slotsNeeded} espacio(s) libre(s) §cen tu inventario §7(tienes ${emptySlots}).`
+      );
+      playSoundSafe(player, "note.bass", { volume: 0.8, pitch: 0.65 });
+      return false;
+    }
+
+    let moneyBefore = 0;
+    if (useMoney) {
+      moneyBefore = getMoneyBalanceSafe(player);
+      if (moneyBefore < cost) {
+        player.sendMessage(
+          `${PREFIX} §cSaldo insuficiente: necesitas §e$${formatStallCurrency(cost)} §7(tienes $${formatStallCurrency(moneyBefore)}).`
+        );
+        playSoundSafe(player, "note.bass", { volume: 0.8, pitch: 0.65 });
+        return false;
+      }
+      if (!writeMoneyBalanceSafe(player, moneyBefore - cost)) {
+        player.sendMessage(`${PREFIX} §cNo se pudo procesar el pago con Dinero. Intenta de nuevo.`);
+        return false;
+      }
+    } else {
+      const canesBefore = getCandyCanes(player);
+      if (canesBefore < cost) {
+        player.sendMessage(
+          `${PREFIX} §cTe faltan Bastones: necesitas §c${cost} Bastones §7(tienes ${canesBefore}).`
+        );
+        playSoundSafe(player, "note.bass", { volume: 0.8, pitch: 0.65 });
+        return false;
+      }
+      if (!spendCandyCanes(player, cost)) {
+        player.sendMessage(`${PREFIX} §cNo se pudo procesar el pago con Bastones.`);
+        return false;
+      }
+    }
+
+    // Entrega atómica con rollback garantizado si algún ítem falla
+    const deliveredSoFar = [];
+    let anyDropped = false;
+    let deliveryOk = true;
+    for (const spec of deliverItems) {
+      const res = giveItemSafe(player, spec.id, spec.amount);
+      if (!res || !res.ok) {
+        deliveryOk = false;
+        break;
+      }
+      if (res.dropped) anyDropped = true;
+      deliveredSoFar.push(spec);
+    }
+
+    if (!deliveryOk) {
+      // Revertir los ítems parcialmente entregados y devolver el pago
+      for (const prev of deliveredSoFar) {
+        try { countAndConsumeItem(player, prev.id, prev.amount); } catch (e) {}
+      }
+      if (useMoney) {
+        writeMoneyBalanceSafe(player, moneyBefore);
+      } else {
+        addCandyCanes(player, cost, false);
+      }
+      player.sendMessage(`${PREFIX} §cError entregando §f${label}§c. Tu saldo fue devuelto íntegramente.`);
+      return false;
+    }
+
+    stallCurrencyPref.set(pKey, useMoney ? "money" : "bastones");
+    playSoundSafe(player, "random.orb", { volume: 0.85, pitch: 1.25 });
+    playSoundAtLocation(player.dimension, "fcx.fw.snap_pop", {
+      x: player.location.x,
+      y: player.location.y + 1.4,
+      z: player.location.z,
+    }, { volume: 0.42, pitch: 1.28, maxDistance: 14 });
+
+    const paidText = useMoney
+      ? `§e$${formatStallCurrency(cost)}`
+      : `§c${cost} Bastones`;
+    player.sendMessage(`${PREFIX} §6Don Cohete: §a¡Gracias! Llevas §f${label} §apor ${paidText}§a.`);
+    if (anyDropped) {
+      player.sendMessage(`${PREFIX} §eAviso: algún ítem cayó al suelo porque tu inventario se llenó.`);
+    }
+    return true;
+  } finally {
+    stallPurchaseLocks.delete(pKey);
+  }
+}
+
+function openStallMainMenu(player) {
+  if (!isValidPlayer(player)) return;
+  const canes = getCandyCanes(player);
+  const money = getMoneyBalanceSafe(player);
+
+  const form = new ActionFormData()
+    .title("§6§lPuesto de Don Cohete")
+    .body(
+      `§e★ §f¡Bienvenido al Puesto de Pirotecnia Mexicana! §e★\n` +
+      `§7Bastones: §c§l${canes} §8| §7Dinero: §e§l$${formatStallCurrency(money)}\n` +
+      `§8Elige Bastones o Dinero ($) al confirmar cada compra.`
+    )
+    .button(
+      "§e§l★ Combos de Fiesta (Ahorro 15%)\n§7Exclusivos del Puesto • 4 packs listos",
+      "textures/items/fcx_bateria_suprema"
+    )
+    .button(
+      "§c§lArrojadizos y Chispas\n§7Brujitas, Cebollita, Paloma, R-15, Buscapiés...",
+      "textures/items/fcx_paloma_r15"
+    )
+    .button(
+      "§e§lDe Mano y Apuntados\n§7Cohete, Bengala, Chiflador, Vela Romana, Mortero",
+      "textures/items/fcx_vela_romana"
+    )
+    .button(
+      "§6§lPiso 3D y Torito de Feria\n§7Volcán, Rehilete, Metralleta, Mortero y Torito",
+      "textures/items/fcx_torito_feria"
+    )
+    .button(
+      "§d§lBaterías y Castillos (Show Grande)\n§7Baterías 9 a 80 tiros y Castillos 3D",
+      "textures/items/fcx_castillo_grande"
+    )
+    .button("§7Cerrar");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) openStallCombosMenu(player);
+    else if (idx === 1) openStallCategoryMenu(player, "throwables");
+    else if (idx === 2) openStallCategoryMenu(player, "handheld");
+    else if (idx === 3) openStallCategoryMenu(player, "ground");
+    else if (idx === 4) openStallCategoryMenu(player, "bigshows");
+  });
+}
+
+function openStallCombosMenu(player) {
+  if (!isValidPlayer(player)) return;
+  const canes = getCandyCanes(player);
+  const money = getMoneyBalanceSafe(player);
+
+  const form = new ActionFormData()
+    .title("§e§l★ Combos de Fiesta (-15%)")
+    .body(
+      `§7Bastones: §c§l${canes} §8| §7Dinero: §e§l$${formatStallCurrency(money)}\n` +
+      `§aExclusivos del Puesto de Don Cohete (requieren 4 espacios libres):`
+    );
+
+  for (const combo of STALL_COMBOS) {
+    form.button(
+      `§e★ ${combo.name}\n§c${combo.bastones} Bastones §8| §e$${formatStallCurrency(combo.money)} §a(-15%)`,
+      combo.icon
+    );
+  }
+  form.button("§7← Volver al Puesto");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx >= 0 && idx < STALL_COMBOS.length) {
+      openStallComboConfirm(player, STALL_COMBOS[idx]);
+    } else {
+      openStallMainMenu(player);
+    }
+  }, () => openStallMainMenu(player));
+}
+
+function openStallComboConfirm(player, combo) {
+  if (!isValidPlayer(player) || !combo) return;
+  const pKey = String(player.id || player.name).toLowerCase();
+  const canes = getCandyCanes(player);
+  const money = getMoneyBalanceSafe(player);
+  const prefIdx = stallCurrencyPref.get(pKey) === "money" ? 1 : 0;
+
+  const payOptions = [
+    `Bastones (${combo.bastones} B • Tienes: ${canes})`,
+    `Dinero ($${formatStallCurrency(combo.money)} • Tienes: $${formatStallCurrency(money)})`,
+  ];
+
+  const form = new ModalFormData()
+    .title(`§e★ ${combo.name}`)
+    .dropdown(
+      `§fIncluye: §7${combo.summary}\n§aAhorro 15% §8(suelto: ${combo.bastonesRegular} B / $${formatStallCurrency(combo.moneyRegular)})\n§7Requiere §e${combo.slotsNeeded} espacios libres§7.\n\n§fMétodo de pago:`,
+      payOptions,
+      { defaultValueIndex: prefIdx }
+    );
+
+  safeOpenForm(form, player, (res) => {
+    const modeIdx = Number(res.formValues?.[0] || 0);
+    const currencyMode = modeIdx === 1 ? "money" : "bastones";
+    const ok = executeStallPurchase(
+      player,
+      combo.name,
+      combo.bastones,
+      combo.money,
+      currencyMode,
+      combo.items,
+      combo.slotsNeeded
+    );
+    if (ok) {
+      system.runTimeout(() => openStallCombosMenu(player), 4);
+    } else {
+      system.runTimeout(() => openStallCombosMenu(player), 4);
+    }
+  }, () => openStallCombosMenu(player));
+}
+
+function openStallCategoryMenu(player, catKey) {
+  if (!isValidPlayer(player)) return;
+  const cat = STALL_CATALOG[catKey];
+  if (!cat) {
+    openStallMainMenu(player);
+    return;
+  }
+  const canes = getCandyCanes(player);
+  const money = getMoneyBalanceSafe(player);
+
+  const form = new ActionFormData()
+    .title(cat.title)
+    .body(
+      `§7Bastones: §c§l${canes} §8| §7Dinero: §e§l$${formatStallCurrency(money)}\n` +
+      `${cat.subtitle}`
+    );
+
+  for (const item of cat.items) {
+    form.button(
+      `§f${item.name}\n§c${item.bastones} B §8| §e$${formatStallCurrency(item.money)} §8• ${item.desc}`,
+      item.icon
+    );
+  }
+  form.button("§7← Volver al Puesto");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx >= 0 && idx < cat.items.length) {
+      openStallItemBuyModal(player, catKey, cat.items[idx]);
+    } else {
+      openStallMainMenu(player);
+    }
+  }, () => openStallMainMenu(player));
+}
+
+function openStallItemBuyModal(player, catKey, item) {
+  if (!isValidPlayer(player) || !item) return;
+  const pKey = String(player.id || player.name).toLowerCase();
+  const canes = getCandyCanes(player);
+  const money = getMoneyBalanceSafe(player);
+  const prefIdx = stallCurrencyPref.get(pKey) === "money" ? 1 : 0;
+
+  const qtyChoices = [1];
+  for (const q of [2, 4, 8, 16]) {
+    if (q <= item.maxStack) qtyChoices.push(q);
+  }
+  const qtyLabels = qtyChoices.map(
+    (q) => `x${q}  (${q * item.bastones} Bastones  /  $${formatStallCurrency(q * item.money)})`
+  );
+  const payOptions = [
+    `Bastones (Tienes: ${canes})`,
+    `Dinero $ (Tienes: $${formatStallCurrency(money)})`,
+  ];
+
+  const form = new ModalFormData()
+    .title(`§6${item.name}`)
+    .dropdown(
+      `§7${item.desc}\n§7Precio unitario: §c${item.bastones} Bastones §8| §e$${formatStallCurrency(item.money)}\n\n§fCantidad:`,
+      qtyLabels,
+      { defaultValueIndex: 0 }
+    )
+    .dropdown("§fMétodo de pago:", payOptions, { defaultValueIndex: prefIdx });
+
+  safeOpenForm(form, player, (res) => {
+    const qIdx = Math.max(0, Math.min(qtyChoices.length - 1, Number(res.formValues?.[0] || 0)));
+    const qty = qtyChoices[qIdx];
+    const modeIdx = Number(res.formValues?.[1] || 0);
+    const currencyMode = modeIdx === 1 ? "money" : "bastones";
+    const slotsNeeded = Math.max(1, Math.ceil(qty / Math.max(1, item.maxStack)));
+
+    executeStallPurchase(
+      player,
+      `${qty}x ${item.name}`,
+      qty * item.bastones,
+      qty * item.money,
+      currencyMode,
+      [{ id: item.id, amount: qty }],
+      slotsNeeded
+    );
+    system.runTimeout(() => openStallCategoryMenu(player, catKey), 4);
+  }, () => openStallCategoryMenu(player, catKey));
+}
+
+function openFireworksStallCatalog(player, stallEntity) {
+  if (!isValidPlayer(player)) return;
+  const pKey = String(player.id || player.name).toLowerCase();
+  const nowTick = system.currentTick;
+  const lastTick = stallInteractDebounceTicks.get(pKey);
+  if (lastTick !== undefined) {
+    const delta = nowTick - lastTick;
+    if (delta >= 0 && delta < STALL_INTERACT_DEBOUNCE_TICKS) return;
+  }
+  stallInteractDebounceTicks.set(pKey, nowTick);
+  if (stallInteractDebounceTicks.size > 200) {
+    for (const [k, t] of stallInteractDebounceTicks.entries()) {
+      if (nowTick - t >= 100 || nowTick < t) stallInteractDebounceTicks.delete(k);
+    }
+  }
+
+  playSoundSafe(player, "note.bell", { volume: 0.72, pitch: 1.12 });
+
+  const now = Date.now();
+  const lastGreet = stallGreetCooldowns.get(pKey) || 0;
+  if (now - lastGreet >= STALL_GREET_COOLDOWN_MS) {
+    stallGreetCooldowns.set(pKey, now);
+    const msg = STALL_GREETINGS[stallGreetIndex % STALL_GREETINGS.length];
+    stallGreetIndex++;
+    try {
+      player.onScreenDisplay.setActionBar(msg);
+    } catch (e) {}
+  }
+
+  // Saludo animado de Don Cohete + 4 chispas doradas sobre el mostrador
+  if (stallEntity && Boolean(stallEntity.isValid)) {
+    try {
+      stallEntity.triggerEvent("fcx:start_greet");
+      const entId = stallEntity.id;
+      system.runTimeout(() => {
+        try {
+          const ent = world.getEntity(entId);
+          if (ent && Boolean(ent.isValid)) ent.triggerEvent("fcx:stop_greet");
+        } catch (e) {}
+      }, 34);
+    } catch (e) {}
+
+    try {
+      const loc = stallEntity.location;
+      const dim = stallEntity.dimension;
+      for (let i = 0; i < 4; i++) {
+        const ox = (Math.random() - 0.5) * 1.4;
+        const oz = (Math.random() - 0.5) * 0.9;
+        spawnColoredParticle(
+          dim,
+          "fcx:fw_point_star",
+          { x: loc.x + ox, y: loc.y + 1.45 + Math.random() * 0.35, z: loc.z + oz },
+          [1.0, 0.85, 0.30],
+          { vx: 0, vy: 0.35, vz: 0 }
+        );
+      }
+    } catch (e) {}
+  }
+
+  openStallMainMenu(player);
+}
+
+// --- Persistencia SQLite del bloque de luz invisible reversible ---
+
+function getStallLightsMap() {
+  const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", STALL_LIGHTS_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__(raw, {});
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+}
+
+function saveStallLightsMap(map) {
+  try {
+    globalThis.__sqlite_set_prop_v2__(ADDON_ID, "world", STALL_LIGHTS_KEY, JSON.stringify(map || {}));
+  } catch (e) {}
+}
+
+function snapCardinalYaw(rawYaw) {
+  let y = Number(rawYaw) || 0;
+  y = ((y % 360) + 540) % 360 - 180; // [-180, 180)
+  const cardinals = [-90, 0, 90, 180];
+  let best = 0;
+  let bestDiff = 999;
+  for (const c of cardinals) {
+    let diff = Math.abs(y - c);
+    if (diff > 180) diff = 360 - diff;
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = c;
+    }
+  }
+  return best;
+}
+
+function findNearestStall(player, maxDistance = 8) {
+  try {
+    const stalls = player.dimension.getEntities({
+      type: ENTITY_PIROTECNIA_STALL,
+      location: player.location,
+      maxDistance,
+    });
+    if (!stalls || stalls.length === 0) return null;
+    const pLoc = player.location;
+    let best = null;
+    let bestDistSq = Infinity;
+    for (const st of stalls) {
+      if (!st || !Boolean(st.isValid)) continue;
+      const dx = st.location.x - pLoc.x;
+      const dy = st.location.y - pLoc.y;
+      const dz = st.location.z - pLoc.z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = st;
+      }
+    }
+    return best;
+  } catch (e) {
+    return null;
+  }
+}
+
+function placeStallAtAdmin(admin) {
+  if (!isChristmasAdmin(admin)) return;
+  try {
+    const dim = admin.dimension;
+    const pLoc = admin.location;
+    const view = admin.getViewDirection();
+    const hLen = Math.max(0.001, Math.hypot(view.x, view.z));
+    const targetX = Math.floor(pLoc.x + (view.x / hLen) * 2.5) + 0.5;
+    const targetY = Math.floor(pLoc.y);
+    const targetZ = Math.floor(pLoc.z + (view.z / hLen) * 2.5) + 0.5;
+
+    const pRot = admin.getRotation();
+    const snappedYaw = snapCardinalYaw((pRot?.y || 0) + 180);
+
+    const stall = dim.spawnEntity(ENTITY_PIROTECNIA_STALL, { x: targetX, y: targetY, z: targetZ });
+    if (!stall || !Boolean(stall.isValid)) {
+      admin.sendMessage(`${PREFIX} §cNo se pudo colocar el Puesto de Pirotecnia.`);
+      return;
+    }
+
+    try { stall.setRotation({ x: 0, y: snappedYaw }); } catch (e) {}
+    try { stall.nameTag = "§6§lPuesto de Don Cohete §e[Pirotecnia]"; } catch (e) {}
+
+    // Colocar luz cálida invisible (light_block_12) ~2 bloques arriba del mostrador SOLO si es aire
+    const lightX = Math.floor(targetX);
+    const lightY = targetY + 2;
+    const lightZ = Math.floor(targetZ);
+    let lightPlaced = false;
+    try {
+      const blk = dim.getBlock({ x: lightX, y: lightY, z: lightZ });
+      if (blk && blk.typeId === "minecraft:air") {
+        blk.setType("minecraft:light_block_12");
+        lightPlaced = true;
+      }
+    } catch (e) {}
+
+    if (lightPlaced) {
+      const map = getStallLightsMap();
+      map[String(stall.id)] = {
+        dimId: dim.id,
+        x: targetX,
+        y: targetY,
+        z: targetZ,
+        lightX,
+        lightY,
+        lightZ,
+      };
+      saveStallLightsMap(map);
+    }
+
+    playSoundAtLocation(dim, "note.bell", { x: targetX, y: targetY + 1.5, z: targetZ }, { volume: 0.9, pitch: 1.15, maxDistance: 18 });
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 * i) / 8;
+      spawnColoredParticle(
+        dim,
+        "fcx:fw_point_star",
+        { x: targetX + Math.cos(ang) * 1.1, y: targetY + 2.0, z: targetZ + Math.sin(ang) * 1.1 },
+        i % 2 === 0 ? [1.0, 0.84, 0.28] : [0.95, 0.24, 0.26],
+        { vx: Math.cos(ang) * 0.4, vy: 0.4, vz: Math.sin(ang) * 0.4 }
+      );
+    }
+    admin.sendMessage(
+      `${PREFIX} §aPuesto de Pirotecnia colocado en §e${Math.floor(targetX)}, ${targetY}, ${Math.floor(targetZ)} §7(eje ${snappedYaw}°${lightPlaced ? ", luz cálida ON" : ""}).`
+    );
+  } catch (e) {
+    admin.sendMessage(`${PREFIX} §cError colocando Puesto de Pirotecnia: ${e}`);
+  }
+}
+
+function rotateNearestStall(admin) {
+  if (!isChristmasAdmin(admin)) return;
+  const stall = findNearestStall(admin, 8);
+  if (!stall) {
+    admin.sendMessage(`${PREFIX} §cNo hay ningún Puesto de Pirotecnia en un radio de 8 bloques.`);
+    return;
+  }
+  try {
+    const curYaw = snapCardinalYaw(stall.getRotation()?.y || 0);
+    const nextYaw = snapCardinalYaw(curYaw + 90);
+    stall.setRotation({ x: 0, y: nextYaw });
+    playSoundSafe(admin, "random.click", { volume: 0.8, pitch: 1.25 });
+    admin.sendMessage(`${PREFIX} §aPuesto girado +90° §7(nueva orientación: §e${nextYaw}°§7).`);
+  } catch (e) {
+    admin.sendMessage(`${PREFIX} §cNo se pudo girar el Puesto: ${e}`);
+  }
+}
+
+function removeNearestStall(admin) {
+  if (!isChristmasAdmin(admin)) return;
+  const stall = findNearestStall(admin, 8);
+  if (!stall) {
+    admin.sendMessage(`${PREFIX} §cNo hay ningún Puesto de Pirotecnia en un radio de 8 bloques.`);
+    return;
+  }
+  try {
+    const dim = stall.dimension;
+    const loc = stall.location;
+    const entId = String(stall.id);
+    const map = getStallLightsMap();
+    let recKey = map[entId] ? entId : null;
+    if (!recKey) {
+      for (const [k, rec] of Object.entries(map)) {
+        if (rec && rec.dimId === dim.id) {
+          const dist = Math.hypot((rec.x || 0) - loc.x, (rec.y || 0) - loc.y, (rec.z || 0) - loc.z);
+          if (dist <= 1.8) {
+            recKey = k;
+            break;
+          }
+        }
+      }
+    }
+
+    let lightRemoved = false;
+    const tryClearLight = (lx, ly, lz) => {
+      try {
+        const blk = dim.getBlock({ x: lx, y: ly, z: lz });
+        if (blk && (blk.typeId === "minecraft:light_block_12" || blk.typeId === "minecraft:light_block")) {
+          blk.setType("minecraft:air");
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    };
+
+    if (recKey && map[recKey]) {
+      const rec = map[recKey];
+      lightRemoved = tryClearLight(rec.lightX, rec.lightY, rec.lightZ);
+      delete map[recKey];
+      saveStallLightsMap(map);
+    } else {
+      // Respaldo seguro por si el puesto existía antes del sync de SQLite
+      lightRemoved = tryClearLight(Math.floor(loc.x), Math.floor(loc.y) + 2, Math.floor(loc.z));
+    }
+
+    stall.remove();
+    playSoundSafe(admin, "random.pop", { volume: 0.85, pitch: 0.95 });
+    admin.sendMessage(
+      `${PREFIX} §aPuesto de Pirotecnia retirado limpiamente${lightRemoved ? " §7(bloque de luz restaurado a aire)" : ""}.`
+    );
+  } catch (e) {
+    admin.sendMessage(`${PREFIX} §cError retirando Puesto de Pirotecnia: ${e}`);
+  }
+}
+
+function openAdminStallMenu(admin) {
+  if (!isChristmasAdmin(admin)) return;
+  const near = findNearestStall(admin, 8);
+  const nearStatus = near
+    ? `§aPuesto detectado a §e${Math.hypot(near.location.x - admin.location.x, near.location.z - admin.location.z).toFixed(1)}b`
+    : "§7Sin Puesto en radio 8b";
+
+  const form = new ActionFormData()
+    .title("§6§lPuesto de Pirotecnia (Spawn)")
+    .body(
+      `§7Control limpio y 100% reversible para el Spawn.\n` +
+      `§7Estado cercano: ${nearStatus}`
+    )
+    .button("§a§lColocar Puesto de Pirotecnia aquí\n§7A 2.5b frente a ti, alineado a eje cardinal + luz")
+    .button("§eGirar Puesto cercano 90°\n§7Rota el puesto más cercano (radio 8b)")
+    .button("§cRetirar Puesto cercano\n§7Elimina la entidad y restaura su bloque de luz")
+    .button("§7← Volver al Panel Admin");
+
+  safeOpenForm(form, admin, (res) => {
+    const idx = res.selection;
+    if (idx === 0) {
+      placeStallAtAdmin(admin);
+      system.runTimeout(() => openAdminStallMenu(admin), 4);
+    } else if (idx === 1) {
+      rotateNearestStall(admin);
+      system.runTimeout(() => openAdminStallMenu(admin), 4);
+    } else if (idx === 2) {
+      removeNearestStall(admin);
+      system.runTimeout(() => openAdminStallMenu(admin), 4);
+    } else {
+      openChristmasAdminMenu(admin);
+    }
+  }, () => openChristmasAdminMenu(admin));
+}
+
+// Ambiente nocturno ligero y TPS-safe cada 110 ticks (~5.5s): 2 chispas doradas cerca de las linternas
+system.runInterval(() => {
+  try {
+    const players = world.getAllPlayers();
+    if (players.length === 0) return;
+    const owPlayers = [];
+    for (const p of players) {
+      if (isValidPlayer(p) && p.dimension?.id === "minecraft:overworld") {
+        owPlayers.push(p);
+      }
+    }
+    if (owPlayers.length === 0) return;
+
+    const overworld = world.getDimension("minecraft:overworld");
+    const stalls = overworld.getEntities({ type: ENTITY_PIROTECNIA_STALL });
+    if (!stalls || stalls.length === 0) return;
+
+    for (const stall of stalls) {
+      if (!stall || !Boolean(stall.isValid)) continue;
+      const loc = stall.location;
+      let someoneNear = false;
+      for (const p of owPlayers) {
+        const dx = p.location.x - loc.x;
+        const dy = p.location.y - loc.y;
+        const dz = p.location.z - loc.z;
+        if (dx * dx + dy * dy + dz * dz <= STALL_AMBIENT_RADIUS_SQ) {
+          someoneNear = true;
+          break;
+        }
+      }
+      if (!someoneNear) continue;
+
+      const yawRad = ((stall.getRotation()?.y || 0) * Math.PI) / 180;
+      // En Bedrock: frente = (-sin(yaw), cos(yaw)), derecha = (cos(yaw), sin(yaw))
+      const fx = -Math.sin(yawRad) * 0.72;
+      const fz = Math.cos(yawRad) * 0.72;
+      const rx = Math.cos(yawRad) * 1.05;
+      const rz = Math.sin(yawRad) * 1.05;
+
+      spawnColoredParticle(
+        overworld,
+        "fcx:fw_point_star",
+        { x: loc.x + fx + rx, y: loc.y + 1.88, z: loc.z + fz + rz },
+        [1.0, 0.82, 0.34],
+        { vx: 0, vy: 0.22, vz: 0 }
+      );
+      spawnColoredParticle(
+        overworld,
+        "fcx:fw_point_star",
+        { x: loc.x + fx - rx, y: loc.y + 1.88, z: loc.z + fz - rz },
+        [1.0, 0.78, 0.28],
+        { vx: 0, vy: 0.22, vz: 0 }
+      );
+    }
+  } catch (e) {}
+}, STALL_AMBIENT_INTERVAL_TICKS);
+
 world.afterEvents.worldLoad.subscribe(() => {
   try {
     getCandyCanesObjective();
-    console.warn("[FCX Navidad] christmas_event_addon listo (v1.7.0 - Fase 8C).");
+    console.warn("[FCX Navidad] christmas_event_addon listo (v1.10.0 - Fase 9C).");
   } catch (e) {
     console.warn(`[FCX Navidad] Error en worldLoad: ${e}`);
   }
