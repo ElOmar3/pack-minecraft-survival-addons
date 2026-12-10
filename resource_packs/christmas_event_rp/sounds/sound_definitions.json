@@ -1,0 +1,93 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "fcx.fw.fuse_sizzle": {
+      "category": "neutral",
+      "max_distance": 24,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/fuse_sizzle",
+          "volume": 0.9,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.mortar_thump": {
+      "category": "neutral",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/mortar_thump",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.whistle_rise": {
+      "category": "neutral",
+      "max_distance": 52,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/whistle_rise",
+          "volume": 0.85,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.boom_deep": {
+      "category": "neutral",
+      "max_distance": 64,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/boom_deep",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.burst_crisp": {
+      "category": "neutral",
+      "max_distance": 56,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/burst_crisp",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.crackle_rain": {
+      "category": "neutral",
+      "max_distance": 56,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/crackle_rain",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.willow_shimmer": {
+      "category": "neutral",
+      "max_distance": 52,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/willow_shimmer",
+          "volume": 0.9,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.mine_whoosh": {
+      "category": "neutral",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/mine_whoosh",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    }
+  }
+}

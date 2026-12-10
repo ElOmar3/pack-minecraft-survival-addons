@@ -1683,11 +1683,18 @@ const fireworkCooldowns = new Map(); // playerKey -> { normal, bengala, castillo
 const activeBengalas = new Set(); // playerKey
 let nextFireworkSeq = 1;
 
+function fwPitch(base = 1.0) {
+  return Number((base * (0.88 + Math.random() * 0.26)).toFixed(3));
+}
+
 function playSoundAtLocation(dimension, soundId, location, opts = {}) {
   try {
     if (!dimension || !location) return;
     if (typeof dimension.playSound === "function") {
-      dimension.playSound(soundId, location, opts);
+      const soundOpts = {};
+      if (opts.volume !== undefined) soundOpts.volume = opts.volume;
+      if (opts.pitch !== undefined) soundOpts.pitch = opts.pitch;
+      dimension.playSound(soundId, location, soundOpts);
       return;
     }
     const nearby = dimension.getPlayers({ location, maxDistance: opts.maxDistance || 24 });
@@ -1798,9 +1805,12 @@ function launchRocketBurstSequence(dimension, startLoc, isMiniFromCastillo = fal
   if (!ent || !Boolean(ent.isValid)) return false;
   if (fwId) activeFireworks.set(fwId, { entityId: ent.id, startedAt: Date.now(), ttlMs: 12000 });
 
-  playSoundAtLocation(dimension, "firework.launch", startLoc, { volume: 0.9, pitch: 1.0 + Math.random() * 0.2, maxDistance: 40 });
   const totalSteps = opts.heightSteps || 14; // cada step = 2 ticks (~1 bloque/step)
   const useMega = Boolean(opts.megaBurst);
+  playSoundAtLocation(dimension, "fcx.fw.mortar_thump", startLoc, { volume: 0.95, pitch: fwPitch(1.02), maxDistance: 32 });
+  if (useMega || totalSteps >= 16) {
+    playSoundAtLocation(dimension, "fcx.fw.whistle_rise", startLoc, { volume: 0.85, pitch: fwPitch(1.0), maxDistance: 52 });
+  }
   let step = 0;
   const driftX = opts.driftX ?? ((Math.random() - 0.5) * 0.12);
   const driftZ = opts.driftZ ?? ((Math.random() - 0.5) * 0.12);
@@ -1834,9 +1844,9 @@ function launchRocketBurstSequence(dimension, startLoc, isMiniFromCastillo = fal
           z: curLoc.z + Math.sin(ang) * 1.4,
         });
       }
-      playSoundAtLocation(dimension, useMega ? "firework.large_blast" : "firework.blast", curLoc, { volume: 1.0, pitch: 0.95 + Math.random() * 0.15, maxDistance: 48 });
+      playSoundAtLocation(dimension, useMega ? "fcx.fw.boom_deep" : "fcx.fw.burst_crisp", curLoc, { volume: useMega ? 1.4 : 1.2, pitch: fwPitch(1.0), maxDistance: 64 });
       system.runTimeout(() => {
-        playSoundAtLocation(dimension, "firework.twinkle", curLoc, { volume: 0.85, pitch: 1.15, maxDistance: 44 });
+        playSoundAtLocation(dimension, useMega ? "fcx.fw.crackle_rain" : "fcx.fw.willow_shimmer", curLoc, { volume: 0.85, pitch: fwPitch(1.02), maxDistance: 56 });
       }, 4);
       if (fwId) releaseFireworkSlot(fwId, ent, false);
       else { try { if (Boolean(ent.isValid)) ent.remove(); } catch (e) {} }
@@ -1964,7 +1974,7 @@ function runThrownCohetonSequence(player) {
     const onGround = Boolean(ent.isOnGround);
     if ((flightTicks >= 6 && onGround) || flightTicks >= 35) {
       system.clearRun(flightInterval);
-      playSoundAtLocation(dimension, "random.fuse", pos, { volume: 0.95, pitch: 1.12, maxDistance: 28 });
+      playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", pos, { volume: 0.95, pitch: fwPitch(1.0), maxDistance: 24 });
 
       const fuseInterval = system.runInterval(() => {
         fuseStep++;
@@ -1977,7 +1987,7 @@ function runThrownCohetonSequence(player) {
         spawnParticleSafe(dimension, "fcx:bengala_spark", { x: base.x, y: base.y + 0.52, z: base.z });
         spawnParticleSafe(dimension, "minecraft:basic_smoke_particle", { x: base.x, y: base.y + 0.62, z: base.z });
         if (fuseStep === 5) {
-          playSoundAtLocation(dimension, "firework.launch", base, { volume: 0.85, pitch: 1.45, maxDistance: 30 });
+          playSoundAtLocation(dimension, "fcx.fw.whistle_rise", base, { volume: 0.75, pitch: fwPitch(1.12), maxDistance: 40 });
         }
         if (fuseStep >= 7) {
           system.clearRun(fuseInterval);
@@ -1985,8 +1995,7 @@ function runThrownCohetonSequence(player) {
           spawnParticleSafe(dimension, "fcx:coheton_blast", { x: base.x, y: base.y + 0.55, z: base.z });
           spawnParticleSafe(dimension, "fcx:cebollita_spark", { x: base.x, y: base.y + 0.75, z: base.z });
           spawnParticleSafe(dimension, "minecraft:large_explosion", { x: base.x, y: base.y + 0.65, z: base.z });
-          playSoundAtLocation(dimension, "firework.large_blast", base, { volume: 1.0, pitch: 0.92, maxDistance: 40 });
-          playSoundAtLocation(dimension, "random.explode", base, { volume: 0.70, pitch: 1.22, maxDistance: 34 });
+          playSoundAtLocation(dimension, "fcx.fw.boom_deep", base, { volume: 1.35, pitch: fwPitch(0.96), maxDistance: 64 });
           try {
             const closePlayers = dimension.getPlayers({ location: base, maxDistance: 4.0 });
             for (const p of closePlayers) {
@@ -2015,7 +2024,7 @@ function runCastilloChicoSequence(dimension, loc) {
   if (!ent || !Boolean(ent.isValid)) return false;
   activeCastles.set(cId, { entityId: ent.id, startedAt: Date.now(), ttlMs: 22000 });
 
-  playSoundAtLocation(dimension, "fire.ignite", loc, { volume: 0.95, pitch: 1.0, maxDistance: 32 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", loc, { volume: 0.95, pitch: fwPitch(1.0), maxDistance: 24 });
   let step = 0; // 5 ticks/step -> 48 steps = 12s
   const intervalId = system.runInterval(() => {
     step++;
@@ -2079,8 +2088,8 @@ function runCastilloMedianoSequence(dimension, loc, launcherName = "") {
   if (!ent || !Boolean(ent.isValid)) return false;
   activeCastles.set(cId, { entityId: ent.id, startedAt: Date.now(), ttlMs: 32000 });
 
-  playSoundAtLocation(dimension, "fire.ignite", loc, { volume: 1.0, pitch: 0.95, maxDistance: 36 });
-  playSoundAtLocation(dimension, "firework.launch", loc, { volume: 0.85, pitch: 1.15, maxDistance: 36 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", loc, { volume: 1.0, pitch: fwPitch(0.98), maxDistance: 28 });
+  playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", loc, { volume: 0.85, pitch: fwPitch(1.0), maxDistance: 32 });
   try {
     const nearby = dimension.getPlayers({ location: loc, maxDistance: 32 });
     for (const p of nearby) {
@@ -2175,7 +2184,8 @@ function runCastilloGrandeSequence(dimension, loc, launcherName = "") {
     );
   } catch (e) {}
 
-  playSoundAtLocation(dimension, "fire.ignite", loc, { volume: 1.0, pitch: 0.9, maxDistance: 44 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", loc, { volume: 1.0, pitch: fwPitch(0.95), maxDistance: 28 });
+  playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", loc, { volume: 0.95, pitch: fwPitch(0.96), maxDistance: 32 });
   let step = 0; // 5 ticks/step -> 120 steps = 30s
   const intervalId = system.runInterval(() => {
     step++;
@@ -2441,7 +2451,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const rad = 2.6 * s;
       emitStar(Math.cos(th) * r * rad, y * rad, Math.sin(th) * r * rad, pal[i % pal.length], 0.85);
     }
-    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.0, maxDistance: 44 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.0), maxDistance: 56 });
     return;
   }
 
@@ -2460,7 +2470,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const th = ga * i + 0.5;
       emitStar(Math.cos(th) * r * 3.1 * s, y * 3.1 * s, Math.sin(th) * r * 3.1 * s, c0, 0.95);
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.7, pitch: 1.05, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.45, pitch: fwPitch(1.02), maxDistance: 64 });
     return;
   }
 
@@ -2485,7 +2495,10 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
         i % 3 === 0 ? goldB : goldA
       );
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.5, pitch: 0.78, maxDistance: 46 });
+    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.25, pitch: fwPitch(0.92), maxDistance: 64 });
+    system.runTimeout(() => {
+      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.15, pitch: fwPitch(1.0), maxDistance: 52 });
+    }, 3);
     return;
   }
 
@@ -2502,7 +2515,10 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
         emitStar(Math.cos(ang) * dist, archY, Math.sin(ang) * dist, rgb, 0.62);
       }
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 0.92, maxDistance: 46 });
+    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.35, pitch: fwPitch(0.96), maxDistance: 64 });
+    system.runTimeout(() => {
+      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.05, pitch: fwPitch(1.04), maxDistance: 52 });
+    }, 3);
     return;
   }
 
@@ -2515,7 +2531,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const p = rotate2DPlaneToWorld(Math.cos(a) * rad, Math.sin(a) * rad, facingYaw, 0.62);
       emitStar(p.x, p.y, p.z, pal[i % pal.length], 0.65);
     }
-    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.18, maxDistance: 44 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.3, pitch: fwPitch(1.04), maxDistance: 56 });
     return;
   }
 
@@ -2531,7 +2547,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const p2 = rotate2DPlaneToWorld(Math.cos(a) * rad2, Math.sin(a) * rad2, facingYaw + Math.PI / 2, 0.45);
       emitStar(p2.x, p2.y, p2.z, c1, 0.62);
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.12, maxDistance: 46 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(0.98), maxDistance: 56 });
     return;
   }
 
@@ -2557,7 +2573,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
         idx++;
       }
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.25, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.06), maxDistance: 56 });
     return;
   }
 
@@ -2574,7 +2590,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const p = rotate2DPlaneToWorld(hx, hy, facingYaw, 0.20);
       emitStar(p.x, p.y, p.z, i % 3 === 0 ? heartB : heartA, 0.46);
     }
-    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.6, pitch: 1.32, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.08), maxDistance: 56 });
     return;
   }
 
@@ -2600,7 +2616,10 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       );
       emitStar(pBranch.x, pBranch.y, pBranch.z, iceA, 0.42);
     }
-    playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.6, pitch: 1.35, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.3, pitch: fwPitch(1.12), maxDistance: 56 });
+    system.runTimeout(() => {
+      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 0.9, pitch: fwPitch(1.1), maxDistance: 52 });
+    }, 3);
     return;
   }
 
@@ -2623,7 +2642,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
       emitStar(p.x, p.y, p.z, i < 12 ? darkLime : neon, 0.36);
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.7, pitch: 0.85, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.5, pitch: fwPitch(0.94), maxDistance: 64 });
     return;
   }
 
@@ -2646,7 +2665,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
       emitStar(p.x, p.y, p.z, col, 0.36);
     }
-    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.15, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.02), maxDistance: 56 });
     return;
   }
 
@@ -2660,7 +2679,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const dy = (t - 0.5) * 3.2 * s;
       emitStar(Math.cos(ang) * rad, dy, Math.sin(ang) * rad, pal[i % pal.length], 0.72);
     }
-    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.55, pitch: 1.28, maxDistance: 46 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.06), maxDistance: 56 });
     return;
   }
 
@@ -2684,7 +2703,10 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
         pal[i % pal.length]
       );
     }
-    playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.7, pitch: 1.15, maxDistance: 48 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.25, pitch: fwPitch(1.05), maxDistance: 56 });
+    system.runTimeout(() => {
+      playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.25, pitch: fwPitch(1.0), maxDistance: 56 });
+    }, 4);
     return;
   }
 
@@ -2698,7 +2720,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const th = ga * i;
       emitStar(Math.cos(th) * r * 2.2 * s, y * 2.2 * s, Math.sin(th) * r * 2.2 * s, pal[i % pal.length], 0.75);
     }
-    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.05, maxDistance: 46 });
+    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.0), maxDistance: 56 });
     system.runTimeout(() => {
       for (let k = 0; k < 6; k++) {
         const a = (Math.PI * 2 * k) / 6;
@@ -2709,7 +2731,7 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
         };
         spawnColoredParticle(dimension, "fcx:fw_crackle_pop", popLoc, pal[k % pal.length]);
       }
-      playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.7, pitch: 1.38, maxDistance: 48 });
+      playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.45, pitch: fwPitch(1.0), maxDistance: 56 });
     }, 9);
     return;
   }
@@ -2729,7 +2751,10 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       emitStar(Math.cos(th) * r * ly.rad, y * ly.rad, Math.sin(th) * r * ly.rad, ly.col, 0.85);
     }
   }
-  playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.85, pitch: 0.92, maxDistance: 52 });
+  playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.65, pitch: fwPitch(0.95), maxDistance: 64 });
+  system.runTimeout(() => {
+    playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.1, pitch: fwPitch(1.04), maxDistance: 56 });
+  }, 5);
 }
 
 function launchCakeShell(dimension, origin, opts) {
@@ -2742,6 +2767,7 @@ function launchCakeShell(dimension, origin, opts) {
     facingYaw = 0,
     scale = 1.0,
     withMine = false,
+    whistle = false,
   } = opts || {};
 
   const pal = getPaletteColors(palette);
@@ -2749,8 +2775,12 @@ function launchCakeShell(dimension, origin, opts) {
 
   if (withMine) {
     spawnColoredParticle(dimension, "fcx:fw_ground_mine", { x: origin.x, y: origin.y + 0.3, z: origin.z }, pal[1 % pal.length]);
+    playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.05, pitch: fwPitch(1.0), maxDistance: 32 });
   }
-  playSoundAtLocation(dimension, "firework.launch", origin, { volume: 1.15, pitch: 0.92 + Math.random() * 0.25, maxDistance: 36 });
+  playSoundAtLocation(dimension, "fcx.fw.mortar_thump", origin, { volume: 1.1, pitch: fwPitch(1.0), maxDistance: 32 });
+  if (design === "spiral_helix" || whistle) {
+    playSoundAtLocation(dimension, "fcx.fw.whistle_rise", origin, { volume: 0.9, pitch: fwPitch(1.0), maxDistance: 52 });
+  }
 
   const totalSteps = 8; // 8 * 2 ticks = 16 ticks (0.8s ascenso ágil)
   const isHelix = design === "spiral_helix";
@@ -2795,17 +2825,19 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
   const pickDesign = (i) => (Array.isArray(designs) && designs.length ? designs[i % designs.length] : design);
   const pickPalette = (i) => (Array.isArray(palettes) && palettes.length ? palettes[i % palettes.length] : palette);
 
-  const fireOne = (idx, offsetS, hBonus = 0, extraX = 0, extraZ = 0) => {
+  const fireOne = (idx, offsetS, hBonus = 0, extraX = 0, extraZ = 0, whistle = false) => {
     const off = sideOffset(offsetS);
+    const shotHeight = height + hBonus;
     launchCakeShell(dimension, { x: origin.x + extraX, y: origin.y, z: origin.z + extraZ }, {
       design: pickDesign(idx),
       palette: pickPalette(idx),
-      height: height + hBonus,
+      height: shotHeight,
       dx: off.dx,
       dz: off.dz,
       facingYaw,
       scale,
       withMine: withMine && (idx === 0 || idx === 2),
+      whistle: whistle || (shotHeight >= 20 && idx === 2),
     });
     if (onShotFired) onShotFired(1);
   };
@@ -2820,9 +2852,10 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
     fireOne(1, 0, 1.4);
     fireOne(2, spread, -0.8);
   } else if (pattern === "FAN_5") {
+    playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.1, pitch: fwPitch(1.0), maxDistance: 32 });
     const slots = [-1.0, -0.5, 0, 0.5, 1.0];
     for (let i = 0; i < 5; i++) {
-      fireOne(i, slots[i] * spread * 1.25, (1 - Math.abs(slots[i])) * 2.0);
+      fireOne(i, slots[i] * spread * 1.25, (1 - Math.abs(slots[i])) * 2.0, 0, 0, i === 2 && height >= 19);
     }
   } else if (pattern === "CROSS_X") {
     const leftStart = sideOffset(-1.1);
@@ -2840,7 +2873,7 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
     const sweepSlots = [-1.0, -0.5, 0.0, 0.5, 1.0];
     for (let i = 0; i < sweepSlots.length; i++) {
       system.runTimeout(() => {
-        fireOne(i, sweepSlots[i] * spread * 1.15, (i % 2) * 1.2);
+        fireOne(i, sweepSlots[i] * spread * 1.15, (i % 2) * 1.2, 0, 0, i === 0 || i === 3);
       }, i * 4);
     }
   }
@@ -2977,7 +3010,7 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
   activeCakes.set(cakeId, { entityId: ent.id, startedAt: Date.now(), ttlMs: plan.ttlMs });
 
   const baseLoc = { x: groundLoc.x, y: groundLoc.y + 0.85, z: groundLoc.z };
-  playSoundAtLocation(dimension, "fire.ignite", groundLoc, { volume: 1.1, pitch: 1.25, maxDistance: 24 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 1.0, pitch: fwPitch(1.0), maxDistance: 24 });
 
   if (plan.announceGlobal) {
     try {
@@ -3007,7 +3040,7 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
   system.runTimeout(() => {
     if (cleaned || !ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
     try { ent.nameTag = `${plan.title} §c[Mecha: 1s]`; } catch (e) {}
-    playSoundAtLocation(dimension, "random.fizz", baseLoc, { volume: 0.9, pitch: 1.5, maxDistance: 20 });
+    playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", baseLoc, { volume: 0.85, pitch: fwPitch(1.1), maxDistance: 24 });
     spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.52, 0.16]);
   }, 20);
 
