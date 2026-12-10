@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:bateria_suprema_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "FEF",
+      "LGL",
+      "DND"
+    ],
+    "key": {
+      "F": {
+        "item": "fcx:christmas_firework"
+      },
+      "E": {
+        "item": "minecraft:emerald_block"
+      },
+      "L": {
+        "item": "fcx:bateria_grande"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "D": {
+        "item": "minecraft:diamond"
+      },
+      "N": {
+        "item": "minecraft:gold_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:bateria_grande"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_suprema",
+      "count": 1
+    }
+  }
+}

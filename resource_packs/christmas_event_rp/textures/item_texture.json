@@ -116,6 +116,26 @@
       "textures": [
         "textures/items/fcx_christmas_music_box"
       ]
+    },
+    "fcx_bateria_chica": {
+      "textures": [
+        "textures/items/fcx_bateria_chica"
+      ]
+    },
+    "fcx_bateria_mediana": {
+      "textures": [
+        "textures/items/fcx_bateria_mediana"
+      ]
+    },
+    "fcx_bateria_grande": {
+      "textures": [
+        "textures/items/fcx_bateria_grande"
+      ]
+    },
+    "fcx_bateria_suprema": {
+      "textures": [
+        "textures/items/fcx_bateria_suprema"
+      ]
     }
   }
 }

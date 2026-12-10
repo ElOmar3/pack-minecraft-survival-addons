@@ -6,6 +6,7 @@ import {
   EquipmentSlot,
   GameMode,
   ItemStack,
+  MolangVariableMap,
   PlayerPermissionLevel,
   system,
   world,
@@ -324,8 +325,9 @@ const BLOCK_GIFT_DECOR = "fcx:gift_decor_block";
 const ENTITY_GIFT = "fcx:christmas_gift";
 const ENTITY_SANTA_NPC = "fcx:santa_npc";
 const ENTITY_FIREWORK_PROP = "fcx:firework_prop";
+const ENTITY_FIREWORK_CAKE = "fcx:firework_cake";
 
-// Ítems de Pirotecnia Mexicana + Cohetes Navideños (Fase 7A / Fase 8A 2.0)
+// Ítems de Pirotecnia Mexicana + Cohetes Navideños (Fase 7A / Fase 8A 2.0 / Fase 9A)
 const ITEM_CEBOLLITA = "fcx:cebollita";
 const ITEM_LUZ_BENGALA = "fcx:luz_bengala";
 const ITEM_COHETON = "fcx:coheton_mexicano";
@@ -333,6 +335,10 @@ const ITEM_XMAS_FIREWORK = "fcx:christmas_firework";
 const ITEM_CASTILLO = "fcx:castillo_pirotecnico";
 const ITEM_CASTILLO_MEDIANO = "fcx:castillo_mediano";
 const ITEM_CASTILLO_GRANDE = "fcx:castillo_grande";
+const ITEM_BATERIA_CHICA = "fcx:bateria_chica";
+const ITEM_BATERIA_MEDIANA = "fcx:bateria_mediana";
+const ITEM_BATERIA_GRANDE = "fcx:bateria_grande";
+const ITEM_BATERIA_SUPREMA = "fcx:bateria_suprema";
 
 // Fase 7B: Piñata Interactiva, 4 Bloques Decorativos 3D y 6 Comidas de Posada
 const ITEM_PINATA = "fcx:pinata_estrella";
@@ -419,6 +425,10 @@ const FIREWORK_ITEM_IDS = new Set([
   ITEM_CASTILLO,
   ITEM_CASTILLO_MEDIANO,
   ITEM_CASTILLO_GRANDE,
+  ITEM_BATERIA_CHICA,
+  ITEM_BATERIA_MEDIANA,
+  ITEM_BATERIA_GRANDE,
+  ITEM_BATERIA_SUPREMA,
 ]);
 
 const CASTLE_ITEM_IDS = new Set([
@@ -427,14 +437,26 @@ const CASTLE_ITEM_IDS = new Set([
   ITEM_CASTILLO_GRANDE,
 ]);
 
+const CAKE_ITEM_IDS = new Set([
+  ITEM_BATERIA_CHICA,
+  ITEM_BATERIA_MEDIANA,
+  ITEM_BATERIA_GRANDE,
+  ITEM_BATERIA_SUPREMA,
+]);
+
 // Límites anti-lag de pirotecnia (100% no destructiva)
 const MAX_ACTIVE_FIREWORKS = 6; // Arrojadizos y cohetes simultáneos
 const MAX_ACTIVE_CASTLES = 2;   // Castillos pirotécnicos simultáneos
+const MAX_ACTIVE_CAKES = 2;     // Baterías pirotécnicas 3D simultáneas
 const FW_COOLDOWN_NORMAL_MS = 3000;
 const FW_COOLDOWN_BENGALA_MS = 8000;
 const FW_COOLDOWN_CASTILLO_CHICO_MS = 15000;
 const FW_COOLDOWN_CASTILLO_MEDIANO_MS = 25000;
 const FW_COOLDOWN_CASTILLO_GRANDE_MS = 40000;
+const FW_COOLDOWN_CAKE_CHICA_MS = 15000;
+const FW_COOLDOWN_CAKE_MEDIANA_MS = 25000;
+const FW_COOLDOWN_CAKE_GRANDE_MS = 35000;
+const FW_COOLDOWN_CAKE_SUPREMA_MS = 55000;
 
 // Precios de Pirotecnia en Tienda de Bastones
 const SHOP_PRICE_FW_CEBOLLITA = 12;     // Pack 4x
@@ -444,6 +466,10 @@ const SHOP_PRICE_FW_ROCKET = 18;        // Pack 3x
 const SHOP_PRICE_FW_CASTILLO = 85;      // 1x Castillo Chico
 const SHOP_PRICE_FW_CASTILLO_MED = 190; // 1x Castillo Mediano
 const SHOP_PRICE_FW_CASTILLO_GDE = 380; // 1x Castillo Grande
+const SHOP_PRICE_CAKE_CHICA = 65;       // 1x Batería Chica (9 Tiros)
+const SHOP_PRICE_CAKE_MEDIANA = 150;    // 1x Batería Mediana (25 Tiros)
+const SHOP_PRICE_CAKE_GRANDE = 300;     // 1x Batería Grande (49 Tiros)
+const SHOP_PRICE_CAKE_SUPREMA = 550;    // 1x Batería Suprema (80 Tiros)
 
 // Precios de la Tienda de Bastones
 const SHOP_PRICE_SANTA_HAT = 120;
@@ -1377,6 +1403,10 @@ function openFireworksShop(player) {
     .button(`§d1x Castillo Pirotécnico Chico\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO} Bastones §8(12s, 1 rueda + 3 cohetes)`)
     .button(`§b§l1x Castillo Pirotécnico Mediano\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_MED} Bastones §8(20s, 2 ruedas + 6 cohetes)`)
     .button(`§6§l1x Castillo Pirotécnico Grande\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_GDE} Bastones §8(30s, 3 ruedas + 10 cohetes)`)
+    .button(`§c1x Batería Pirotécnica Chica\n§7Costo: §e${SHOP_PRICE_CAKE_CHICA} Bastones §8(9 Tiros · ~12s)`)
+    .button(`§a1x Batería Pirotécnica Mediana\n§7Costo: §e${SHOP_PRICE_CAKE_MEDIANA} Bastones §8(25 Tiros · ~22s)`)
+    .button(`§b§l1x Batería Pirotécnica Grande\n§7Costo: §e${SHOP_PRICE_CAKE_GRANDE} Bastones §8(49 Tiros · ~34s)`)
+    .button(`§6§l1x Batería Pirotécnica Suprema\n§7Costo: §e${SHOP_PRICE_CAKE_SUPREMA} Bastones §8(80 Tiros · 15 Diseños · ~46s)`)
     .button("§7Volver a Tienda de Bastones");
 
   safeOpenForm(form, player, (res) => {
@@ -1395,6 +1425,14 @@ function openFireworksShop(player) {
       buyShopItem(player, "1x Castillo Pirotécnico Mediano", SHOP_PRICE_FW_CASTILLO_MED, () => giveItemSafe(player, ITEM_CASTILLO_MEDIANO, 1), 1);
     } else if (idx === 6) {
       buyShopItem(player, "1x Castillo Pirotécnico Grande", SHOP_PRICE_FW_CASTILLO_GDE, () => giveItemSafe(player, ITEM_CASTILLO_GRANDE, 1), 1);
+    } else if (idx === 7) {
+      buyShopItem(player, "1x Batería Pirotécnica Chica", SHOP_PRICE_CAKE_CHICA, () => giveItemSafe(player, ITEM_BATERIA_CHICA, 1), 1);
+    } else if (idx === 8) {
+      buyShopItem(player, "1x Batería Pirotécnica Mediana", SHOP_PRICE_CAKE_MEDIANA, () => giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1), 1);
+    } else if (idx === 9) {
+      buyShopItem(player, "1x Batería Pirotécnica Grande", SHOP_PRICE_CAKE_GRANDE, () => giveItemSafe(player, ITEM_BATERIA_GRANDE, 1), 1);
+    } else if (idx === 10) {
+      buyShopItem(player, "1x Batería Pirotécnica Suprema", SHOP_PRICE_CAKE_SUPREMA, () => giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1), 1);
     } else {
       openCandyShop(player);
     }
@@ -1640,7 +1678,8 @@ function rollWeighted(table) {
 
 const activeFireworks = new Map(); // fwId -> { entityId, startedAt, ttlMs }
 const activeCastles = new Map();   // castleId -> { entityId, startedAt, ttlMs }
-const fireworkCooldowns = new Map(); // playerKey -> { normal, bengala, castilloChico, castilloMed, castilloGde }
+const activeCakes = new Map();     // cakeId -> { entityId, startedAt, ttlMs }
+const fireworkCooldowns = new Map(); // playerKey -> { normal, bengala, castilloChico, castilloMed, castilloGde, cakeChica, cakeMed, cakeGde, cakeSup }
 const activeBengalas = new Set(); // playerKey
 let nextFireworkSeq = 1;
 
@@ -1714,6 +1753,15 @@ function cleanupStaleFireworks() {
         if (ent && Boolean(ent.isValid)) ent.remove();
       } catch (e) {}
       activeCastles.delete(cId);
+    }
+  }
+  for (const [kId, entry] of activeCakes.entries()) {
+    if (now - entry.startedAt > (entry.ttlMs || 65000)) {
+      try {
+        const ent = entry.entityId ? world.getEntity(entry.entityId) : null;
+        if (ent && Boolean(ent.isValid)) ent.remove();
+      } catch (e) {}
+      activeCakes.delete(kId);
     }
   }
 }
@@ -2269,6 +2317,750 @@ function runBengalaSequence(player, playerKey) {
   return true;
 }
 
+// =========================================================================
+// 5B-2. BATERÍAS PIROTÉCNICAS 3D + MOTOR DE 15 DISEÑOS (FASE 9A v1.8.0)
+// =========================================================================
+
+const FW_PALETTES = {
+  GOLD_WHITE: [
+    [1.0, 0.84, 0.22],
+    [1.0, 0.98, 0.88],
+    [1.0, 0.68, 0.14],
+  ],
+  RED_GOLD: [
+    [1.0, 0.14, 0.20],
+    [1.0, 0.84, 0.22],
+    [1.0, 0.36, 0.24],
+  ],
+  ICE_CYAN: [
+    [0.24, 0.88, 1.0],
+    [0.92, 0.98, 1.0],
+    [0.16, 0.58, 1.0],
+  ],
+  MEXICO_TRICOLOR: [
+    [0.10, 0.86, 0.32],
+    [0.98, 0.98, 1.0],
+    [0.98, 0.14, 0.20],
+  ],
+  MAGENTA_GOLD: [
+    [1.0, 0.18, 0.68],
+    [1.0, 0.84, 0.24],
+    [0.92, 0.36, 1.0],
+  ],
+  EMERALD_LIME: [
+    [0.10, 0.84, 0.34],
+    [0.54, 1.0, 0.22],
+    [0.88, 1.0, 0.72],
+  ],
+  ROYAL_PURPLE_CYAN: [
+    [0.58, 0.22, 1.0],
+    [0.22, 0.92, 1.0],
+    [0.84, 0.56, 1.0],
+  ],
+  SUNSET_ORANGE: [
+    [1.0, 0.44, 0.10],
+    [1.0, 0.78, 0.18],
+    [1.0, 0.20, 0.26],
+  ],
+  CANDY_CANE: [
+    [1.0, 0.12, 0.18],
+    [1.0, 0.98, 0.98],
+    [1.0, 0.42, 0.46],
+  ],
+  RAINBOW_7: [
+    [1.0, 0.14, 0.18],
+    [1.0, 0.52, 0.10],
+    [1.0, 0.90, 0.16],
+    [0.16, 0.92, 0.34],
+    [0.18, 0.86, 1.0],
+    [0.34, 0.36, 1.0],
+    [0.86, 0.22, 1.0],
+  ],
+};
+
+function spawnColoredParticle(dimension, particleId, location, rgb, extraVars) {
+  try {
+    if (!dimension || !location) return;
+    const vars = new MolangVariableMap();
+    const r = Array.isArray(rgb) ? Number(rgb[0] ?? 1.0) : 1.0;
+    const g = Array.isArray(rgb) ? Number(rgb[1] ?? 0.85) : 0.85;
+    const b = Array.isArray(rgb) ? Number(rgb[2] ?? 0.25) : 0.25;
+    vars.setFloat("variable.r", r);
+    vars.setFloat("variable.g", g);
+    vars.setFloat("variable.b", b);
+    if (extraVars) {
+      if (extraVars.vx !== undefined) vars.setFloat("variable.vx", Number(extraVars.vx));
+      if (extraVars.vy !== undefined) vars.setFloat("variable.vy", Number(extraVars.vy));
+      if (extraVars.vz !== undefined) vars.setFloat("variable.vz", Number(extraVars.vz));
+    }
+    dimension.spawnParticle(particleId, location, vars);
+  } catch (e) {}
+}
+
+function getPaletteColors(paletteKey) {
+  return FW_PALETTES[paletteKey] || FW_PALETTES.GOLD_WHITE;
+}
+
+function rotate2DPlaneToWorld(lx, ly, yawRad, tiltRad = 0.28) {
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+  const cosT = Math.cos(tiltRad);
+  const sinT = Math.sin(tiltRad);
+  const wy = ly * cosT;
+  const depth = ly * sinT;
+  const wx = lx * cosY - depth * sinY;
+  const wz = lx * sinY + depth * cosY;
+  return { x: wx, y: wy, z: wz };
+}
+
+function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 0, scale = 1.0) {
+  const pal = getPaletteColors(paletteKey);
+  const c0 = pal[0];
+  const c1 = pal[1 % pal.length];
+  const c2 = pal[2 % pal.length];
+  const s = Math.max(0.75, Math.min(1.45, scale));
+
+  const emitStar = (dx, dy, dz, rgb, velMul = 0.72) => {
+    spawnColoredParticle(
+      dimension,
+      "fcx:fw_point_star",
+      { x: center.x + dx, y: center.y + dy, z: center.z + dz },
+      rgb,
+      { vx: dx * velMul, vy: dy * velMul, vz: dz * velMul }
+    );
+  };
+
+  if (design === "peony") {
+    // 1. Esfera simétrica Fibonacci (26 puntos)
+    const n = 26;
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      const rad = 2.6 * s;
+      emitStar(Math.cos(th) * r * rad, y * rad, Math.sin(th) * r * rad, pal[i % pal.length], 0.85);
+    }
+    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.0, maxDistance: 44 });
+    return;
+  }
+
+  if (design === "chrysanthemum") {
+    // 2. Doble capa interior + exterior contrastante (12 + 20 = 32 puntos)
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < 12; i++) {
+      const y = 1 - (i / 11) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      emitStar(Math.cos(th) * r * 1.35 * s, y * 1.35 * s, Math.sin(th) * r * 1.35 * s, c1, 0.55);
+    }
+    for (let i = 0; i < 20; i++) {
+      const y = 1 - (i / 19) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i + 0.5;
+      emitStar(Math.cos(th) * r * 3.1 * s, y * 3.1 * s, Math.sin(th) * r * 3.1 * s, c0, 0.95);
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.7, pitch: 1.05, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "willow") {
+    // 3. Sauce llorón dorado/plateado de caída larga y lenta (22 puntos)
+    const goldA = [1.0, 0.84, 0.24];
+    const goldB = [1.0, 0.96, 0.72];
+    const n = 22;
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 1.5;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      spawnColoredParticle(
+        dimension,
+        "fcx:fw_willow_drop",
+        {
+          x: center.x + Math.cos(th) * r * 1.8 * s,
+          y: center.y + y * 1.4 * s,
+          z: center.z + Math.sin(th) * r * 1.8 * s,
+        },
+        i % 3 === 0 ? goldB : goldA
+      );
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.5, pitch: 0.78, maxDistance: 46 });
+    return;
+  }
+
+  if (design === "palm") {
+    // 4. 7 ramas gruesas arqueadas hacia afuera + centro brillante (29 puntos)
+    emitStar(0, 0, 0, [1.0, 0.98, 0.88], 0.2);
+    const branches = 7;
+    for (let b = 0; b < branches; b++) {
+      const ang = (Math.PI * 2 * b) / branches + facingYaw;
+      for (let k = 1; k <= 4; k++) {
+        const dist = k * 0.95 * s;
+        const archY = (2.1 - k * 0.42) * k * 0.35 * s;
+        const rgb = k === 4 ? [1.0, 0.84, 0.24] : pal[b % pal.length];
+        emitStar(Math.cos(ang) * dist, archY, Math.sin(ang) * dist, rgb, 0.62);
+      }
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 0.92, maxDistance: 46 });
+    return;
+  }
+
+  if (design === "ring") {
+    // 5. Anillo perfecto inclinado para verse desde el suelo (24 puntos)
+    const n = 24;
+    const rad = 3.1 * s;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      const p = rotate2DPlaneToWorld(Math.cos(a) * rad, Math.sin(a) * rad, facingYaw, 0.62);
+      emitStar(p.x, p.y, p.z, pal[i % pal.length], 0.65);
+    }
+    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.18, maxDistance: 44 });
+    return;
+  }
+
+  if (design === "double_ring") {
+    // 6. Dos anillos cruzados en 90° de colores opuestos (16 + 16 = 32 puntos)
+    const n = 16;
+    const rad1 = 3.0 * s;
+    const rad2 = 2.1 * s;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      const p1 = rotate2DPlaneToWorld(Math.cos(a) * rad1, Math.sin(a) * rad1, facingYaw, 0.45);
+      emitStar(p1.x, p1.y, p1.z, c0, 0.68);
+      const p2 = rotate2DPlaneToWorld(Math.cos(a) * rad2, Math.sin(a) * rad2, facingYaw + Math.PI / 2, 0.45);
+      emitStar(p2.x, p2.y, p2.z, c1, 0.62);
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.12, maxDistance: 46 });
+    return;
+  }
+
+  if (design === "star_5") {
+    // 7. Estrella geométrica de 5 puntas (25 puntos exactos)
+    const rOut = 3.5 * s;
+    const rIn = 1.45 * s;
+    const verts = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? rOut : rIn;
+      const a = Math.PI / 2 + (i * Math.PI) / 5;
+      verts.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    let idx = 0;
+    for (let i = 0; i < 10; i++) {
+      const [x0, y0] = verts[i];
+      const [x1, y1] = verts[(i + 1) % 10];
+      const steps = i % 2 === 0 ? 3 : 2;
+      for (let st = 0; st < steps; st++) {
+        const t = st / steps;
+        const p = rotate2DPlaneToWorld(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, facingYaw, 0.22);
+        emitStar(p.x, p.y, p.z, idx % 2 === 0 ? c0 : c1, 0.50);
+        idx++;
+      }
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.25, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "heart") {
+    // 8. Corazón paramétrico exacto (26 puntos) en rojo/rosa brillante
+    const heartA = [1.0, 0.14, 0.34];
+    const heartB = [1.0, 0.42, 0.68];
+    const n = 26;
+    const sc = 0.21 * s;
+    for (let i = 0; i < n; i++) {
+      const t = (Math.PI * 2 * i) / n;
+      const hx = 16 * Math.pow(Math.sin(t), 3) * sc;
+      const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sc;
+      const p = rotate2DPlaneToWorld(hx, hy, facingYaw, 0.20);
+      emitStar(p.x, p.y, p.z, i % 3 === 0 ? heartB : heartA, 0.46);
+    }
+    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.6, pitch: 1.32, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "snowflake") {
+    // 9. Copo de nieve hexagonal de 6 brazos con ramificaciones (25 puntos)
+    const iceA = [0.36, 0.92, 1.0];
+    const iceB = [0.96, 0.99, 1.0];
+    emitStar(0, 0, 0, iceB, 0.2);
+    for (let arm = 0; arm < 6; arm++) {
+      const a = (Math.PI * 2 * arm) / 6;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      for (const frac of [1.2, 2.4, 3.5]) {
+        const p = rotate2DPlaneToWorld(ca * frac * s, sa * frac * s, facingYaw, 0.25);
+        emitStar(p.x, p.y, p.z, frac > 2.5 ? iceB : iceA, 0.42);
+      }
+      const bAng = a + 0.55;
+      const pBranch = rotate2DPlaneToWorld(
+        (ca * 2.1 + Math.cos(bAng) * 0.95) * s,
+        (sa * 2.1 + Math.sin(bAng) * 0.95) * s,
+        facingYaw,
+        0.25
+      );
+      emitStar(pBranch.x, pBranch.y, pBranch.z, iceA, 0.42);
+    }
+    playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.6, pitch: 1.35, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "creeper_face") {
+    // 10. Matriz de puntos verde neón formando la icónica cara de Creeper (28 puntos)
+    const neon = [0.18, 1.0, 0.26];
+    const darkLime = [0.62, 1.0, 0.34];
+    const pts = [
+      [-2.8, 2.8], [-0.9, 2.8], [0.9, 2.8], [2.8, 2.8],
+      [-2.8, 0.9], [2.8, 0.9], [-2.8, -0.9], [2.8, -0.9],
+      [-2.8, -2.8], [-0.9, -2.8], [0.9, -2.8], [2.8, -2.8],
+      [-1.7, 1.4], [-0.9, 1.4], [-1.7, 0.6], [-0.9, 0.6],
+      [0.9, 1.4], [1.7, 1.4], [0.9, 0.6], [1.7, 0.6],
+      [-0.4, -0.1], [0.4, -0.1],
+      [-1.1, -0.9], [0.0, -0.9], [1.1, -0.9],
+      [-1.1, -1.8], [1.1, -1.8], [0.0, -1.5],
+    ];
+    for (let i = 0; i < pts.length; i++) {
+      const [lx, ly] = pts[i];
+      const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
+      emitStar(p.x, p.y, p.z, i < 12 ? darkLime : neon, 0.36);
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.7, pitch: 0.85, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "pine_tree") {
+    // 11. Silueta de Árbol de Navidad verde con esferas rojas y estrella dorada (28 puntos)
+    const green = [0.10, 0.86, 0.30];
+    const red = [1.0, 0.14, 0.22];
+    const gold = [1.0, 0.88, 0.22];
+    const trunk = [0.68, 0.42, 0.18];
+    const treePts = [
+      [0.0, 3.6, gold],
+      [-0.7, 2.7, green], [0.7, 2.7, green], [0.0, 2.5, red],
+      [-1.4, 1.7, green], [-0.5, 1.7, green], [0.5, 1.7, red], [1.4, 1.7, green],
+      [-2.1, 0.6, green], [-1.0, 0.6, red], [0.0, 0.6, green], [1.0, 0.6, green], [2.1, 0.6, green],
+      [-2.7, -0.5, green], [-1.5, -0.5, green], [-0.4, -0.5, gold], [0.7, -0.5, red], [1.8, -0.5, green], [2.7, -0.5, green],
+      [-3.2, -1.6, green], [-2.0, -1.6, red], [-0.8, -1.6, green], [0.4, -1.6, green], [1.6, -1.6, gold], [3.2, -1.6, green],
+      [-0.4, -2.5, trunk], [0.4, -2.5, trunk], [0.0, -3.1, trunk],
+    ];
+    for (const [lx, ly, col] of treePts) {
+      const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
+      emitStar(p.x, p.y, p.z, col, 0.36);
+    }
+    playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.6, pitch: 1.15, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "spiral_helix") {
+    // 12. Estallido en espiral luminosa 3D (26 puntos)
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const ang = t * Math.PI * 4.5 + facingYaw;
+      const rad = (0.4 + t * 3.1) * s;
+      const dy = (t - 0.5) * 3.2 * s;
+      emitStar(Math.cos(ang) * rad, dy, Math.sin(ang) * rad, pal[i % pal.length], 0.72);
+    }
+    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.55, pitch: 1.28, maxDistance: 46 });
+    return;
+  }
+
+  if (design === "strobe_cloud") {
+    // 13. Nube de destellos parpadeantes intermitentes (~1.5s) (22 puntos)
+    const n = 22;
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      const rad = (1.6 + (i % 3) * 0.75) * s;
+      spawnColoredParticle(
+        dimension,
+        "fcx:fw_strobe_flash",
+        {
+          x: center.x + Math.cos(th) * r * rad,
+          y: center.y + y * rad,
+          z: center.z + Math.sin(th) * r * rad,
+        },
+        pal[i % pal.length]
+      );
+    }
+    playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.7, pitch: 1.15, maxDistance: 48 });
+    return;
+  }
+
+  if (design === "crackle_double") {
+    // 14. Estallido inicial + pausa de 9 ticks + 6 micro-detonaciones crepitantes
+    const n = 18;
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      emitStar(Math.cos(th) * r * 2.2 * s, y * 2.2 * s, Math.sin(th) * r * 2.2 * s, pal[i % pal.length], 0.75);
+    }
+    playSoundAtLocation(dimension, "firework.blast", center, { volume: 1.5, pitch: 1.05, maxDistance: 46 });
+    system.runTimeout(() => {
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6;
+        const popLoc = {
+          x: center.x + Math.cos(a) * 2.8 * s,
+          y: center.y + ((k % 2 === 0 ? 1.1 : -0.9) * s),
+          z: center.z + Math.sin(a) * 2.8 * s,
+        };
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", popLoc, pal[k % pal.length]);
+      }
+      playSoundAtLocation(dimension, "firework.twinkle", center, { volume: 1.7, pitch: 1.38, maxDistance: 48 });
+    }, 9);
+    return;
+  }
+
+  // 15. tricolor_finale (3 capas: verde-blanco-rojo o arcoíris, 30 puntos)
+  const layers = [
+    { rad: 1.3 * s, count: 8, col: c0 },
+    { rad: 2.35 * s, count: 10, col: c1 },
+    { rad: 3.45 * s, count: 12, col: c2 },
+  ];
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  for (const ly of layers) {
+    for (let i = 0; i < ly.count; i++) {
+      const y = 1 - (i / Math.max(1, ly.count - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      emitStar(Math.cos(th) * r * ly.rad, y * ly.rad, Math.sin(th) * r * ly.rad, ly.col, 0.85);
+    }
+  }
+  playSoundAtLocation(dimension, "firework.large_blast", center, { volume: 1.85, pitch: 0.92, maxDistance: 52 });
+}
+
+function launchCakeShell(dimension, origin, opts) {
+  const {
+    design = "peony",
+    palette = "GOLD_WHITE",
+    height = 15,
+    dx = 0,
+    dz = 0,
+    facingYaw = 0,
+    scale = 1.0,
+    withMine = false,
+  } = opts || {};
+
+  const pal = getPaletteColors(palette);
+  const trailColor = pal[0];
+
+  if (withMine) {
+    spawnColoredParticle(dimension, "fcx:fw_ground_mine", { x: origin.x, y: origin.y + 0.3, z: origin.z }, pal[1 % pal.length]);
+  }
+  playSoundAtLocation(dimension, "firework.launch", origin, { volume: 1.15, pitch: 0.92 + Math.random() * 0.25, maxDistance: 36 });
+
+  const totalSteps = 8; // 8 * 2 ticks = 16 ticks (0.8s ascenso ágil)
+  const isHelix = design === "spiral_helix";
+  let step = 0;
+
+  const iv = system.runInterval(() => {
+    step++;
+    const t = step / totalSteps;
+    const easeY = 1 - Math.pow(1 - t, 1.65);
+    const spiralR = isHelix ? 0.85 * Math.sin(t * Math.PI) : 0;
+    const spiralAng = t * Math.PI * 5.0;
+    const pos = {
+      x: origin.x + dx * t + (isHelix ? Math.cos(spiralAng) * spiralR : 0),
+      y: origin.y + height * easeY,
+      z: origin.z + dz * t + (isHelix ? Math.sin(spiralAng) * spiralR : 0),
+    };
+    spawnColoredParticle(dimension, "fcx:fw_comet_trail", pos, trailColor);
+    if (step >= totalSteps) {
+      system.clearRun(iv);
+      burstFireworkDesign(dimension, pos, design, palette, facingYaw, scale);
+    }
+  }, 2);
+}
+
+function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
+  const {
+    pattern = "I",
+    design = "peony",
+    palette = "GOLD_WHITE",
+    height = 15,
+    spread = 4.5,
+    scale = 1.0,
+    withMine = false,
+    designs = null,
+    palettes = null,
+  } = volley;
+
+  const cosY = Math.cos(facingYaw);
+  const sinY = Math.sin(facingYaw);
+  const sideOffset = (sVal) => ({ dx: sVal * cosY, dz: sVal * sinY });
+
+  const pickDesign = (i) => (Array.isArray(designs) && designs.length ? designs[i % designs.length] : design);
+  const pickPalette = (i) => (Array.isArray(palettes) && palettes.length ? palettes[i % palettes.length] : palette);
+
+  const fireOne = (idx, offsetS, hBonus = 0, extraX = 0, extraZ = 0) => {
+    const off = sideOffset(offsetS);
+    launchCakeShell(dimension, { x: origin.x + extraX, y: origin.y, z: origin.z + extraZ }, {
+      design: pickDesign(idx),
+      palette: pickPalette(idx),
+      height: height + hBonus,
+      dx: off.dx,
+      dz: off.dz,
+      facingYaw,
+      scale,
+      withMine: withMine && (idx === 0 || idx === 2),
+    });
+    if (onShotFired) onShotFired(1);
+  };
+
+  if (pattern === "I") {
+    fireOne(0, 0, 0);
+  } else if (pattern === "V") {
+    fireOne(0, -spread * 0.72, 0);
+    fireOne(1, spread * 0.72, 0);
+  } else if (pattern === "W") {
+    fireOne(0, -spread, -0.8);
+    fireOne(1, 0, 1.4);
+    fireOne(2, spread, -0.8);
+  } else if (pattern === "FAN_5") {
+    const slots = [-1.0, -0.5, 0, 0.5, 1.0];
+    for (let i = 0; i < 5; i++) {
+      fireOne(i, slots[i] * spread * 1.25, (1 - Math.abs(slots[i])) * 2.0);
+    }
+  } else if (pattern === "CROSS_X") {
+    const leftStart = sideOffset(-1.1);
+    const rightStart = sideOffset(1.1);
+    const leftTarget = sideOffset(spread * 0.9);
+    const rightTarget = sideOffset(-spread * 0.9);
+    launchCakeShell(dimension, { x: origin.x + leftStart.dx, y: origin.y, z: origin.z + leftStart.dz }, {
+      design: pickDesign(0), palette: pickPalette(0), height, dx: leftTarget.dx, dz: leftTarget.dz, facingYaw, scale, withMine,
+    });
+    launchCakeShell(dimension, { x: origin.x + rightStart.dx, y: origin.y, z: origin.z + rightStart.dz }, {
+      design: pickDesign(1), palette: pickPalette(1), height, dx: rightTarget.dx, dz: rightTarget.dz, facingYaw, scale, withMine: false,
+    });
+    if (onShotFired) onShotFired(2);
+  } else if (pattern === "Z_SWEEP") {
+    const sweepSlots = [-1.0, -0.5, 0.0, 0.5, 1.0];
+    for (let i = 0; i < sweepSlots.length; i++) {
+      system.runTimeout(() => {
+        fireOne(i, sweepSlots[i] * spread * 1.15, (i % 2) * 1.2);
+      }, i * 4);
+    }
+  }
+}
+
+function buildCakeChoreography(tier) {
+  if (tier === 0) {
+    // Nivel 1: 9 tiros, ~12s (incl. 2s mecha)
+    return {
+      title: "§c§lBatería Chica",
+      totalShots: 9,
+      ttlMs: 22000,
+      event: "fcx:set_tier_0",
+      endTick: 195,
+      volleys: [
+        { tick: 0, pattern: "I", design: "peony", palette: "RED_GOLD", height: 13, spread: 3.5, scale: 0.95 },
+        { tick: 26, pattern: "V", design: "ring", palette: "ICE_CYAN", height: 14, spread: 4.0, scale: 0.95 },
+        { tick: 62, pattern: "V", design: "chrysanthemum", palette: "GOLD_WHITE", height: 14.5, spread: 4.2, scale: 1.0 },
+        { tick: 96, pattern: "I", design: "willow", palette: "GOLD_WHITE", height: 15, spread: 3.5, scale: 1.0 },
+        { tick: 132, pattern: "W", designs: ["peony", "willow", "peony"], palettes: ["RED_GOLD", "GOLD_WHITE", "EMERALD_LIME"], height: 15.5, spread: 4.8, scale: 1.05 },
+      ],
+    };
+  }
+
+  if (tier === 1) {
+    // Nivel 2: 25 tiros, ~22s
+    return {
+      title: "§a§lBatería Mediana",
+      totalShots: 25,
+      ttlMs: 32000,
+      event: "fcx:set_tier_1",
+      endTick: 395,
+      volleys: [
+        { tick: 0, pattern: "V", design: "peony", palette: "MEXICO_TRICOLOR", height: 14, spread: 4.2, scale: 1.0 },
+        { tick: 34, pattern: "W", design: "chrysanthemum", palette: "RED_GOLD", height: 15, spread: 4.8, scale: 1.0 },
+        { tick: 74, pattern: "Z_SWEEP", designs: ["ring", "double_ring", "ring", "double_ring", "ring"], palettes: ["ICE_CYAN", "GOLD_WHITE", "MAGENTA_GOLD", "ICE_CYAN", "EMERALD_LIME"], height: 15.5, spread: 5.2, scale: 1.0 },
+        { tick: 132, pattern: "V", design: "palm", palette: "SUNSET_ORANGE", height: 16, spread: 4.6, scale: 1.05 },
+        { tick: 170, pattern: "V", design: "star_5", palette: "GOLD_WHITE", height: 16.5, spread: 4.8, scale: 1.05 },
+        { tick: 206, pattern: "I", design: "heart", palette: "CANDY_CANE", height: 17, spread: 3.5, scale: 1.1 },
+        { tick: 244, pattern: "W", design: "strobe_cloud", palette: "ROYAL_PURPLE_CYAN", height: 16, spread: 5.0, scale: 1.05 },
+        { tick: 286, pattern: "V", design: "crackle_double", palette: "MAGENTA_GOLD", height: 16.5, spread: 4.8, scale: 1.05 },
+        { tick: 332, pattern: "FAN_5", designs: ["willow", "star_5", "willow", "star_5", "willow"], palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "EMERALD_LIME", "GOLD_WHITE"], height: 17.5, spread: 5.8, scale: 1.15, withMine: true },
+      ],
+    };
+  }
+
+  if (tier === 2) {
+    // Nivel 3: 49 tiros, ~34s
+    return {
+      title: "§b§lBatería Grande",
+      totalShots: 49,
+      ttlMs: 46000,
+      event: "fcx:set_tier_2",
+      endTick: 635,
+      volleys: [
+        { tick: 0, pattern: "W", design: "peony", palette: "MEXICO_TRICOLOR", height: 15, spread: 5.0, scale: 1.05, withMine: true },
+        { tick: 38, pattern: "Z_SWEEP", design: "chrysanthemum", palettes: ["RED_GOLD", "EMERALD_LIME", "GOLD_WHITE", "ICE_CYAN", "MAGENTA_GOLD"], height: 16, spread: 5.6, scale: 1.05 },
+        { tick: 92, pattern: "CROSS_X", design: "double_ring", palettes: ["ROYAL_PURPLE_CYAN", "SUNSET_ORANGE"], height: 16.5, spread: 5.2, scale: 1.1 },
+        { tick: 138, pattern: "W", design: "star_5", palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE"], height: 17.5, spread: 5.4, scale: 1.1 },
+        { tick: 182, pattern: "V", design: "heart", palette: "CANDY_CANE", height: 18, spread: 5.0, scale: 1.15 },
+        { tick: 222, pattern: "W", design: "snowflake", palette: "ICE_CYAN", height: 18, spread: 5.5, scale: 1.12 },
+        { tick: 266, pattern: "V", design: "pine_tree", palette: "EMERALD_LIME", height: 18.5, spread: 5.2, scale: 1.15 },
+        { tick: 308, pattern: "CROSS_X", design: "palm", palette: "SUNSET_ORANGE", height: 17.5, spread: 5.4, scale: 1.1 },
+        { tick: 356, pattern: "Z_SWEEP", design: "spiral_helix", palette: "RAINBOW_7", height: 17.5, spread: 5.8, scale: 1.08 },
+        { tick: 410, pattern: "W", design: "strobe_cloud", palette: "ROYAL_PURPLE_CYAN", height: 17.5, spread: 5.4, scale: 1.1 },
+        { tick: 452, pattern: "W", design: "crackle_double", palette: "MAGENTA_GOLD", height: 18, spread: 5.4, scale: 1.12 },
+        { tick: 496, pattern: "W", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 19, spread: 5.6, scale: 1.15, withMine: true },
+        { tick: 540, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 19, spread: 6.2, scale: 1.18 },
+        { tick: 576, pattern: "W", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 20, spread: 5.8, scale: 1.2, withMine: true },
+        { tick: 594, pattern: "FAN_5", designs: ["chrysanthemum", "crackle_double", "tricolor_finale", "crackle_double", "chrysanthemum"], palettes: ["GOLD_WHITE", "RED_GOLD", "MEXICO_TRICOLOR", "ICE_CYAN", "GOLD_WHITE"], height: 21, spread: 6.6, scale: 1.22, withMine: true },
+      ],
+    };
+  }
+
+  // Nivel 4: Batería Suprema — 80 tiros, 5 actos cinematográficos (~46s), recorre LOS 15 DISEÑOS
+  return {
+    title: "§6§l✦ Batería Suprema ✦",
+    totalShots: 80,
+    ttlMs: 62000,
+    event: "fcx:set_tier_3",
+    endTick: 880,
+    announceGlobal: true,
+    volleys: [
+      { tick: 0, pattern: "FAN_5", design: "peony", palettes: ["MEXICO_TRICOLOR", "GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "MEXICO_TRICOLOR"], height: 16, spread: 6.0, scale: 1.1, withMine: true },
+      { tick: 42, pattern: "Z_SWEEP", design: "chrysanthemum", palette: "RAINBOW_7", height: 17, spread: 6.4, scale: 1.12 },
+      { tick: 94, pattern: "W", design: "ring", palette: "ICE_CYAN", height: 17.5, spread: 5.8, scale: 1.12 },
+      { tick: 132, pattern: "CROSS_X", design: "double_ring", palettes: ["ROYAL_PURPLE_CYAN", "MAGENTA_GOLD"], height: 18, spread: 5.8, scale: 1.15 },
+      { tick: 182, pattern: "FAN_5", design: "heart", palette: "CANDY_CANE", height: 19, spread: 6.4, scale: 1.15 },
+      { tick: 230, pattern: "FAN_5", design: "star_5", palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "ICE_CYAN", "GOLD_WHITE"], height: 19.5, spread: 6.4, scale: 1.18 },
+      { tick: 278, pattern: "W", design: "snowflake", palette: "ICE_CYAN", height: 20, spread: 6.0, scale: 1.18 },
+      { tick: 322, pattern: "V", design: "creeper_face", palette: "EMERALD_LIME", height: 20.5, spread: 5.8, scale: 1.22 },
+      { tick: 366, pattern: "W", design: "pine_tree", palette: "EMERALD_LIME", height: 20, spread: 6.0, scale: 1.2 },
+      { tick: 418, pattern: "Z_SWEEP", design: "spiral_helix", palette: "RAINBOW_7", height: 18.5, spread: 6.6, scale: 1.15 },
+      { tick: 472, pattern: "Z_SWEEP", design: "palm", palettes: ["SUNSET_ORANGE", "GOLD_WHITE", "RED_GOLD", "MAGENTA_GOLD", "SUNSET_ORANGE"], height: 19, spread: 6.6, scale: 1.18 },
+      { tick: 526, pattern: "FAN_5", design: "strobe_cloud", palettes: ["ICE_CYAN", "ROYAL_PURPLE_CYAN", "GOLD_WHITE", "MAGENTA_GOLD", "ICE_CYAN"], height: 19.5, spread: 6.4, scale: 1.18 },
+      { tick: 580, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 20.5, spread: 6.8, scale: 1.22 },
+      { tick: 632, pattern: "FAN_5", design: "crackle_double", palettes: ["RED_GOLD", "MAGENTA_GOLD", "GOLD_WHITE", "ICE_CYAN", "SUNSET_ORANGE"], height: 20, spread: 6.6, scale: 1.2 },
+      { tick: 686, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 21, spread: 6.8, scale: 1.24, withMine: true },
+      { tick: 742, pattern: "Z_SWEEP", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 20.5, spread: 6.8, scale: 1.22, withMine: true },
+      { tick: 786, pattern: "CROSS_X", design: "star_5", palette: "GOLD_WHITE", height: 21.5, spread: 6.2, scale: 1.25 },
+      { tick: 806, pattern: "FAN_5", design: "tricolor_finale", palettes: ["MEXICO_TRICOLOR", "RAINBOW_7", "GOLD_WHITE", "RAINBOW_7", "MEXICO_TRICOLOR"], height: 22, spread: 7.0, scale: 1.28, withMine: true },
+      { tick: 826, pattern: "FAN_5", designs: ["crackle_double", "tricolor_finale", "willow", "tricolor_finale", "crackle_double"], palettes: ["GOLD_WHITE", "MEXICO_TRICOLOR", "GOLD_WHITE", "RAINBOW_7", "GOLD_WHITE"], height: 22.5, spread: 7.2, scale: 1.30, withMine: true },
+    ],
+  };
+}
+
+function playSupremeFanfare(dimension, center) {
+  const notes = [
+    { tick: 0, pitch: 1.0 },
+    { tick: 4, pitch: 1.189 },
+    { tick: 8, pitch: 1.498 },
+    { tick: 13, pitch: 1.782 },
+    { tick: 18, pitch: 2.0 },
+  ];
+  for (const n of notes) {
+    system.runTimeout(() => {
+      playSoundAtLocation(dimension, "note.bell", center, { volume: 1.6, pitch: n.pitch, maxDistance: 48 });
+      playSoundAtLocation(dimension, "note.chime", center, { volume: 1.3, pitch: n.pitch, maxDistance: 48 });
+    }, n.tick);
+  }
+}
+
+function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYaw = 0) {
+  const plan = buildCakeChoreography(tier);
+  let ent = null;
+  try {
+    ent = dimension.spawnEntity(ENTITY_FIREWORK_CAKE, groundLoc);
+    ent.triggerEvent(plan.event);
+  } catch (e) {
+    return false;
+  }
+
+  const cakeId = `cake_${nextFireworkSeq++}`;
+  activeCakes.set(cakeId, { entityId: ent.id, startedAt: Date.now(), ttlMs: plan.ttlMs });
+
+  const baseLoc = { x: groundLoc.x, y: groundLoc.y + 0.85, z: groundLoc.z };
+  playSoundAtLocation(dimension, "fire.ignite", groundLoc, { volume: 1.1, pitch: 1.25, maxDistance: 24 });
+
+  if (plan.announceGlobal) {
+    try {
+      const bx = Math.floor(groundLoc.x);
+      const by = Math.floor(groundLoc.y);
+      const bz = Math.floor(groundLoc.z);
+      world.sendMessage(
+        `${PREFIX} §6§l🎆 ¡GRAN ESPECTÁCULO PIROTÉCNICO! §f${ownerName || "Un jugador"} §eencendió una §6§lBatería Suprema (80 Tiros) §een §b(${bx}, ${by}, ${bz})§e. ¡Miren al cielo!`
+      );
+    } catch (e) {}
+  }
+
+  let shotsFired = 0;
+  let cleaned = false;
+  const cleanupCake = () => {
+    if (cleaned) return;
+    cleaned = true;
+    try {
+      if (ent && Boolean(ent.isValid)) ent.remove();
+    } catch (e) {}
+    activeCakes.delete(cakeId);
+  };
+
+  try { ent.nameTag = `${plan.title} §e[Mecha: 2s]`; } catch (e) {}
+  spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.82, 0.25]);
+
+  system.runTimeout(() => {
+    if (cleaned || !ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
+    try { ent.nameTag = `${plan.title} §c[Mecha: 1s]`; } catch (e) {}
+    playSoundAtLocation(dimension, "random.fizz", baseLoc, { volume: 0.9, pitch: 1.5, maxDistance: 20 });
+    spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.52, 0.16]);
+  }, 20);
+
+  system.runTimeout(() => {
+    if (cleaned || !ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
+    try {
+      ent.triggerEvent("fcx:start_firing");
+      ent.nameTag = `${plan.title} §f[0/${plan.totalShots}]`;
+    } catch (e) {}
+
+    for (const volley of plan.volleys) {
+      system.runTimeout(() => {
+        if (cleaned) return;
+        if (!ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
+        let curOrigin = baseLoc;
+        try {
+          const el = ent.location;
+          curOrigin = { x: el.x, y: el.y + 0.85, z: el.z };
+        } catch (e) {
+          cleanupCake();
+          return;
+        }
+        fireCakePattern(dimension, curOrigin, facingYaw, volley, (inc) => {
+          shotsFired = Math.min(plan.totalShots, shotsFired + inc);
+          try {
+            if (ent && Boolean(ent.isValid)) {
+              ent.nameTag = `${plan.title} §f[${shotsFired}/${plan.totalShots}]`;
+            }
+          } catch (e) {}
+        });
+      }, volley.tick);
+    }
+
+    if (tier === 3) {
+      system.runTimeout(() => {
+        if (!cleaned) playSupremeFanfare(dimension, baseLoc);
+      }, plan.endTick - 36);
+    }
+
+    system.runTimeout(() => {
+      try {
+        if (ent && Boolean(ent.isValid)) {
+          ent.triggerEvent("fcx:stop_firing");
+          ent.nameTag = `${plan.title} §a[Completado]`;
+        }
+      } catch (e) {}
+      system.runTimeout(cleanupCake, 15);
+    }, plan.endTick);
+  }, 40);
+
+  return true;
+}
+
 function handleFireworkItemUse(player, item) {
   const playerKey = String(player.id || player.name).toLowerCase();
   const typeId = item.typeId;
@@ -2279,6 +3071,10 @@ function handleFireworkItemUse(player, item) {
     castilloChico: 0,
     castilloMed: 0,
     castilloGde: 0,
+    cakeChica: 0,
+    cakeMed: 0,
+    cakeGde: 0,
+    cakeSup: 0,
   };
 
   if (typeId === ITEM_LUZ_BENGALA) {
@@ -2305,6 +3101,30 @@ function handleFireworkItemUse(player, item) {
       player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otro Castillo Grande.`);
       return;
     }
+  } else if (typeId === ITEM_BATERIA_CHICA) {
+    if (now < (cdRec.cakeChica || 0)) {
+      const rem = Math.max(1, Math.ceil((cdRec.cakeChica - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Chica.`);
+      return;
+    }
+  } else if (typeId === ITEM_BATERIA_MEDIANA) {
+    if (now < (cdRec.cakeMed || 0)) {
+      const rem = Math.max(1, Math.ceil((cdRec.cakeMed - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Mediana.`);
+      return;
+    }
+  } else if (typeId === ITEM_BATERIA_GRANDE) {
+    if (now < (cdRec.cakeGde || 0)) {
+      const rem = Math.max(1, Math.ceil((cdRec.cakeGde - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Grande.`);
+      return;
+    }
+  } else if (typeId === ITEM_BATERIA_SUPREMA) {
+    if (now < (cdRec.cakeSup || 0)) {
+      const rem = Math.max(1, Math.ceil((cdRec.cakeSup - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Suprema.`);
+      return;
+    }
   } else {
     if (now < cdRec.normal) {
       const rem = Math.max(1, Math.ceil((cdRec.normal - now) / 1000));
@@ -2315,11 +3135,16 @@ function handleFireworkItemUse(player, item) {
 
   cleanupStaleFireworks();
   const isCastle = CASTLE_ITEM_IDS.has(typeId);
+  const isCake = CAKE_ITEM_IDS.has(typeId);
   if (isCastle && activeCastles.size >= MAX_ACTIVE_CASTLES) {
     player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_CASTLES} §ecastillos pirotécnicos activos. Espera a que termine uno.`);
     return;
   }
-  if (!isCastle && typeId !== ITEM_LUZ_BENGALA && activeFireworks.size >= MAX_ACTIVE_FIREWORKS) {
+  if (isCake && activeCakes.size >= MAX_ACTIVE_CAKES) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_CAKES} §ebaterías pirotécnicas activas. Espera a que termine una.`);
+    return;
+  }
+  if (!isCastle && !isCake && typeId !== ITEM_LUZ_BENGALA && activeFireworks.size >= MAX_ACTIVE_FIREWORKS) {
     player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_FIREWORKS} §epirotecnias activas en el servidor. Espera unos segundos.`);
     return;
   }
@@ -2363,6 +3188,22 @@ function handleFireworkItemUse(player, item) {
       } else if (typeId === ITEM_CASTILLO_GRANDE) {
         started = runCastilloGrandeSequence(player.dimension, groundLoc, player.name);
         if (started) cdRec.castilloGde = now + FW_COOLDOWN_CASTILLO_GRANDE_MS;
+      } else if (isCake) {
+        const v = player.getViewDirection();
+        const facingYaw = Math.atan2(-v.x, v.z);
+        if (typeId === ITEM_BATERIA_CHICA) {
+          started = runFireworkCakeSequence(player.dimension, groundLoc, 0, player.name, facingYaw);
+          if (started) cdRec.cakeChica = now + FW_COOLDOWN_CAKE_CHICA_MS;
+        } else if (typeId === ITEM_BATERIA_MEDIANA) {
+          started = runFireworkCakeSequence(player.dimension, groundLoc, 1, player.name, facingYaw);
+          if (started) cdRec.cakeMed = now + FW_COOLDOWN_CAKE_MEDIANA_MS;
+        } else if (typeId === ITEM_BATERIA_GRANDE) {
+          started = runFireworkCakeSequence(player.dimension, groundLoc, 2, player.name, facingYaw);
+          if (started) cdRec.cakeGde = now + FW_COOLDOWN_CAKE_GRANDE_MS;
+        } else if (typeId === ITEM_BATERIA_SUPREMA) {
+          started = runFireworkCakeSequence(player.dimension, groundLoc, 3, player.name, facingYaw);
+          if (started) cdRec.cakeSup = now + FW_COOLDOWN_CAKE_SUPREMA_MS;
+        }
       }
     }
   } catch (e) {
@@ -4530,6 +5371,7 @@ function openChristmasAdminMenu(player) {
     .button("§b§lInvocar Jefe Navideño aquí\n§7Elegir: Escarcha / Krampus / Coloso")
     .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
     .button("§bKit Fase 8C (6 Bloques + 5 Ítems)\n§7Chimenea, Trineo, Buzón, Campana, Varita...")
+    .button("§6Kit 4 Baterías Pirotécnicas\n§7Chica (9), Mediana (25), Grande (49), Suprema (80)")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button("§dProbar Bienvenida + Música Navideña\n§7Previsualiza título, banner y canción")
     .button("§bProbar Ráfaga de Nieve aquí\n§7Dispara partículas de nieve al instante")
@@ -4583,18 +5425,25 @@ function openChristmasAdminMenu(player) {
       player.sendMessage(`${PREFIX} §aRecibiste el §bKit Fase 8C §a(6 bloques 3D nuevos + 5 ítems interactivos).`);
       playChristmasJingle(player, "gift");
     } else if (idx === 5) {
-      openAdminGiveForm(player);
+      giveItemSafe(player, ITEM_BATERIA_CHICA, 1);
+      giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1);
+      giveItemSafe(player, ITEM_BATERIA_GRANDE, 1);
+      giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1);
+      player.sendMessage(`${PREFIX} §aRecibiste el §6Kit 4 Baterías Pirotécnicas §a(Chica, Mediana, Grande y Suprema).`);
+      playChristmasJingle(player, "gift");
     } else if (idx === 6) {
-      showChristmasWelcome(player, true);
+      openAdminGiveForm(player);
     } else if (idx === 7) {
+      showChristmasWelcome(player, true);
+    } else if (idx === 8) {
       spawnSnowTestBurst(player);
       player.sendMessage(`${PREFIX} §bRáfaga de nieve de prueba disparada frente a ti.`);
-    } else if (idx === 8) {
+    } else if (idx === 9) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 9) {
+    } else if (idx === 10) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
       player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);

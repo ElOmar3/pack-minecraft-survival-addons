@@ -1,0 +1,35 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:firework_cake",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/firework_cakes"
+      },
+      "geometry": {
+        "small": "geometry.fcx_firework_cake_small",
+        "medium": "geometry.fcx_firework_cake_medium",
+        "large": "geometry.fcx_firework_cake_large",
+        "supreme": "geometry.fcx_firework_cake_supreme"
+      },
+      "animations": {
+        "idle_fuse": "animation.fcx_firework_cake.idle_fuse",
+        "firing": "animation.fcx_firework_cake.firing"
+      },
+      "scripts": {
+        "animate": [
+          "idle_fuse",
+          {
+            "firing": "query.mark_variant == 1"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_firework_cake"
+      ]
+    }
+  }
+}

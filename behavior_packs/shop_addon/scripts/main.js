@@ -1269,7 +1269,11 @@ if (CHRISTMAS_EVENT_ENABLED) {
       { name: "Bola de Nieve Escarchada", id: "fcx:frost_snowball", buyPrice: 20, sellPrice: 0, searchAliases: "navidad juguete bola nieve escarcha guerra snowball" },
       { name: "Cañón de Confeti Navideño", id: "fcx:confetti_cannon", buyPrice: 35, sellPrice: 0, searchAliases: "navidad fiesta canon confeti celebracion confetti" },
       { name: "Varita de Nieve", id: "fcx:snow_wand", buyPrice: 650, sellPrice: 0, searchAliases: "navidad juguete varita magica nieve nube wand" },
-      { name: "Cajita Musical Navideña", id: "fcx:christmas_music_box", buyPrice: 580, sellPrice: 0, searchAliases: "navidad juguete cajita musical villancicos jingle bells music box" }
+      { name: "Cajita Musical Navideña", id: "fcx:christmas_music_box", buyPrice: 580, sellPrice: 0, searchAliases: "navidad juguete cajita musical villancicos jingle bells music box" },
+      { name: "Batería Pirotécnica Chica (9 Tiros)", id: "fcx:bateria_chica", buyPrice: 280, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales chica 9 tiros cake" },
+      { name: "Batería Pirotécnica Mediana (25 Tiros)", id: "fcx:bateria_mediana", buyPrice: 680, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales mediana 25 tiros cake" },
+      { name: "Batería Pirotécnica Grande (49 Tiros)", id: "fcx:bateria_grande", buyPrice: 1450, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales grande 49 tiros cake" },
+      { name: "Batería Pirotécnica Suprema (80 Tiros)", id: "fcx:bateria_suprema", buyPrice: 2800, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales suprema 80 tiros show cake" }
     ]
   });
 }

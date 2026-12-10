@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:bateria_mediana_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "FGF",
+      "DCD",
+      "PBP"
+    ],
+    "key": {
+      "F": {
+        "item": "fcx:christmas_firework"
+      },
+      "G": {
+        "item": "minecraft:gold_ingot"
+      },
+      "D": {
+        "item": "minecraft:green_dye"
+      },
+      "C": {
+        "item": "fcx:bateria_chica"
+      },
+      "P": {
+        "item": "minecraft:paper"
+      },
+      "B": {
+        "item": "minecraft:gunpowder"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:bateria_chica"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_mediana",
+      "count": 1
+    }
+  }
+}

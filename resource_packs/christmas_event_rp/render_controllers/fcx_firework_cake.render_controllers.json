@@ -1,0 +1,26 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_firework_cake": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.small",
+            "Geometry.medium",
+            "Geometry.large",
+            "Geometry.supreme"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    }
+  }
+}
