@@ -244,7 +244,10 @@ const VALUABLE_ITEM_IDS = new Set([
     "fcx:ponche_navideno", "fcx:chocolate_caliente", "fcx:bunuelo", "fcx:tamal_navideno", "fcx:pavo_horneado", "fcx:rosca_reyes",
     "fcx:christmas_fireplace", "fcx:christmas_sleigh", "fcx:santa_mailbox", "fcx:posada_table", "fcx:snow_globe", "fcx:star_of_bethlehem",
     "fcx:christmas_bell", "fcx:frost_snowball", "fcx:confetti_cannon", "fcx:snow_wand", "fcx:christmas_music_box",
-    "fcx:bateria_chica", "fcx:bateria_mediana", "fcx:bateria_grande", "fcx:bateria_suprema"
+    "fcx:bateria_chica", "fcx:bateria_mediana", "fcx:bateria_grande", "fcx:bateria_suprema",
+    "fcx:brujita", "fcx:huevo_codorniz", "fcx:bomba_humo", "fcx:buscapies", "fcx:paloma_r15",
+    "fcx:abejita", "fcx:flash_strobe", "fcx:vela_romana", "fcx:chiflador", "fcx:mortero_mano",
+    "fcx:volcan_dorado", "fcx:rehilete", "fcx:metralleta", "fcx:tubo_mortero", "fcx:torito_feria"
   ] : [])
 ]);
 
@@ -282,7 +285,7 @@ function isShulkerBoxItemEntity(entity) {
 
 function isProtectedEntity(entity) {
   try {
-    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss" || entity?.typeId === "fcx:krampus_boss" || entity?.typeId === "fcx:snow_colossus_boss" || entity?.typeId === "fcx:firework_prop" || entity?.typeId === "fcx:firework_cake" || entity?.typeId === "fcx:pinata_estrella")) return true;
+    if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss" || entity?.typeId === "fcx:krampus_boss" || entity?.typeId === "fcx:snow_colossus_boss" || entity?.typeId === "fcx:firework_prop" || entity?.typeId === "fcx:firework_cake" || entity?.typeId === "fcx:firework_feria_prop" || entity?.typeId === "fcx:pinata_estrella")) return true;
     if (String(entity?.nameTag || "").trim()) return true;
     const tameable = entity?.getComponent?.("minecraft:tameable");
     if (tameable?.isTamed === true) return true;

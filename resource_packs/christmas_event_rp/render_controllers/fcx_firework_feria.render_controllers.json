@@ -1,0 +1,33 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_firework_feria": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.v0",
+            "Geometry.v1",
+            "Geometry.v2",
+            "Geometry.v3",
+            "Geometry.v4",
+            "Geometry.v5",
+            "Geometry.v6",
+            "Geometry.v7",
+            "Geometry.v8",
+            "Geometry.v9",
+            "Geometry.v10"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    }
+  }
+}

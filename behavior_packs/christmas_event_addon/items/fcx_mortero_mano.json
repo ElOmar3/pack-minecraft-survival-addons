@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:mortero_mano",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_mortero_mano",
+      "minecraft:max_stack_size": 1,
+      "minecraft:display_name": {
+        "value": "Mortero de Mano Festivo"
+      },
+      "minecraft:glint": true
+    }
+  }
+}

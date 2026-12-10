@@ -136,6 +136,81 @@
       "textures": [
         "textures/items/fcx_bateria_suprema"
       ]
+    },
+    "fcx_brujita": {
+      "textures": [
+        "textures/items/fcx_brujita"
+      ]
+    },
+    "fcx_huevo_codorniz": {
+      "textures": [
+        "textures/items/fcx_huevo_codorniz"
+      ]
+    },
+    "fcx_bomba_humo": {
+      "textures": [
+        "textures/items/fcx_bomba_humo"
+      ]
+    },
+    "fcx_buscapies": {
+      "textures": [
+        "textures/items/fcx_buscapies"
+      ]
+    },
+    "fcx_paloma_r15": {
+      "textures": [
+        "textures/items/fcx_paloma_r15"
+      ]
+    },
+    "fcx_abejita": {
+      "textures": [
+        "textures/items/fcx_abejita"
+      ]
+    },
+    "fcx_flash_strobe": {
+      "textures": [
+        "textures/items/fcx_flash_strobe"
+      ]
+    },
+    "fcx_vela_romana": {
+      "textures": [
+        "textures/items/fcx_vela_romana"
+      ]
+    },
+    "fcx_chiflador": {
+      "textures": [
+        "textures/items/fcx_chiflador"
+      ]
+    },
+    "fcx_mortero_mano": {
+      "textures": [
+        "textures/items/fcx_mortero_mano"
+      ]
+    },
+    "fcx_volcan_dorado": {
+      "textures": [
+        "textures/items/fcx_volcan_dorado"
+      ]
+    },
+    "fcx_rehilete": {
+      "textures": [
+        "textures/items/fcx_rehilete"
+      ]
+    },
+    "fcx_metralleta": {
+      "textures": [
+        "textures/items/fcx_metralleta"
+      ]
+    },
+    "fcx_tubo_mortero": {
+      "textures": [
+        "textures/items/fcx_tubo_mortero"
+      ]
+    },
+    "fcx_torito_feria": {
+      "textures": [
+        "textures/items/fcx_torito_feria"
+      ]
     }
   }
 }

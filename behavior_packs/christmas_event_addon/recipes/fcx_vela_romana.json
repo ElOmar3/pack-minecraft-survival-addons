@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_vela_romana_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "LGL",
+      "PGP",
+      " S "
+    ],
+    "key": {
+      "L": {
+        "item": "minecraft:glowstone_dust"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "P": {
+        "item": "minecraft:paper"
+      },
+      "S": {
+        "item": "minecraft:stick"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:gunpowder"
+      }
+    ],
+    "result": {
+      "item": "fcx:vela_romana",
+      "count": 2
+    }
+  }
+}

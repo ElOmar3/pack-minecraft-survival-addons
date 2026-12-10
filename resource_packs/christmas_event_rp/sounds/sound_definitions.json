@@ -88,6 +88,50 @@
           "load_on_low_memory": true
         }
       ]
+    },
+    "fcx.fw.snap_pop": {
+      "category": "neutral",
+      "max_distance": 28,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/snap_pop",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.buzz_spin": {
+      "category": "neutral",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/buzz_spin",
+          "volume": 0.88,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.fountain_hiss": {
+      "category": "neutral",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/fountain_hiss",
+          "volume": 0.88,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.heavy_cannon": {
+      "category": "neutral",
+      "max_distance": 64,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/heavy_cannon",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
     }
   }
 }

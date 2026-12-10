@@ -1,0 +1,52 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:firework_feria_prop",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/firework_feria"
+      },
+      "geometry": {
+        "v0": "geometry.fcx_feria_volcan",
+        "v1": "geometry.fcx_feria_rehilete",
+        "v2": "geometry.fcx_feria_metralleta",
+        "v3": "geometry.fcx_feria_mortero",
+        "v4": "geometry.fcx_feria_torito",
+        "v5": "geometry.fcx_feria_huevo",
+        "v6": "geometry.fcx_feria_humo",
+        "v7": "geometry.fcx_feria_buscapies",
+        "v8": "geometry.fcx_feria_r15",
+        "v9": "geometry.fcx_feria_abejita",
+        "v10": "geometry.fcx_feria_strobe"
+      },
+      "animations": {
+        "wheel_spin": "animation.fcx_feria.wheel_spin",
+        "bee_spin": "animation.fcx_feria.bee_spin",
+        "torito_charge": "animation.fcx_feria.torito_charge",
+        "fuse_shake": "animation.fcx_feria.fuse_shake"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "wheel_spin": "query.variant == 1 && query.mark_variant == 1"
+          },
+          {
+            "torito_charge": "query.variant == 4 && query.mark_variant == 1"
+          },
+          {
+            "bee_spin": "query.variant == 9 && query.mark_variant == 1"
+          },
+          {
+            "fuse_shake": "query.mark_variant == 1 && query.variant != 1 && query.variant != 4 && query.variant != 9"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_firework_feria"
+      ]
+    }
+  }
+}

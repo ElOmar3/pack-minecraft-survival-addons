@@ -1,0 +1,74 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "fcx:fw_fountain_spark",
+      "basic_render_parameters": {
+        "material": "particles_add",
+        "texture": "textures/particle/fcx_spark"
+      }
+    },
+    "components": {
+      "minecraft:emitter_initialization": {
+        "creation_expression": "variable.r = variable.r ? variable.r : 1.0; variable.g = variable.g ? variable.g : 0.85; variable.b = variable.b ? variable.b : 0.25; variable.vx = variable.vx ? variable.vx : 0.0; variable.vy = variable.vy ? variable.vy : 4.5; variable.vz = variable.vz ? variable.vz : 0.0;"
+      },
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 4
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          "variable.vx + Math.random(-0.85, 0.85)",
+          "variable.vy + Math.random(-0.4, 0.9)",
+          "variable.vz + Math.random(-0.85, 0.85)"
+        ]
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": "Math.random(0.45, 0.95)"
+      },
+      "minecraft:particle_initial_speed": "Math.random(2.4, 4.8)",
+      "minecraft:particle_motion_dynamic": {
+        "linear_acceleration": [
+          0,
+          -6.5,
+          0
+        ],
+        "linear_drag_coefficient": 0.9
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.14 * (1.0 - (variable.particle_age / variable.particle_lifetime) * 0.65)",
+          "0.14 * (1.0 - (variable.particle_age / variable.particle_lifetime) * 0.65)"
+        ],
+        "facing_camera_mode": "rotate_xyz",
+        "uv": {
+          "texture_width": 16,
+          "texture_height": 16,
+          "uv": [
+            0,
+            0
+          ],
+          "uv_size": [
+            16,
+            16
+          ]
+        }
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": [
+          "variable.r",
+          "variable.g",
+          "variable.b",
+          "Math.clamp(1.0 - (variable.particle_age / variable.particle_lifetime), 0.0, 1.0)"
+        ]
+      }
+    }
+  }
+}

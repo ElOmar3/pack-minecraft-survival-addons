@@ -9,11 +9,10 @@
     },
     "components": {
       "minecraft:icon": "fcx_luz_bengala",
-      "minecraft:display_name": {
-        "value": "Luz de Bengala (Chispita)"
-      },
       "minecraft:max_stack_size": 16,
-      "minecraft:hand_equipped": true
+      "minecraft:display_name": {
+        "value": "Luz de Bengala"
+      }
     }
   }
 }

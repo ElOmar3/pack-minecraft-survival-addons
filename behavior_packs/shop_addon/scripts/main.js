@@ -1273,7 +1273,22 @@ if (CHRISTMAS_EVENT_ENABLED) {
       { name: "Batería Pirotécnica Chica (9 Tiros)", id: "fcx:bateria_chica", buyPrice: 280, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales chica 9 tiros cake" },
       { name: "Batería Pirotécnica Mediana (25 Tiros)", id: "fcx:bateria_mediana", buyPrice: 680, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales mediana 25 tiros cake" },
       { name: "Batería Pirotécnica Grande (49 Tiros)", id: "fcx:bateria_grande", buyPrice: 1450, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales grande 49 tiros cake" },
-      { name: "Batería Pirotécnica Suprema (80 Tiros)", id: "fcx:bateria_suprema", buyPrice: 2800, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales suprema 80 tiros show cake" }
+      { name: "Batería Pirotécnica Suprema (80 Tiros)", id: "fcx:bateria_suprema", buyPrice: 2800, sellPrice: 0, searchAliases: "navidad pirotecnia bateria caja fuegos artificiales suprema 80 tiros show cake" },
+      { name: "Brujitas / Tronadores", id: "fcx:brujita", buyPrice: 15, sellPrice: 0, searchAliases: "navidad pirotecnia brujita tronador cebollita snap popper" },
+      { name: "Huevo de Codorniz", id: "fcx:huevo_codorniz", buyPrice: 35, sellPrice: 0, searchAliases: "navidad pirotecnia huevo codorniz crackle chispa" },
+      { name: "Bomba de Humo de Colores", id: "fcx:bomba_humo", buyPrice: 45, sellPrice: 0, searchAliases: "navidad pirotecnia bomba humo colores smoke" },
+      { name: "Buscapiés / Ratón Loco", id: "fcx:buscapies", buyPrice: 45, sellPrice: 0, searchAliases: "navidad pirotecnia buscapies raton loco chaser" },
+      { name: "R-15 Cañón Trueno", id: "fcx:paloma_r15", buyPrice: 95, sellPrice: 0, searchAliases: "navidad pirotecnia r15 paloma canon trueno petardo" },
+      { name: "Abejita Giratoria", id: "fcx:abejita", buyPrice: 50, sellPrice: 0, searchAliases: "navidad pirotecnia abejita helicoptero giratorio" },
+      { name: "Bomba Estroboscópica", id: "fcx:flash_strobe", buyPrice: 65, sellPrice: 0, searchAliases: "navidad pirotecnia bomba estroboscopica flash strobe" },
+      { name: "Vela Romana (8 Tiros)", id: "fcx:vela_romana", buyPrice: 110, sellPrice: 0, searchAliases: "navidad pirotecnia vela romana escupidor 8 tiros" },
+      { name: "Chiflador de Varita", id: "fcx:chiflador", buyPrice: 45, sellPrice: 0, searchAliases: "navidad pirotecnia chiflador varita silbador cohete" },
+      { name: "Mortero de Mano Festivo", id: "fcx:mortero_mano", buyPrice: 1200, sellPrice: 0, searchAliases: "navidad pirotecnia mortero mano lanzador festivo reutilizable" },
+      { name: "Volcán Pirotécnico 3D", id: "fcx:volcan_dorado", buyPrice: 140, sellPrice: 0, searchAliases: "navidad pirotecnia volcan dorado fuente chispas 3d" },
+      { name: "Rehilete de Santa Catarina 3D", id: "fcx:rehilete", buyPrice: 160, sellPrice: 0, searchAliases: "navidad pirotecnia rehilete rueda santa catarina 3d" },
+      { name: "Metralleta / Ristra 24 Tiros 3D", id: "fcx:metralleta", buyPrice: 185, sellPrice: 0, searchAliases: "navidad pirotecnia metralleta ristra 24 tiros cohetitos 3d" },
+      { name: "Mortero Calibre Grueso 3D", id: "fcx:tubo_mortero", buyPrice: 240, sellPrice: 0, searchAliases: "navidad pirotecnia mortero calibre grueso tubo mega bomba 3d" },
+      { name: "Torito de Feria 3D", id: "fcx:torito_feria", buyPrice: 950, sellPrice: 0, searchAliases: "navidad pirotecnia torito feria mexicano 3d show" }
     ]
   });
 }

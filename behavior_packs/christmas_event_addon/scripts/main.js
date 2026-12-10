@@ -326,8 +326,9 @@ const ENTITY_GIFT = "fcx:christmas_gift";
 const ENTITY_SANTA_NPC = "fcx:santa_npc";
 const ENTITY_FIREWORK_PROP = "fcx:firework_prop";
 const ENTITY_FIREWORK_CAKE = "fcx:firework_cake";
+const ENTITY_FIREWORK_FERIA = "fcx:firework_feria_prop";
 
-// Ítems de Pirotecnia Mexicana + Cohetes Navideños (Fase 7A / Fase 8A 2.0 / Fase 9A)
+// Ítems de Pirotecnia Mexicana + Cohetes Navideños (Fase 7A / Fase 8A 2.0 / Fase 9A / Fase 9B)
 const ITEM_CEBOLLITA = "fcx:cebollita";
 const ITEM_LUZ_BENGALA = "fcx:luz_bengala";
 const ITEM_COHETON = "fcx:coheton_mexicano";
@@ -339,6 +340,23 @@ const ITEM_BATERIA_CHICA = "fcx:bateria_chica";
 const ITEM_BATERIA_MEDIANA = "fcx:bateria_mediana";
 const ITEM_BATERIA_GRANDE = "fcx:bateria_grande";
 const ITEM_BATERIA_SUPREMA = "fcx:bateria_suprema";
+
+// Fase 9B: Gran Feria Pirotécnica Mexicana (16 Pirotecnias Reales; luz_bengala mejorada)
+const ITEM_BRUJITA = "fcx:brujita";
+const ITEM_HUEVO_CODORNIZ = "fcx:huevo_codorniz";
+const ITEM_BOMBA_HUMO = "fcx:bomba_humo";
+const ITEM_BUSCAPIES = "fcx:buscapies";
+const ITEM_PALOMA_R15 = "fcx:paloma_r15";
+const ITEM_ABEJITA = "fcx:abejita";
+const ITEM_FLASH_STROBE = "fcx:flash_strobe";
+const ITEM_VELA_ROMANA = "fcx:vela_romana";
+const ITEM_CHIFLADOR = "fcx:chiflador";
+const ITEM_MORTERO_MANO = "fcx:mortero_mano";
+const ITEM_VOLCAN_DORADO = "fcx:volcan_dorado";
+const ITEM_REHILETE = "fcx:rehilete";
+const ITEM_METRALLETA = "fcx:metralleta";
+const ITEM_TUBO_MORTERO = "fcx:tubo_mortero";
+const ITEM_TORITO_FERIA = "fcx:torito_feria";
 
 // Fase 7B: Piñata Interactiva, 4 Bloques Decorativos 3D y 6 Comidas de Posada
 const ITEM_PINATA = "fcx:pinata_estrella";
@@ -444,12 +462,34 @@ const CAKE_ITEM_IDS = new Set([
   ITEM_BATERIA_SUPREMA,
 ]);
 
+const FERIA_9B_ITEM_IDS = new Set([
+  ITEM_BRUJITA,
+  ITEM_HUEVO_CODORNIZ,
+  ITEM_BOMBA_HUMO,
+  ITEM_BUSCAPIES,
+  ITEM_PALOMA_R15,
+  ITEM_ABEJITA,
+  ITEM_FLASH_STROBE,
+  ITEM_VELA_ROMANA,
+  ITEM_CHIFLADOR,
+  ITEM_MORTERO_MANO,
+  ITEM_VOLCAN_DORADO,
+  ITEM_REHILETE,
+  ITEM_METRALLETA,
+  ITEM_TUBO_MORTERO,
+  ITEM_TORITO_FERIA,
+]);
+
 // Límites anti-lag de pirotecnia (100% no destructiva)
 const MAX_ACTIVE_FIREWORKS = 6; // Arrojadizos y cohetes simultáneos
 const MAX_ACTIVE_CASTLES = 2;   // Castillos pirotécnicos simultáneos
 const MAX_ACTIVE_CAKES = 2;     // Baterías pirotécnicas 3D simultáneas
+const MAX_ACTIVE_THROWABLES_9B = 10; // Arrojadizos 9B simultáneos
+const MAX_ACTIVE_GROUND_FX_9B = 4;   // Efectos de piso 3D 9B simultáneos
+const MAX_ACTIVE_TORITOS = 1;        // Torito de Feria simultáneo
+const MAX_ACTIVE_HANDHELD_FX = 6;    // Efectos de mano simultáneos (Bengala/Vela/Chiflador)
 const FW_COOLDOWN_NORMAL_MS = 3000;
-const FW_COOLDOWN_BENGALA_MS = 8000;
+const FW_COOLDOWN_BENGALA_MS = 2000;
 const FW_COOLDOWN_CASTILLO_CHICO_MS = 15000;
 const FW_COOLDOWN_CASTILLO_MEDIANO_MS = 25000;
 const FW_COOLDOWN_CASTILLO_GRANDE_MS = 40000;
@@ -457,6 +497,23 @@ const FW_COOLDOWN_CAKE_CHICA_MS = 15000;
 const FW_COOLDOWN_CAKE_MEDIANA_MS = 25000;
 const FW_COOLDOWN_CAKE_GRANDE_MS = 35000;
 const FW_COOLDOWN_CAKE_SUPREMA_MS = 55000;
+
+// Precios de Pirotecnia en Tienda de Bastones (Fase 8A / 9A / 9B)
+const SHOP_PRICE_9B_BRUJITA = 8;        // Pack 8x
+const SHOP_PRICE_9B_HUEVO = 12;         // Pack 4x
+const SHOP_PRICE_9B_HUMO = 14;          // Pack 4x
+const SHOP_PRICE_9B_BUSCAPIES = 14;     // Pack 4x
+const SHOP_PRICE_9B_R15 = 22;           // Pack 2x
+const SHOP_PRICE_9B_ABEJITA = 14;       // Pack 4x
+const SHOP_PRICE_9B_STROBE = 16;        // Pack 3x
+const SHOP_PRICE_9B_VELA = 26;          // Pack 2x
+const SHOP_PRICE_9B_CHIFLADOR = 14;     // Pack 4x
+const SHOP_PRICE_9B_MORTERO_MANO = 240; // 1x reutilizable
+const SHOP_PRICE_9B_VOLCAN = 28;        // Pack 2x
+const SHOP_PRICE_9B_REHILETE = 30;      // Pack 2x
+const SHOP_PRICE_9B_METRALLETA = 34;    // Pack 2x
+const SHOP_PRICE_9B_TUBO_MORTERO = 42;  // 1x
+const SHOP_PRICE_9B_TORITO = 210;       // 1x Torito de Feria 3D
 
 // Precios de Pirotecnia en Tienda de Bastones
 const SHOP_PRICE_FW_CEBOLLITA = 12;     // Pack 4x
@@ -1391,52 +1448,117 @@ function openFireworksShop(player) {
   const balance = getCandyCanes(player);
 
   const form = new ActionFormData()
-    .title("§6§lPirotecnia Mexicana 2.0")
+    .title("§6§lGran Feria Pirotécnica")
     .body(
       `§7Tu saldo actual: §c§l${balance} Bastones\n` +
-      `§7Pirotecnia arrojadiza y castillos 3D (cero daño a bloques/jugadores):`
+      `§7Elige una categoría de pirotecnia mexicana 100% no destructiva:`
     )
-    .button(`§c4x Cebollita Pirotécnica\n§7Costo: §e${SHOP_PRICE_FW_CEBOLLITA} Bastones §8(Arrojadiza, gira 4.2s)`)
-    .button(`§e4x Luz de Bengala\n§7Costo: §e${SHOP_PRICE_FW_BENGALA} Bastones §8(Chispita en mano 8s)`)
-    .button(`§62x Paloma / Cohetón\n§7Costo: §e${SHOP_PRICE_FW_COHETON} Bastones §8(Arrojadiza, gran estallido)`)
-    .button(`§a3x Cohete Navideño\n§7Costo: §e${SHOP_PRICE_FW_ROCKET} Bastones §8(Doble corona en cielo)`)
-    .button(`§d1x Castillo Pirotécnico Chico\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO} Bastones §8(12s, 1 rueda + 3 cohetes)`)
-    .button(`§b§l1x Castillo Pirotécnico Mediano\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_MED} Bastones §8(20s, 2 ruedas + 6 cohetes)`)
-    .button(`§6§l1x Castillo Pirotécnico Grande\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_GDE} Bastones §8(30s, 3 ruedas + 10 cohetes)`)
-    .button(`§c1x Batería Pirotécnica Chica\n§7Costo: §e${SHOP_PRICE_CAKE_CHICA} Bastones §8(9 Tiros · ~12s)`)
-    .button(`§a1x Batería Pirotécnica Mediana\n§7Costo: §e${SHOP_PRICE_CAKE_MEDIANA} Bastones §8(25 Tiros · ~22s)`)
-    .button(`§b§l1x Batería Pirotécnica Grande\n§7Costo: §e${SHOP_PRICE_CAKE_GRANDE} Bastones §8(49 Tiros · ~34s)`)
-    .button(`§6§l1x Batería Pirotécnica Suprema\n§7Costo: §e${SHOP_PRICE_CAKE_SUPREMA} Bastones §8(80 Tiros · 15 Diseños · ~46s)`)
+    .button("§c§lArrojadizos y Chispas\n§7Brujitas, Huevo, Humo, Buscapiés, R-15, Abejita...")
+    .button("§e§lDe Mano y Apuntados\n§7Bengala, Chiflador, Vela Romana, Mortero de Mano")
+    .button("§6§lDe Piso, Baterías, Castillos y Torito\n§7Volcán, Rehilete, Metralleta, Mortero, Torito, Baterías")
     .button("§7Volver a Tienda de Bastones");
 
   safeOpenForm(form, player, (res) => {
     const idx = res.selection;
-    if (idx === 0) {
-      buyShopItem(player, "4x Cebollita Pirotécnica", SHOP_PRICE_FW_CEBOLLITA, () => giveItemSafe(player, ITEM_CEBOLLITA, 4), 1);
-    } else if (idx === 1) {
-      buyShopItem(player, "4x Luz de Bengala", SHOP_PRICE_FW_BENGALA, () => giveItemSafe(player, ITEM_LUZ_BENGALA, 4), 1);
-    } else if (idx === 2) {
-      buyShopItem(player, "2x Paloma / Cohetón", SHOP_PRICE_FW_COHETON, () => giveItemSafe(player, ITEM_COHETON, 2), 1);
-    } else if (idx === 3) {
-      buyShopItem(player, "3x Cohete Navideño", SHOP_PRICE_FW_ROCKET, () => giveItemSafe(player, ITEM_XMAS_FIREWORK, 3), 1);
-    } else if (idx === 4) {
-      buyShopItem(player, "1x Castillo Pirotécnico Chico", SHOP_PRICE_FW_CASTILLO, () => giveItemSafe(player, ITEM_CASTILLO, 1), 1);
-    } else if (idx === 5) {
-      buyShopItem(player, "1x Castillo Pirotécnico Mediano", SHOP_PRICE_FW_CASTILLO_MED, () => giveItemSafe(player, ITEM_CASTILLO_MEDIANO, 1), 1);
-    } else if (idx === 6) {
-      buyShopItem(player, "1x Castillo Pirotécnico Grande", SHOP_PRICE_FW_CASTILLO_GDE, () => giveItemSafe(player, ITEM_CASTILLO_GRANDE, 1), 1);
-    } else if (idx === 7) {
-      buyShopItem(player, "1x Batería Pirotécnica Chica", SHOP_PRICE_CAKE_CHICA, () => giveItemSafe(player, ITEM_BATERIA_CHICA, 1), 1);
-    } else if (idx === 8) {
-      buyShopItem(player, "1x Batería Pirotécnica Mediana", SHOP_PRICE_CAKE_MEDIANA, () => giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1), 1);
-    } else if (idx === 9) {
-      buyShopItem(player, "1x Batería Pirotécnica Grande", SHOP_PRICE_CAKE_GRANDE, () => giveItemSafe(player, ITEM_BATERIA_GRANDE, 1), 1);
-    } else if (idx === 10) {
-      buyShopItem(player, "1x Batería Pirotécnica Suprema", SHOP_PRICE_CAKE_SUPREMA, () => giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1), 1);
-    } else {
-      openCandyShop(player);
-    }
+    if (idx === 0) openFireworksThrowablesShop(player);
+    else if (idx === 1) openFireworksHandheldShop(player);
+    else if (idx === 2) openFireworksGroundShop(player);
+    else openCandyShop(player);
   }, () => openCandyShop(player));
+}
+
+function openFireworksThrowablesShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+  const form = new ActionFormData()
+    .title("§c§lPirotecnia: Arrojadizos")
+    .body(`§7Tu saldo actual: §c§l${balance} Bastones\n§7Arrojadizos con física real y 0 daño a bloques:`)
+    .button(`§c4x Cebollita Pirotécnica\n§7Costo: §e${SHOP_PRICE_FW_CEBOLLITA} Bastones §8(Gira 4.2s en suelo)`)
+    .button(`§62x Paloma / Cohetón\n§7Costo: §e${SHOP_PRICE_FW_COHETON} Bastones §8(Arrojadiza, gran estallido)`)
+    .button(`§f8x Brujitas / Tronadores\n§7Costo: §e${SHOP_PRICE_9B_BRUJITA} Bastones §8(Impacto instantáneo)`)
+    .button(`§e4x Huevo de Codorniz\n§7Costo: §e${SHOP_PRICE_9B_HUEVO} Bastones §8(Rebota + lluvia crepitante)`)
+    .button(`§b4x Bomba de Humo Colores\n§7Costo: §e${SHOP_PRICE_9B_HUMO} Bastones §8(5s de nube RGB densa)`)
+    .button(`§c4x Buscapiés / Ratón Loco\n§7Costo: §e${SHOP_PRICE_9B_BUSCAPIES} Bastones §8(Zigzaguea 3.5s a ras de suelo)`)
+    .button(`§4§l2x R-15 Cañón Trueno\n§7Costo: §e${SHOP_PRICE_9B_R15} Bastones §8(Detonación masiva + onda)`)
+    .button(`§a4x Abejita Giratoria\n§7Costo: §e${SHOP_PRICE_9B_ABEJITA} Bastones §8(Gira y despega en espiral)`)
+    .button(`§b3x Bomba Estroboscópica\n§7Costo: §e${SHOP_PRICE_9B_STROBE} Bastones §8(12 flashes acelerados)`)
+    .button("§7Volver a Gran Feria Pirotécnica");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) buyShopItem(player, "4x Cebollita Pirotécnica", SHOP_PRICE_FW_CEBOLLITA, () => giveItemSafe(player, ITEM_CEBOLLITA, 4), 1);
+    else if (idx === 1) buyShopItem(player, "2x Paloma / Cohetón", SHOP_PRICE_FW_COHETON, () => giveItemSafe(player, ITEM_COHETON, 2), 1);
+    else if (idx === 2) buyShopItem(player, "8x Brujitas / Tronadores", SHOP_PRICE_9B_BRUJITA, () => giveItemSafe(player, ITEM_BRUJITA, 8), 1);
+    else if (idx === 3) buyShopItem(player, "4x Huevo de Codorniz", SHOP_PRICE_9B_HUEVO, () => giveItemSafe(player, ITEM_HUEVO_CODORNIZ, 4), 1);
+    else if (idx === 4) buyShopItem(player, "4x Bomba de Humo Colores", SHOP_PRICE_9B_HUMO, () => giveItemSafe(player, ITEM_BOMBA_HUMO, 4), 1);
+    else if (idx === 5) buyShopItem(player, "4x Buscapiés / Ratón Loco", SHOP_PRICE_9B_BUSCAPIES, () => giveItemSafe(player, ITEM_BUSCAPIES, 4), 1);
+    else if (idx === 6) buyShopItem(player, "2x R-15 Cañón Trueno", SHOP_PRICE_9B_R15, () => giveItemSafe(player, ITEM_PALOMA_R15, 2), 1);
+    else if (idx === 7) buyShopItem(player, "4x Abejita Giratoria", SHOP_PRICE_9B_ABEJITA, () => giveItemSafe(player, ITEM_ABEJITA, 4), 1);
+    else if (idx === 8) buyShopItem(player, "3x Bomba Estroboscópica", SHOP_PRICE_9B_STROBE, () => giveItemSafe(player, ITEM_FLASH_STROBE, 3), 1);
+    else openFireworksShop(player);
+  }, () => openFireworksShop(player));
+}
+
+function openFireworksHandheldShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+  const form = new ActionFormData()
+    .title("§e§lPirotecnia: De Mano")
+    .body(`§7Tu saldo actual: §c§l${balance} Bastones\n§7Se activan directo desde tu mano hacia donde apuntas:`)
+    .button(`§a3x Cohete Navideño\n§7Costo: §e${SHOP_PRICE_FW_ROCKET} Bastones §8(Doble corona en cielo)`)
+    .button(`§e4x Luz de Bengala\n§7Costo: §e${SHOP_PRICE_FW_BENGALA} Bastones §8(10s en mano · agacha=arcoíris)`)
+    .button(`§b4x Chiflador de Varita\n§7Costo: §e${SHOP_PRICE_9B_CHIFLADOR} Bastones §8(Silbido agudo dirigido)`)
+    .button(`§d2x Vela Romana (8 Tiros)\n§7Costo: §e${SHOP_PRICE_9B_VELA} Bastones §8(8 bolas luminosas en ráfaga)`)
+    .button(`§6§l1x Mortero de Mano Festivo\n§7Costo: §e${SHOP_PRICE_9B_MORTERO_MANO} Bastones §8(Reutilizable · 6 diseños)`)
+    .button("§7Volver a Gran Feria Pirotécnica");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) buyShopItem(player, "3x Cohete Navideño", SHOP_PRICE_FW_ROCKET, () => giveItemSafe(player, ITEM_XMAS_FIREWORK, 3), 1);
+    else if (idx === 1) buyShopItem(player, "4x Luz de Bengala", SHOP_PRICE_FW_BENGALA, () => giveItemSafe(player, ITEM_LUZ_BENGALA, 4), 1);
+    else if (idx === 2) buyShopItem(player, "4x Chiflador de Varita", SHOP_PRICE_9B_CHIFLADOR, () => giveItemSafe(player, ITEM_CHIFLADOR, 4), 1);
+    else if (idx === 3) buyShopItem(player, "2x Vela Romana (8 Tiros)", SHOP_PRICE_9B_VELA, () => giveItemSafe(player, ITEM_VELA_ROMANA, 2), 1);
+    else if (idx === 4) buyShopItem(player, "1x Mortero de Mano Festivo", SHOP_PRICE_9B_MORTERO_MANO, () => giveItemSafe(player, ITEM_MORTERO_MANO, 1), 1);
+    else openFireworksShop(player);
+  }, () => openFireworksShop(player));
+}
+
+function openFireworksGroundShop(player) {
+  if (!isValidPlayer(player)) return;
+  const balance = getCandyCanes(player);
+  const form = new ActionFormData()
+    .title("§6§lPiso, Baterías y Torito")
+    .body(`§7Tu saldo actual: §c§l${balance} Bastones\n§7Espectáculos 3D colocables, Baterías, Castillos y Torito de Feria:`)
+    .button(`§62x Volcán Pirotécnico 3D\n§7Costo: §e${SHOP_PRICE_9B_VOLCAN} Bastones §8(Erupción 8s hasta 7b)`)
+    .button(`§a2x Rehilete 3D\n§7Costo: §e${SHOP_PRICE_9B_REHILETE} Bastones §8(Rueda giratoria multicolor 7s)`)
+    .button(`§c2x Metralleta 24 Tiros 3D\n§7Costo: §e${SHOP_PRICE_9B_METRALLETA} Bastones §8(Ristra rápida + remate)`)
+    .button(`§41x Mortero Calibre Grueso 3D\n§7Costo: §e${SHOP_PRICE_9B_TUBO_MORTERO} Bastones §8(Mega-bomba a 24b)`)
+    .button(`§c§l1x Torito de Feria 3D\n§7Costo: §e${SHOP_PRICE_9B_TORITO} Bastones §8(Show 16s + final tricolor)`)
+    .button(`§c1x Batería Chica (9 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_CHICA} Bastones §8(~12s)`)
+    .button(`§a1x Batería Mediana (25 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_MEDIANA} Bastones §8(~22s)`)
+    .button(`§b1x Batería Grande (49 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_GRANDE} Bastones §8(~34s)`)
+    .button(`§6§l1x Batería Suprema (80 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_SUPREMA} Bastones §8(15 Diseños · ~46s)`)
+    .button(`§d1x Castillo Chico\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO} Bastones §8(12s)`)
+    .button(`§b1x Castillo Mediano\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_MED} Bastones §8(20s)`)
+    .button(`§61x Castillo Grande\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_GDE} Bastones §8(30s)`)
+    .button("§7Volver a Gran Feria Pirotécnica");
+
+  safeOpenForm(form, player, (res) => {
+    const idx = res.selection;
+    if (idx === 0) buyShopItem(player, "2x Volcán Pirotécnico 3D", SHOP_PRICE_9B_VOLCAN, () => giveItemSafe(player, ITEM_VOLCAN_DORADO, 2), 1);
+    else if (idx === 1) buyShopItem(player, "2x Rehilete 3D", SHOP_PRICE_9B_REHILETE, () => giveItemSafe(player, ITEM_REHILETE, 2), 1);
+    else if (idx === 2) buyShopItem(player, "2x Metralleta 24 Tiros 3D", SHOP_PRICE_9B_METRALLETA, () => giveItemSafe(player, ITEM_METRALLETA, 2), 1);
+    else if (idx === 3) buyShopItem(player, "1x Mortero Calibre Grueso 3D", SHOP_PRICE_9B_TUBO_MORTERO, () => giveItemSafe(player, ITEM_TUBO_MORTERO, 1), 1);
+    else if (idx === 4) buyShopItem(player, "1x Torito de Feria 3D", SHOP_PRICE_9B_TORITO, () => giveItemSafe(player, ITEM_TORITO_FERIA, 1), 1);
+    else if (idx === 5) buyShopItem(player, "1x Batería Pirotécnica Chica", SHOP_PRICE_CAKE_CHICA, () => giveItemSafe(player, ITEM_BATERIA_CHICA, 1), 1);
+    else if (idx === 6) buyShopItem(player, "1x Batería Pirotécnica Mediana", SHOP_PRICE_CAKE_MEDIANA, () => giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1), 1);
+    else if (idx === 7) buyShopItem(player, "1x Batería Pirotécnica Grande", SHOP_PRICE_CAKE_GRANDE, () => giveItemSafe(player, ITEM_BATERIA_GRANDE, 1), 1);
+    else if (idx === 8) buyShopItem(player, "1x Batería Pirotécnica Suprema", SHOP_PRICE_CAKE_SUPREMA, () => giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1), 1);
+    else if (idx === 9) buyShopItem(player, "1x Castillo Pirotécnico Chico", SHOP_PRICE_FW_CASTILLO, () => giveItemSafe(player, ITEM_CASTILLO, 1), 1);
+    else if (idx === 10) buyShopItem(player, "1x Castillo Pirotécnico Mediano", SHOP_PRICE_FW_CASTILLO_MED, () => giveItemSafe(player, ITEM_CASTILLO_MEDIANO, 1), 1);
+    else if (idx === 11) buyShopItem(player, "1x Castillo Pirotécnico Grande", SHOP_PRICE_FW_CASTILLO_GDE, () => giveItemSafe(player, ITEM_CASTILLO_GRANDE, 1), 1);
+    else openFireworksShop(player);
+  }, () => openFireworksShop(player));
 }
 
 function openDecorShop(player) {
@@ -1679,6 +1801,12 @@ function rollWeighted(table) {
 const activeFireworks = new Map(); // fwId -> { entityId, startedAt, ttlMs }
 const activeCastles = new Map();   // castleId -> { entityId, startedAt, ttlMs }
 const activeCakes = new Map();     // cakeId -> { entityId, startedAt, ttlMs }
+const activeThrowables9B = new Map(); // id -> { entityId, startedAt, ttlMs }
+const activeGroundFx9B = new Map();   // id -> { entityId, startedAt, ttlMs }
+const activeToritos9B = new Map();    // id -> { entityId, startedAt, ttlMs }
+const activeHandheldFx9B = new Map(); // id -> { startedAt, ttlMs }
+const feriaCooldowns9B = new Map();   // playerKey:itemId -> timestampMs
+const handMortarModeByPlayer = new Map(); // playerKey -> modeIdx (0..5)
 const fireworkCooldowns = new Map(); // playerKey -> { normal, bengala, castilloChico, castilloMed, castilloGde, cakeChica, cakeMed, cakeGde, cakeSup }
 const activeBengalas = new Set(); // playerKey
 let nextFireworkSeq = 1;
@@ -1769,6 +1897,22 @@ function cleanupStaleFireworks() {
         if (ent && Boolean(ent.isValid)) ent.remove();
       } catch (e) {}
       activeCakes.delete(kId);
+    }
+  }
+  for (const map of [activeThrowables9B, activeGroundFx9B, activeToritos9B]) {
+    for (const [id, entry] of map.entries()) {
+      if (now - entry.startedAt > (entry.ttlMs || 25000)) {
+        try {
+          const ent = entry.entityId ? world.getEntity(entry.entityId) : null;
+          if (ent && Boolean(ent.isValid)) ent.remove();
+        } catch (e) {}
+        map.delete(id);
+      }
+    }
+  }
+  for (const [id, entry] of activeHandheldFx9B.entries()) {
+    if (now - entry.startedAt > (entry.ttlMs || 15000)) {
+      activeHandheldFx9B.delete(id);
     }
   }
 }
@@ -2297,14 +2441,22 @@ function runCastilloGrandeSequence(dimension, loc, launcherName = "") {
 }
 
 function runBengalaSequence(player, playerKey) {
+  if (activeHandheldFx9B.size >= MAX_ACTIVE_HANDHELD_FX) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_HANDHELD_FX} §epirotecnias de mano activas. Espera un momento.`);
+    return false;
+  }
+  const fxId = `hh_${nextFireworkSeq++}`;
   activeBengalas.add(playerKey);
-  playSoundSafe(player, "fire.ignite", { volume: 0.8, pitch: 1.45 });
-  let step = 0; // 40 steps * 4 ticks = 160 ticks (8.0s)
+  activeHandheldFx9B.set(fxId, { startedAt: Date.now(), ttlMs: 12000 });
+  playSoundAtLocation(player.dimension, "fcx.fw.fuse_sizzle", player.location, { volume: 0.65, pitch: fwPitch(1.22), maxDistance: 16 });
+  let step = 0; // 50 steps * 4 ticks = 200 ticks (10.0s)
+  const rainbow = FW_PALETTES.RAINBOW_7;
   const intervalId = system.runInterval(() => {
     step++;
-    if (!isValidPlayer(player) || step > 40) {
+    if (!isValidPlayer(player) || step > 50) {
       system.clearRun(intervalId);
       activeBengalas.delete(playerKey);
+      activeHandheldFx9B.delete(fxId);
       return;
     }
     try {
@@ -2314,13 +2466,16 @@ function runBengalaSequence(player, playerKey) {
       const rightZ = view.x;
       const rLen = Math.max(0.001, Math.hypot(rightX, rightZ));
       const tipLoc = {
-        x: loc.x + view.x * 0.9 + (rightX / rLen) * 0.35,
-        y: loc.y + 1.35 + view.y * 0.45,
-        z: loc.z + view.z * 0.9 + (rightZ / rLen) * 0.35,
+        x: loc.x + view.x * 0.92 + (rightX / rLen) * 0.36,
+        y: loc.y + (player.isSneaking ? 1.12 : 1.38) + view.y * 0.42,
+        z: loc.z + view.z * 0.92 + (rightZ / rLen) * 0.36,
       };
-      spawnParticleSafe(player.dimension, "fcx:bengala_spark", tipLoc);
-      if (step % 6 === 0) {
-        playSoundSafe(player, "random.fizz", { volume: 0.32, pitch: 1.65 });
+      const rgb = player.isSneaking
+        ? rainbow[step % rainbow.length]
+        : (step % 2 === 0 ? [1.0, 0.88, 0.28] : [0.98, 0.98, 1.0]);
+      spawnColoredParticle(player.dimension, "fcx:fw_fountain_spark", tipLoc, rgb, { vx: 0, vy: 1.6, vz: 0 });
+      if (step % 9 === 1) {
+        playSoundAtLocation(player.dimension, "fcx.fw.fountain_hiss", tipLoc, { volume: 0.42, pitch: fwPitch(1.25), maxDistance: 16 });
       }
     } catch (e) {}
   }, 4);
@@ -3094,6 +3249,1262 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
   return true;
 }
 
+// =========================================================================
+// 5B-3. GRAN FERIA PIROTÉCNICA MEXICANA — 16 PIROTECNIAS REALES (FASE 9B v1.9.0)
+// =========================================================================
+
+const HAND_MORTAR_MODES = [
+  { design: "heart", palette: "RED_GOLD", label: "§cCorazón" },
+  { design: "star_5", palette: "GOLD_WHITE", label: "§eEstrella" },
+  { design: "snowflake", palette: "ICE_CYAN", label: "§bCopo de Nieve" },
+  { design: "creeper_face", palette: "EMERALD_LIME", label: "§aCara de Creeper" },
+  { design: "pine_tree", palette: "EMERALD_LIME", label: "§2Pino Navideño" },
+  { design: "tricolor_finale", palette: "MEXICO_TRICOLOR", label: "§aBo§fmba §cTricolor" },
+];
+
+const SMOKE_BOMB_COLORS = [
+  [0.98, 0.16, 0.22], // Rojo
+  [0.12, 0.88, 0.38], // Verde esmeralda
+  [0.18, 0.88, 1.00], // Cian
+  [0.96, 0.22, 0.78], // Magenta
+  [1.00, 0.84, 0.20], // Dorado
+  [1.00, 0.48, 0.12], // Naranja
+];
+
+const NON_SOLID_IDS_9B = new Set([
+  "minecraft:air",
+  "minecraft:cave_air",
+  "minecraft:void_air",
+  "minecraft:water",
+  "minecraft:flowing_water",
+  "minecraft:lava",
+  "minecraft:flowing_lava",
+  "minecraft:tallgrass",
+  "minecraft:short_grass",
+  "minecraft:snow_layer",
+  "minecraft:vine",
+  "minecraft:deadbush",
+  "minecraft:fern",
+]);
+
+const HAZARD_LIQUID_IDS_9B = new Set([
+  "minecraft:water",
+  "minecraft:flowing_water",
+  "minecraft:lava",
+  "minecraft:flowing_lava",
+  "minecraft:fire",
+  "minecraft:soul_fire",
+  "minecraft:campfire",
+  "minecraft:soul_campfire",
+  "minecraft:magma",
+  "minecraft:cactus",
+]);
+
+function isBlockSolid9B(dimension, x, y, z) {
+  try {
+    const b = dimension.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) });
+    if (!b) return false;
+    if (b.isAir || b.isLiquid) return false;
+    return !NON_SOLID_IDS_9B.has(b.typeId);
+  } catch (e) {
+    return false;
+  }
+}
+
+function isHazardBlock9B(dimension, x, y, z) {
+  try {
+    const b = dimension.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) });
+    if (!b) return true;
+    return Boolean(b.isLiquid) || HAZARD_LIQUID_IDS_9B.has(b.typeId);
+  } catch (e) {
+    return true;
+  }
+}
+
+function spawnFeriaProp(dimension, loc, variantIdx, active = false) {
+  const ent = dimension.spawnEntity(ENTITY_FIREWORK_FERIA, loc);
+  if (ent && Boolean(ent.isValid)) {
+    try { ent.triggerEvent(`fcx:set_v${variantIdx}`); } catch (e) {}
+    if (active) {
+      try { ent.triggerEvent("fcx:set_active"); } catch (e) {}
+    }
+  }
+  return ent;
+}
+
+function safeTeleport9B(ent, loc, facingYawRad = null) {
+  try {
+    if (!ent || !Boolean(ent.isValid)) return false;
+    if (facingYawRad !== null) {
+      const yawDeg = (facingYawRad * 180) / Math.PI;
+      ent.teleport(loc, { rotation: { x: 0, y: yawDeg } });
+    } else {
+      ent.teleport(loc);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function applyCosmeticNudge9B(dimension, center, radius = 3.0, horiz = 0.52, vert = 0.28) {
+  try {
+    const players = dimension.getPlayers({ location: center, maxDistance: radius });
+    for (const p of players) {
+      if (!isValidPlayer(p)) continue;
+      let gm = null;
+      try { gm = p.getGameMode(); } catch (e) {}
+      if (gm === GameMode.Creative || gm === GameMode.Spectator || gm === "creative" || gm === "spectator") continue;
+      const dx = p.location.x - center.x;
+      const dz = p.location.z - center.z;
+      const len = Math.max(0.15, Math.hypot(dx, dz));
+      if (typeof p.applyKnockback === "function") {
+        try {
+          p.applyKnockback({ x: (dx / len) * horiz, z: (dz / len) * horiz }, vert);
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+
+function getRightHandOrigin9B(player) {
+  const loc = player.location;
+  const view = player.getViewDirection();
+  const rx = -view.z;
+  const rz = view.x;
+  const rLen = Math.max(0.001, Math.hypot(rx, rz));
+  return {
+    origin: {
+      x: loc.x + view.x * 0.85 + (rx / rLen) * 0.34,
+      y: loc.y + (player.isSneaking ? 1.15 : 1.42) + view.y * 0.45,
+      z: loc.z + view.z * 0.85 + (rz / rLen) * 0.34,
+    },
+    view,
+  };
+}
+
+function consumeAmmoForHandMortar(player) {
+  let gm = null;
+  try { gm = player.getGameMode(); } catch (e) {}
+  if (gm === GameMode.Creative || gm === "creative") return true;
+  try {
+    const inv = player.getComponent("minecraft:inventory")?.container;
+    if (!inv) return false;
+    for (let i = 0; i < inv.size; i++) {
+      const it = inv.getItem(i);
+      if (!it) continue;
+      if (it.typeId === "minecraft:gunpowder" || it.typeId === "minecraft:firework_rocket") {
+        if (it.amount > 1) {
+          it.amount -= 1;
+          inv.setItem(i, it);
+        } else {
+          inv.setItem(i, undefined);
+        }
+        return true;
+      }
+    }
+  } catch (e) {}
+  return false;
+}
+
+// 1. Brujitas / Tronadores — impacto instantáneo
+function runBrujita9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: null, startedAt: Date.now(), ttlMs: 4000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.55, pitch: 1.45, maxDistance: 14 });
+
+  let x = origin.x;
+  let y = origin.y;
+  let z = origin.z;
+  let vx = view.x * 0.78;
+  let vy = view.y * 0.78 + 0.16;
+  let vz = view.z * 0.78;
+  let step = 0;
+
+  const popAt = (px, py, pz) => {
+    const pos = { x: px, y: py + 0.12, z: pz };
+    playSoundAtLocation(dimension, "fcx.fw.snap_pop", pos, { volume: 1.0, pitch: Number((0.95 + Math.random() * 0.35).toFixed(3)), maxDistance: 24 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      spawnColoredParticle(dimension, "fcx:fw_point_star", pos, [1.0, 0.98, 0.92], { vx: Math.cos(a) * 1.6, vy: 1.2 + Math.random() * 1.0, vz: Math.sin(a) * 1.6 });
+    }
+    spawnColoredParticle(dimension, "fcx:fw_color_smoke", pos, [0.92, 0.92, 0.94]);
+    spawnColoredParticle(dimension, "fcx:fw_color_smoke", { x: px, y: py + 0.25, z: pz }, [0.85, 0.85, 0.88]);
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    step++;
+    const nx = x + vx;
+    const ny = y + vy;
+    const nz = z + vz;
+    vy -= 0.075;
+    if (isBlockSolid9B(dimension, nx, ny, nz) || step >= 28) {
+      system.clearRun(iv);
+      popAt(x, y, z);
+      return;
+    }
+    x = nx; y = ny; z = nz;
+    if (step % 2 === 0) {
+      spawnColoredParticle(dimension, "fcx:fw_comet_trail", { x, y, z }, [1.0, 0.96, 0.85]);
+    }
+  }, 1);
+  return true;
+}
+
+// 2. Huevo de Codorniz — 1 rebote corto + 1.2s lluvia crepitante dorada
+function runHuevoCodorniz9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 5, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 8000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.7, pitch: 1.25, maxDistance: 18 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.68, vy = view.y * 0.68 + 0.22, vz = view.z * 0.68;
+  let bounces = 0;
+  let phase = "fly";
+  let timer = 0;
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.068;
+      if (isBlockSolid9B(dimension, nx, y, z)) vx = -vx * 0.45;
+      else x = nx;
+      if (isBlockSolid9B(dimension, x, y, nz)) vz = -vz * 0.45;
+      else z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        if (bounces === 0) {
+          bounces = 1;
+          vy = Math.abs(vy) * 0.42;
+          vx *= 0.55;
+          vz *= 0.55;
+          playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", { x, y, z }, { volume: 0.7, pitch: fwPitch(1.2), maxDistance: 20 });
+        } else {
+          phase = "crackle";
+          timer = 0;
+          playSoundAtLocation(dimension, "fcx.fw.crackle_rain", { x, y, z }, { volume: 1.1, pitch: fwPitch(1.08), maxDistance: 36 });
+        }
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z });
+      spawnColoredParticle(dimension, "fcx:fw_comet_trail", { x, y: y + 0.35, z }, [1.0, 0.86, 0.30]);
+      if (timer >= 42) {
+        phase = "crackle";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.crackle_rain", { x, y, z }, { volume: 1.1, pitch: fwPitch(1.08), maxDistance: 36 });
+      }
+    } else {
+      // 1.2s (12 steps * 2 ticks = 24 ticks)
+      if (timer % 2 === 0) {
+        for (let k = 0; k < 2; k++) {
+          const popLoc = {
+            x: x + (Math.random() - 0.5) * 1.8,
+            y: y + 0.3 + Math.random() * 1.4,
+            z: z + (Math.random() - 0.5) * 1.8,
+          };
+          spawnColoredParticle(dimension, "fcx:fw_crackle_pop", popLoc, k === 0 ? [1.0, 0.84, 0.22] : [1.0, 0.96, 0.76]);
+        }
+      }
+      if (timer >= 24) {
+        system.clearRun(iv);
+        finish();
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 3. Bomba de Humo de Colores — rebota/rueda 1s + 5.0s nube RGB densa
+function runBombaHumo9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 6, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 12000 });
+  const smokeRgb = SMOKE_BOMB_COLORS[Math.floor(Math.random() * SMOKE_BOMB_COLORS.length)];
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.72, pitch: 1.1, maxDistance: 18 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.62, vy = view.y * 0.62 + 0.20, vz = view.z * 0.62;
+  let phase = "fly";
+  let timer = 0;
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.068;
+      if (isBlockSolid9B(dimension, nx, y, z)) vx = -vx * 0.4; else x = nx;
+      if (isBlockSolid9B(dimension, x, y, nz)) vz = -vz * 0.4; else z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        vy = Math.abs(vy) > 0.14 ? Math.abs(vy) * 0.35 : 0;
+        vx *= 0.68;
+        vz *= 0.68;
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z });
+      if (timer >= 20 && Math.hypot(vx, vz) < 0.08) {
+        phase = "smoke";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", { x, y, z }, { volume: 0.68, pitch: fwPitch(0.95), maxDistance: 26 });
+      } else if (timer >= 36) {
+        phase = "smoke";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", { x, y, z }, { volume: 0.68, pitch: fwPitch(0.95), maxDistance: 26 });
+      }
+    } else {
+      // 5.0s = 100 ticks
+      if (timer % 3 === 0) {
+        for (let k = 0; k < 2; k++) {
+          spawnColoredParticle(dimension, "fcx:fw_color_smoke", {
+            x: x + (Math.random() - 0.5) * 1.1,
+            y: y + 0.35 + Math.random() * 0.5,
+            z: z + (Math.random() - 0.5) * 1.1,
+          }, smokeRgb);
+        }
+      }
+      if (timer === 36 || timer === 72) {
+        playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", { x, y, z }, { volume: 0.62, pitch: fwPitch(0.92), maxDistance: 26 });
+      }
+      if (timer >= 100) {
+        system.clearRun(iv);
+        finish();
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 4. Buscapiés / Ratón Loco — 3.5s zigzagueando a ras de suelo + pop final
+function runBuscapies9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 7, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 10000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.72, pitch: 1.3, maxDistance: 18 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.58, vy = view.y * 0.58 + 0.14, vz = view.z * 0.58;
+  let phase = "fly";
+  let timer = 0;
+  let nextTurn = 6;
+  let dirYaw = Math.atan2(view.x, view.z);
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.072;
+      if (isBlockSolid9B(dimension, nx, y, z)) vx = -vx * 0.5; else x = nx;
+      if (isBlockSolid9B(dimension, x, y, nz)) vz = -vz * 0.5; else z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        phase = "chase";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.buzz_spin", { x, y, z }, { volume: 0.9, pitch: fwPitch(1.12), maxDistance: 28 });
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z }, dirYaw);
+      if (timer >= 32) { phase = "chase"; timer = 0; }
+    } else {
+      // 3.5s = 70 ticks
+      if (timer >= nextTurn) {
+        dirYaw += (Math.random() < 0.5 ? -1 : 1) * (0.75 + Math.random() * 1.15);
+        nextTurn = timer + 5 + Math.floor(Math.random() * 4);
+      }
+      const spd = 0.44;
+      const dx = Math.sin(dirYaw) * spd;
+      const dz = Math.cos(dirYaw) * spd;
+      if (isBlockSolid9B(dimension, x + dx, y + 0.15, z)) {
+        dirYaw = -dirYaw;
+      } else {
+        x += dx;
+      }
+      if (isBlockSolid9B(dimension, x, y + 0.15, z + dz)) {
+        dirYaw = Math.PI - dirYaw;
+      } else {
+        z += dz;
+      }
+      // Mantener contacto con el piso (baja hasta 1 bloque si hay escalón)
+      if (!isBlockSolid9B(dimension, x, y - 0.2, z) && isBlockSolid9B(dimension, x, y - 1.2, z)) {
+        y = Math.floor(y - 1.2) + 1.02;
+      }
+      safeTeleport9B(ent, { x, y, z }, dirYaw);
+      if (timer % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x, y: y + 0.15, z }, [1.0, 0.52, 0.10], { vx: -dx * 5, vy: 1.4, vz: -dz * 5 });
+      }
+      if (timer === 24 || timer === 48) {
+        playSoundAtLocation(dimension, "fcx.fw.buzz_spin", { x, y, z }, { volume: 0.85, pitch: fwPitch(1.18), maxDistance: 28 });
+      }
+      if (timer >= 70) {
+        playSoundAtLocation(dimension, "fcx.fw.snap_pop", { x, y, z }, { volume: 1.0, pitch: fwPitch(1.05), maxDistance: 28 });
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", { x, y: y + 0.2, z }, [1.0, 0.72, 0.18]);
+        system.clearRun(iv);
+        finish();
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 5. R-15 Cañón Trueno — arco pesado + mecha 2.2s + detonación masiva + empujón cosmético suave
+function runPalomaR159B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 8, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 10000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.85, pitch: 0.9, maxDistance: 20 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.56, vy = view.y * 0.56 + 0.24, vz = view.z * 0.56;
+  let phase = "fly";
+  let timer = 0;
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.072;
+      if (isBlockSolid9B(dimension, nx, y, z)) vx = -vx * 0.35; else x = nx;
+      if (isBlockSolid9B(dimension, x, y, nz)) vz = -vz * 0.35; else z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        if (Math.abs(vy) > 0.22) {
+          vy = Math.abs(vy) * 0.32;
+          vx *= 0.45; vz *= 0.45;
+        } else {
+          phase = "fuse";
+          timer = 0;
+          playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", { x, y, z }, { volume: 1.0, pitch: fwPitch(0.95), maxDistance: 28 });
+        }
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z });
+      if (timer >= 34) {
+        phase = "fuse";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", { x, y, z }, { volume: 1.0, pitch: fwPitch(0.95), maxDistance: 28 });
+      }
+    } else {
+      // 2.2s = 44 ticks
+      if (timer % 3 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x, y: y + 0.55, z }, [1.0, 0.78, 0.24], { vx: 0, vy: 2.2, vz: 0 });
+      }
+      if (timer >= 44) {
+        const boomLoc = { x, y: y + 0.35, z };
+        playSoundAtLocation(dimension, "fcx.fw.heavy_cannon", boomLoc, { volume: 1.5, pitch: fwPitch(0.96), maxDistance: 48 });
+        spawnColoredParticle(dimension, "fcx:fw_shock_ring", boomLoc, [1.0, 0.96, 0.80]);
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", boomLoc, [1.0, 0.42, 0.14]);
+        for (let k = 0; k < 5; k++) {
+          spawnColoredParticle(dimension, "fcx:fw_color_smoke", { x: x + (Math.random() - 0.5) * 0.8, y: y + 0.4 + k * 0.55, z: z + (Math.random() - 0.5) * 0.8 }, [0.78, 0.78, 0.82]);
+        }
+        applyCosmeticNudge9B(dimension, boomLoc, 3.0, 0.56, 0.30);
+        system.clearRun(iv);
+        finish();
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 6. Abejita / Helicóptero Giratorio — gira 0.7s en suelo y despega 10b en espiral
+function runAbejita9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 9, false); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 10000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.7, pitch: 1.35, maxDistance: 18 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.52, vy = view.y * 0.52 + 0.14, vz = view.z * 0.52;
+  let baseX = x, baseZ = z, startY = y;
+  let phase = "fly";
+  let timer = 0;
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.07;
+      if (!isBlockSolid9B(dimension, nx, y, z)) x = nx;
+      if (!isBlockSolid9B(dimension, x, y, nz)) z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        baseX = x; baseZ = z; startY = y;
+        phase = "spin";
+        timer = 0;
+        try { ent.triggerEvent("fcx:set_active"); } catch (e) {}
+        playSoundAtLocation(dimension, "fcx.fw.buzz_spin", { x, y, z }, { volume: 0.92, pitch: fwPitch(1.15), maxDistance: 32 });
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z });
+      if (timer >= 28) {
+        baseX = x; baseZ = z; startY = y;
+        phase = "spin"; timer = 0;
+        try { ent.triggerEvent("fcx:set_active"); } catch (e) {}
+      }
+    } else if (phase === "spin") {
+      // 0.7s = 14 ticks
+      if (timer % 2 === 0) {
+        const ang = timer * 0.9;
+        spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x, y: y + 0.25, z }, timer % 4 === 0 ? [0.22, 0.96, 0.36] : [1.0, 0.88, 0.18], { vx: Math.cos(ang) * 2.2, vy: 1.0, vz: Math.sin(ang) * 2.2 });
+      }
+      if (timer >= 14) {
+        phase = "rise";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.buzz_spin", { x, y, z }, { volume: 1.0, pitch: fwPitch(1.28), maxDistance: 36 });
+      }
+    } else {
+      // Sube 10 bloques en espiral durante 28 ticks
+      const t = timer / 28.0;
+      const ang = timer * 0.72;
+      const rad = 0.45 + t * 0.55;
+      const nx = baseX + Math.cos(ang) * rad;
+      const ny = startY + t * 10.0;
+      const nz = baseZ + Math.sin(ang) * rad;
+      if (isBlockSolid9B(dimension, nx, ny + 0.3, nz) || timer >= 28) {
+        const burstPos = { x: nx, y: ny, z: nz };
+        playSoundAtLocation(dimension, "fcx.fw.burst_crisp", burstPos, { volume: 1.05, pitch: fwPitch(1.2), maxDistance: 40 });
+        burstFireworkDesign(dimension, burstPos, "star_5", "RAINBOW_7", 0, 0.78);
+        system.clearRun(iv);
+        finish();
+        return;
+      }
+      x = nx; y = ny; z = nz;
+      safeTeleport9B(ent, { x, y, z });
+      if (timer % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_comet_trail", { x, y, z }, timer % 4 === 0 ? [0.25, 0.98, 0.42] : [1.0, 0.90, 0.22]);
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 7. Bomba Estroboscópica — mecha 0.8s + 12 flashes acelerados durante 4.0s
+function runFlashStrobe9B(player) {
+  const dimension = player.dimension;
+  const { origin, view } = getThrowOriginAndDir(player);
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, origin, 10, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `th9b_${nextFireworkSeq++}`;
+  activeThrowables9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 10000 });
+  playSoundAtLocation(dimension, "random.bow", origin, { volume: 0.7, pitch: 1.2, maxDistance: 18 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 0.56, vy = view.y * 0.56 + 0.16, vz = view.z * 0.56;
+  let phase = "fly";
+  let timer = 0;
+  // 12 flashes acelerados dentro de 80 ticks (4.0s)
+  const flashTicks = new Set([10, 20, 29, 37, 44, 51, 57, 62, 67, 71, 75, 79]);
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeThrowables9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    timer++;
+    if (phase === "fly") {
+      const nx = x + vx, ny = y + vy, nz = z + vz;
+      vy -= 0.07;
+      if (!isBlockSolid9B(dimension, nx, y, z)) x = nx;
+      if (!isBlockSolid9B(dimension, x, y, nz)) z = nz;
+      if (isBlockSolid9B(dimension, x, ny - 0.1, z) && vy < 0) {
+        y = Math.floor(ny - 0.1) + 1.02;
+        phase = "fuse";
+        timer = 0;
+        playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", { x, y, z }, { volume: 0.72, pitch: fwPitch(1.25), maxDistance: 20 });
+      } else {
+        y = ny;
+      }
+      safeTeleport9B(ent, { x, y, z });
+      if (timer >= 28) { phase = "fuse"; timer = 0; }
+    } else if (phase === "fuse") {
+      if (timer >= 16) { phase = "strobe"; timer = 0; }
+    } else {
+      if (flashTicks.has(timer)) {
+        const pos = { x, y: y + 0.45, z };
+        playSoundAtLocation(dimension, "fcx.fw.snap_pop", pos, { volume: 0.85, pitch: Number((1.25 + (timer / 80) * 0.35).toFixed(3)), maxDistance: 32 });
+        spawnColoredParticle(dimension, "fcx:fw_strobe_flash", pos, [0.85, 0.98, 1.0]);
+        spawnColoredParticle(dimension, "fcx:fw_strobe_flash", { x: x + (Math.random() - 0.5) * 0.6, y: y + 0.65, z: z + (Math.random() - 0.5) * 0.6 }, [0.35, 0.94, 1.0]);
+      }
+      if (timer >= 82) {
+        system.clearRun(iv);
+        finish();
+      }
+    }
+  }, 1);
+  return true;
+}
+
+// 8. Vela Romana / Escupidor — 8 bolas luminosas cada 10 ticks (4.0s) desde la mano derecha
+function runVelaRomana9B(player) {
+  if (activeHandheldFx9B.size >= MAX_ACTIVE_HANDHELD_FX) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_HANDHELD_FX} §epirotecnias de mano activas.`);
+    return false;
+  }
+  const fxId = `hh_${nextFireworkSeq++}`;
+  activeHandheldFx9B.set(fxId, { startedAt: Date.now(), ttlMs: 8000 });
+  const colors = [
+    [1.0, 0.16, 0.22],
+    [0.14, 0.92, 0.36],
+    [1.0, 0.84, 0.20],
+    [0.20, 0.90, 1.0],
+    [0.98, 0.22, 0.78],
+  ];
+  let shots = 0;
+  const fireBall = () => {
+    if (!isValidPlayer(player)) return;
+    const dim = player.dimension;
+    const { origin, view } = getRightHandOrigin9B(player);
+    const rgb = colors[shots % colors.length];
+    playSoundAtLocation(dim, "fcx.fw.mortar_thump", origin, { volume: 0.72, pitch: fwPitch(1.22), maxDistance: 24 });
+    let x = origin.x, y = origin.y, z = origin.z;
+    let dist = 0;
+    const ivBall = system.runInterval(() => {
+      dist += 1.0;
+      const nx = x + view.x * 1.0;
+      const ny = y + view.y * 1.0;
+      const nz = z + view.z * 1.0;
+      if (isBlockSolid9B(dim, nx, ny, nz) || dist >= 18) {
+        const hit = { x, y, z };
+        playSoundAtLocation(dim, "fcx.fw.burst_crisp", hit, { volume: 0.75, pitch: fwPitch(1.25), maxDistance: 28 });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          spawnColoredParticle(dim, "fcx:fw_point_star", hit, rgb, { vx: Math.cos(a) * 2.2, vy: (Math.random() - 0.3) * 2.0, vz: Math.sin(a) * 2.2 });
+        }
+        system.clearRun(ivBall);
+        return;
+      }
+      x = nx; y = ny; z = nz;
+      spawnColoredParticle(dim, "fcx:fw_comet_trail", { x, y, z }, rgb);
+    }, 1);
+  };
+
+  fireBall();
+  shots = 1;
+  const iv = system.runInterval(() => {
+    if (!isValidPlayer(player) || shots >= 8) {
+      system.clearRun(iv);
+      activeHandheldFx9B.delete(fxId);
+      return;
+    }
+    fireBall();
+    shots++;
+    if (shots >= 8) {
+      system.clearRun(iv);
+      system.runTimeout(() => activeHandheldFx9B.delete(fxId), 15);
+    }
+  }, 10);
+  return true;
+}
+
+// 10. Chiflador de Varita — trayectoria ondulante rápida + silbido agudo + tronido a 20b
+function runChiflador9B(player) {
+  if (activeHandheldFx9B.size >= MAX_ACTIVE_HANDHELD_FX) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_HANDHELD_FX} §epirotecnias de mano activas.`);
+    return false;
+  }
+  const fxId = `hh_${nextFireworkSeq++}`;
+  activeHandheldFx9B.set(fxId, { startedAt: Date.now(), ttlMs: 4000 });
+  const dim = player.dimension;
+  const { origin, view } = getRightHandOrigin9B(player);
+  playSoundAtLocation(dim, "fcx.fw.whistle_rise", origin, { volume: 0.92, pitch: fwPitch(1.22), maxDistance: 44 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let step = 0;
+  const phaseOff = Math.random() * Math.PI * 2;
+
+  const iv = system.runInterval(() => {
+    step++;
+    const wobX = Math.sin(step * 0.65 + phaseOff) * 0.14;
+    const wobY = Math.cos(step * 0.55 + phaseOff) * 0.10;
+    const wobZ = Math.cos(step * 0.65 + phaseOff) * 0.14;
+    const nx = x + view.x * 1.15 + wobX;
+    const ny = y + view.y * 1.15 + wobY;
+    const nz = z + view.z * 1.15 + wobZ;
+    if (isBlockSolid9B(dim, nx, ny, nz) || step >= 18) {
+      const pos = { x, y, z };
+      playSoundAtLocation(dim, "fcx.fw.burst_crisp", pos, { volume: 1.0, pitch: fwPitch(1.3), maxDistance: 40 });
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        spawnColoredParticle(dim, "fcx:fw_point_star", pos, i % 2 === 0 ? [0.96, 0.98, 1.0] : [1.0, 0.86, 0.24], { vx: Math.cos(a) * 2.6, vy: (Math.random() - 0.2) * 2.2, vz: Math.sin(a) * 2.6 });
+      }
+      system.clearRun(iv);
+      activeHandheldFx9B.delete(fxId);
+      return;
+    }
+    x = nx; y = ny; z = nz;
+    spawnColoredParticle(dim, "fcx:fw_comet_trail", { x, y, z }, [0.92, 0.96, 1.0]);
+  }, 1);
+  return true;
+}
+
+// 11. Mortero de Mano Festivo — reutilizable, agachar cicla 6 diseños de Fase 9A
+function runMorteroMano9B(player, playerKey) {
+  const curIdx = handMortarModeByPlayer.get(playerKey) || 0;
+  if (player.isSneaking) {
+    const nextIdx = (curIdx + 1) % HAND_MORTAR_MODES.length;
+    handMortarModeByPlayer.set(playerKey, nextIdx);
+    const mode = HAND_MORTAR_MODES[nextIdx];
+    try { player.onScreenDisplay.setActionBar(`§6Mortero de Mano §7» Diseño: ${mode.label}`); } catch (e) {}
+    playSoundSafe(player, "random.click", { volume: 0.7, pitch: 1.3 });
+    return "cycled";
+  }
+
+  if (activeHandheldFx9B.size >= MAX_ACTIVE_HANDHELD_FX) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_HANDHELD_FX} §epirotecnias de mano activas.`);
+    return false;
+  }
+  if (!consumeAmmoForHandMortar(player)) {
+    player.sendMessage(`${PREFIX} §eNecesitas §f1x Pólvora §eo §f1x Cohete §een tu inventario para disparar el Mortero de Mano.`);
+    return false;
+  }
+
+  const mode = HAND_MORTAR_MODES[curIdx];
+  const dim = player.dimension;
+  const { origin, view } = getRightHandOrigin9B(player);
+  const facingYaw = Math.atan2(-view.x, view.z);
+  const fxId = `hh_${nextFireworkSeq++}`;
+  activeHandheldFx9B.set(fxId, { startedAt: Date.now(), ttlMs: 6000 });
+  playSoundAtLocation(dim, "fcx.fw.mortar_thump", origin, { volume: 1.0, pitch: fwPitch(0.95), maxDistance: 36 });
+
+  let x = origin.x, y = origin.y, z = origin.z;
+  let vx = view.x * 1.05, vy = Math.max(0.35, view.y * 1.05 + 0.32), vz = view.z * 1.05;
+  let step = 0;
+
+  const iv = system.runInterval(() => {
+    step++;
+    const nx = x + vx, ny = y + vy, nz = z + vz;
+    vy -= 0.042;
+    const hit = isBlockSolid9B(dim, nx, ny, nz);
+    const apex = step >= 10 && vy <= 0.02;
+    if (hit || apex || step >= 28) {
+      const burstLoc = { x, y, z };
+      burstFireworkDesign(dim, burstLoc, mode.design, mode.palette, facingYaw, 1.05);
+      system.clearRun(iv);
+      activeHandheldFx9B.delete(fxId);
+      return;
+    }
+    x = nx; y = ny; z = nz;
+    spawnColoredParticle(dim, "fcx:fw_comet_trail", { x, y, z }, getPaletteColors(mode.palette)[0]);
+  }, 1);
+  return true;
+}
+
+// 12. Volcán Pirotécnico 3D — mecha 1.5s + erupción progresiva 8.0s (2 -> 7b) + crackle final
+function runVolcanDorado9B(dimension, groundLoc) {
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, groundLoc, 0, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `gr9b_${nextFireworkSeq++}`;
+  activeGroundFx9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 14000 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 0.9, pitch: fwPitch(1.0), maxDistance: 24 });
+
+  let step = 0; // Cada 2 ticks: 0..14 mecha (1.5s), 15..95 erupción (8.0s)
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeGroundFx9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    step++;
+    const top = { x: groundLoc.x, y: groundLoc.y + 0.92, z: groundLoc.z };
+    if (step <= 15) {
+      if (step % 2 === 0) spawnColoredParticle(dimension, "fcx:fw_fountain_spark", top, [1.0, 0.82, 0.25], { vx: 0, vy: 1.5, vz: 0 });
+      return;
+    }
+    const p = Math.min(1.0, (step - 15) / 80.0);
+    const vyPower = 2.6 + p * 5.2;
+    const rgb = step % 3 === 0 ? [0.98, 0.98, 1.0] : [1.0, 0.84, 0.22];
+    spawnColoredParticle(dimension, "fcx:fw_fountain_spark", top, rgb, { vx: 0, vy: vyPower, vz: 0 });
+    if (p > 0.35) {
+      spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: top.x, y: top.y + p * 2.5, z: top.z }, [1.0, 0.68, 0.16], { vx: 0, vy: vyPower * 0.8, vz: 0 });
+    }
+    if (step === 16 || step === 40 || step === 66) {
+      playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", top, { volume: 0.92, pitch: fwPitch(0.95 + p * 0.2), maxDistance: 32 });
+    }
+    if (step >= 95) {
+      playSoundAtLocation(dimension, "fcx.fw.crackle_rain", { x: top.x, y: top.y + 4.0, z: top.z }, { volume: 1.2, pitch: fwPitch(1.05), maxDistance: 44 });
+      for (let k = 0; k < 6; k++) {
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", {
+          x: top.x + (Math.random() - 0.5) * 2.4,
+          y: top.y + 2.5 + Math.random() * 4.2,
+          z: top.z + (Math.random() - 0.5) * 2.4,
+        }, k % 2 === 0 ? [1.0, 0.88, 0.24] : [1.0, 0.98, 0.90]);
+      }
+      system.clearRun(iv);
+      finish();
+    }
+  }, 2);
+  return true;
+}
+
+// 13. Rehilete / Rueda de Santa Catarina 3D — gira 7.0s con espiral centrífuga multicolor
+function runRehilete9B(dimension, groundLoc, facingYaw) {
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, groundLoc, 1, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  safeTeleport9B(ent, groundLoc, facingYaw);
+
+  const id = `gr9b_${nextFireworkSeq++}`;
+  activeGroundFx9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 12000 });
+  playSoundAtLocation(dimension, "fcx.fw.buzz_spin", groundLoc, { volume: 0.95, pitch: fwPitch(0.96), maxDistance: 32 });
+  playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", groundLoc, { volume: 0.8, pitch: fwPitch(1.05), maxDistance: 30 });
+
+  let step = 0; // 70 steps * 2 ticks = 140 ticks (7.0s)
+  let angle = 0;
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeGroundFx9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    step++;
+    const p = step / 70.0;
+    angle += 0.45 + p * 0.85;
+    const hubY = groundLoc.y + 1.05;
+    const rgb = p < 0.33
+      ? [1.0, 0.84, 0.22]
+      : (p < 0.66 ? (step % 2 === 0 ? [1.0, 0.16, 0.22] : [0.14, 0.90, 0.36]) : (step % 2 === 0 ? [0.22, 0.72, 1.0] : [0.96, 0.22, 0.82]));
+
+    for (let arm = 0; arm < 2; arm++) {
+      const a = angle + arm * Math.PI;
+      const lx = Math.cos(a) * 0.55;
+      const ly = Math.sin(a) * 0.55;
+      const wOff = rotate2DPlaneToWorld(lx, ly, facingYaw, 0.0);
+      const tVel = rotate2DPlaneToWorld(-Math.sin(a) * 3.8, Math.cos(a) * 3.8, facingYaw, 0.0);
+      spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: groundLoc.x + wOff.x, y: hubY + wOff.y, z: groundLoc.z + wOff.z }, rgb, { vx: tVel.x, vy: tVel.y + 1.0, vz: tVel.z });
+    }
+    if (step === 22 || step === 46) {
+      playSoundAtLocation(dimension, "fcx.fw.buzz_spin", groundLoc, { volume: 0.92, pitch: fwPitch(1.06 + p * 0.2), maxDistance: 32 });
+      playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", groundLoc, { volume: 0.75, pitch: fwPitch(1.1), maxDistance: 30 });
+    }
+    if (step >= 70) {
+      system.clearRun(iv);
+      finish();
+    }
+  }, 2);
+  return true;
+}
+
+// 14. Metralleta / Ristra de 24 Tiros 3D — 4.5s recorriendo la cuerda + remate heavy_cannon
+function runMetralleta9B(dimension, groundLoc, facingYaw) {
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, groundLoc, 2, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+  safeTeleport9B(ent, groundLoc, facingYaw);
+
+  const id = `gr9b_${nextFireworkSeq++}`;
+  activeGroundFx9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 9000 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 0.8, pitch: fwPitch(1.15), maxDistance: 24 });
+
+  let shot = 0; // 24 tiros cada 3.5 ticks (~4.5s)
+  const fxSin = Math.sin(facingYaw);
+  const fxCos = Math.cos(facingYaw);
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeGroundFx9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    shot++;
+    const frac = (shot - 1) / 23.0;
+    const along = -0.8 + frac * 1.6;
+    const px = groundLoc.x + fxSin * along + (Math.random() - 0.5) * 0.25;
+    const py = groundLoc.y + 0.18;
+    const pz = groundLoc.z + fxCos * along + (Math.random() - 0.5) * 0.25;
+
+    if (shot <= 24) {
+      playSoundAtLocation(dimension, "fcx.fw.snap_pop", { x: px, y: py, z: pz }, { volume: 0.95, pitch: Number((0.88 + Math.random() * 0.42).toFixed(3)), maxDistance: 34 });
+      spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: px, y: py, z: pz }, [1.0, 0.22, 0.18], { vx: (Math.random() - 0.5) * 2.5, vy: 2.2, vz: (Math.random() - 0.5) * 2.5 });
+      if (shot % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_color_smoke", { x: px, y: py + 0.15, z: pz }, shot % 4 === 0 ? [0.85, 0.32, 0.30] : [0.76, 0.76, 0.80]);
+      }
+    }
+    if (shot >= 25) {
+      const endPos = { x: groundLoc.x + fxSin * 0.85, y: groundLoc.y + 0.3, z: groundLoc.z + fxCos * 0.85 };
+      playSoundAtLocation(dimension, "fcx.fw.heavy_cannon", endPos, { volume: 1.35, pitch: fwPitch(1.02), maxDistance: 48 });
+      spawnColoredParticle(dimension, "fcx:fw_strobe_flash", endPos, [1.0, 0.94, 0.78]);
+      spawnColoredParticle(dimension, "fcx:fw_shock_ring", endPos, [1.0, 0.45, 0.22]);
+      system.clearRun(iv);
+      finish();
+    }
+  }, 4);
+  return true;
+}
+
+// 15. Mortero Calibre Grueso 3D — mecha 2.0s + disparo heavy_cannon + sube 24b + mega-bomba doble capa
+function runTuboMortero9B(dimension, groundLoc, facingYaw) {
+  let ent = null;
+  try { ent = spawnFeriaProp(dimension, groundLoc, 3, true); } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `gr9b_${nextFireworkSeq++}`;
+  activeGroundFx9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 10000 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 0.95, pitch: fwPitch(0.95), maxDistance: 26 });
+
+  let step = 0;
+  let rocketY = groundLoc.y + 1.1;
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeGroundFx9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    step++;
+    if (step <= 20) {
+      // Mecha 2.0s (20 * 2 ticks)
+      if (step % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: groundLoc.x + 0.25, y: groundLoc.y + 0.35, z: groundLoc.z }, [1.0, 0.80, 0.22], { vx: 0.8, vy: 1.6, vz: 0 });
+      }
+      return;
+    }
+    if (step === 21) {
+      const muzzle = { x: groundLoc.x, y: groundLoc.y + 1.15, z: groundLoc.z };
+      playSoundAtLocation(dimension, "fcx.fw.heavy_cannon", muzzle, { volume: 1.4, pitch: fwPitch(0.92), maxDistance: 56 });
+      spawnColoredParticle(dimension, "fcx:fw_ground_mine", muzzle, [1.0, 0.86, 0.28]);
+      spawnColoredParticle(dimension, "fcx:fw_color_smoke", muzzle, [0.82, 0.82, 0.86]);
+    }
+    // Sube 24 bloques en 16 pasos (1.5b/paso)
+    const riseStep = step - 21;
+    rocketY = groundLoc.y + 1.1 + riseStep * 1.5;
+    spawnColoredParticle(dimension, "fcx:fw_comet_trail", { x: groundLoc.x, y: rocketY, z: groundLoc.z }, [1.0, 0.90, 0.32]);
+    if (riseStep >= 16) {
+      const apex = { x: groundLoc.x, y: rocketY, z: groundLoc.z };
+      playSoundAtLocation(dimension, "fcx.fw.boom_deep", apex, { volume: 1.65, pitch: fwPitch(0.9), maxDistance: 64 });
+      spawnColoredParticle(dimension, "fcx:fw_shock_ring", apex, [1.0, 0.96, 0.84]);
+      burstFireworkDesign(dimension, apex, "chrysanthemum", "RED_GOLD", facingYaw, 1.4);
+      system.runTimeout(() => {
+        burstFireworkDesign(dimension, apex, "willow", "GOLD_WHITE", facingYaw, 1.35);
+      }, 6);
+      system.clearRun(iv);
+      system.runTimeout(finish, 18);
+    }
+  }, 2);
+  return true;
+}
+
+// 16. Torito de Feria 3D — 16s de embestidas erráticas, chispas, buscapiés, empujón suave y gran final tricolor
+function runToritoFeria9B(dimension, groundLoc, playerName) {
+  let ent = null;
+  try {
+    ent = spawnFeriaProp(dimension, groundLoc, 4, false);
+    if (ent && Boolean(ent.isValid)) ent.nameTag = "§c§l¡Torito de Feria!";
+  } catch (e) { return false; }
+  if (!ent || !Boolean(ent.isValid)) return false;
+
+  const id = `torito_${nextFireworkSeq++}`;
+  activeToritos9B.set(id, { entityId: ent.id, startedAt: Date.now(), ttlMs: 24000 });
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 1.0, pitch: fwPitch(0.95), maxDistance: 36 });
+  try {
+    const audience = dimension.getPlayers({ location: groundLoc, maxDistance: 32 });
+    for (const p of audience) {
+      if (isValidPlayer(p)) p.sendMessage(`${PREFIX} §c§l¡Aguas! §f${playerName} §eencendió un §6§lTorito de Feria 3D§e.`);
+    }
+  } catch (e) {}
+
+  let x = groundLoc.x, y = groundLoc.y, z = groundLoc.z;
+  const anchorX = x, anchorZ = z;
+  let yaw = Math.random() * Math.PI * 2;
+  let step = 0; // cada 2 ticks: 1..20 mecha (2s), 21..160 carrera (14s), 161..180 final (2s)
+  let nextTurn = 28;
+  const triColors = FW_PALETTES.MEXICO_TRICOLOR;
+
+  const finish = () => {
+    try { if (ent && Boolean(ent.isValid)) ent.remove(); } catch (e) {}
+    activeToritos9B.delete(id);
+  };
+
+  const iv = system.runInterval(() => {
+    if (!ent || !Boolean(ent.isValid)) { system.clearRun(iv); finish(); return; }
+    step++;
+
+    if (step <= 20) {
+      // Mecha 2.0s
+      if (step % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x, y: y + 1.35, z }, [1.0, 0.84, 0.22], { vx: 0, vy: 2.0, vz: 0 });
+      }
+      if (step === 20) {
+        try { ent.triggerEvent("fcx:set_active"); } catch (e) {}
+        playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", { x, y, z }, { volume: 1.0, pitch: fwPitch(1.0), maxDistance: 36 });
+      }
+      return;
+    }
+
+    if (step <= 160) {
+      // Correteo y embestidas durante 14s (hacia jugadores cercanos o círculos erráticos)
+      if (step >= nextTurn) {
+        let aimed = false;
+        const distHome = Math.hypot(x - anchorX, z - anchorZ);
+        if (distHome > 9.0) {
+          yaw = Math.atan2(anchorX - x, anchorZ - z) + (Math.random() - 0.5) * 0.5;
+          aimed = true;
+        } else if (Math.random() < 0.45) {
+          try {
+            const near = dimension.getPlayers({ location: { x, y, z }, maxDistance: 10 });
+            if (near.length > 0) {
+              const t = near[Math.floor(Math.random() * near.length)];
+              if (isValidPlayer(t)) {
+                yaw = Math.atan2(t.location.x - x, t.location.z - z) + (Math.random() - 0.5) * 0.35;
+                aimed = true;
+              }
+            }
+          } catch (e) {}
+        }
+        if (!aimed) yaw += (Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 1.1);
+        nextTurn = step + 8 + Math.floor(Math.random() * 10);
+      }
+
+      const spd = 0.42;
+      const nx = x + Math.sin(yaw) * spd;
+      const nz = z + Math.cos(yaw) * spd;
+      const blocked = isBlockSolid9B(dimension, nx, y + 0.5, nz) || isBlockSolid9B(dimension, nx, y + 1.3, nz);
+      const hazard = isHazardBlock9B(dimension, nx, y - 0.4, nz) || isHazardBlock9B(dimension, nx, y + 0.2, nz);
+      const hasFloor = isBlockSolid9B(dimension, nx, y - 0.3, nz);
+      const hasStepDown = !hasFloor && isBlockSolid9B(dimension, nx, y - 1.3, nz) && !isHazardBlock9B(dimension, nx, y - 1.3, nz);
+      const canStepUp = blocked && !isBlockSolid9B(dimension, nx, y + 1.5, nz) && !isBlockSolid9B(dimension, nx, y + 2.3, nz) && !isHazardBlock9B(dimension, nx, y + 0.5, nz);
+
+      if (hazard || (!hasFloor && !hasStepDown && !canStepUp)) {
+        yaw += Math.PI * (0.75 + Math.random() * 0.5);
+      } else if (canStepUp) {
+        x = nx; z = nz; y = Math.floor(y + 0.5) + 1.02;
+      } else if (!blocked) {
+        x = nx; z = nz;
+        if (hasStepDown) y = Math.floor(y - 1.3) + 1.02;
+      } else {
+        yaw += Math.PI * (0.7 + Math.random() * 0.6);
+      }
+
+      // La cabeza del Torito mira a -Z en su geo, por eso sumamos PI al yaw visual
+      safeTeleport9B(ent, { x, y, z }, yaw + Math.PI);
+
+      // Chorros laterales de chispas doradas/tricolores desde el lomo
+      const sideX = Math.cos(yaw);
+      const sideZ = -Math.sin(yaw);
+      const col = step % 2 === 0 ? [1.0, 0.84, 0.22] : triColors[step % 3];
+      spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: x + sideX * 0.5, y: y + 1.25, z: z + sideZ * 0.5 }, col, { vx: sideX * 3.2, vy: 2.2, vz: sideZ * 3.2 });
+      spawnColoredParticle(dimension, "fcx:fw_fountain_spark", { x: x - sideX * 0.5, y: y + 1.25, z: z - sideZ * 0.5 }, col, { vx: -sideX * 3.2, vy: 2.2, vz: -sideZ * 3.2 });
+
+      if (step % 14 === 0) {
+        playSoundAtLocation(dimension, "fcx.fw.fountain_hiss", { x, y, z }, { volume: 0.9, pitch: fwPitch(1.04), maxDistance: 34 });
+      }
+      if (step % 9 === 0) {
+        const spLoc = { x: x + (Math.random() - 0.5) * 1.4, y: y + 0.3, z: z + (Math.random() - 0.5) * 1.4 };
+        playSoundAtLocation(dimension, "fcx.fw.snap_pop", spLoc, { volume: 0.9, pitch: fwPitch(1.1), maxDistance: 32 });
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", spLoc, [1.0, 0.55, 0.14]);
+      }
+      if (step % 5 === 0) {
+        const frontPos = { x: x + Math.sin(yaw) * 0.8, y: y + 0.6, z: z + Math.cos(yaw) * 0.8 };
+        applyCosmeticNudge9B(dimension, frontPos, 2.2, 0.48, 0.26);
+      }
+      return;
+    }
+
+    // Segundo 14 (step 161): se detiene, brama y dispara ráfaga tricolor final al cielo
+    if (step === 161) {
+      try { ent.triggerEvent("fcx:set_idle"); } catch (e) {}
+      playSoundAtLocation(dimension, "fcx.fw.heavy_cannon", { x, y: y + 1.0, z }, { volume: 1.45, pitch: fwPitch(0.88), maxDistance: 56 });
+      spawnColoredParticle(dimension, "fcx:fw_shock_ring", { x, y: y + 1.1, z }, [1.0, 0.88, 0.30]);
+      const skyPos = { x, y: y + 14.0, z };
+      system.runTimeout(() => {
+        burstFireworkDesign(dimension, skyPos, "tricolor_finale", "MEXICO_TRICOLOR", yaw, 1.35);
+        playSoundAtLocation(dimension, "fcx.fw.crackle_rain", skyPos, { volume: 1.3, pitch: fwPitch(1.0), maxDistance: 56 });
+      }, 10);
+    }
+
+    if (step >= 180) {
+      system.clearRun(iv);
+      finish();
+    }
+  }, 2);
+  return true;
+}
+
+const FERIA_9B_COOLDOWNS_MS = {
+  [ITEM_BRUJITA]: 250,
+  [ITEM_HUEVO_CODORNIZ]: 800,
+  [ITEM_BOMBA_HUMO]: 2000,
+  [ITEM_BUSCAPIES]: 1500,
+  [ITEM_PALOMA_R15]: 3000,
+  [ITEM_ABEJITA]: 1200,
+  [ITEM_FLASH_STROBE]: 2500,
+  [ITEM_VELA_ROMANA]: 5000,
+  [ITEM_CHIFLADOR]: 700,
+  [ITEM_MORTERO_MANO]: 4500,
+  [ITEM_VOLCAN_DORADO]: 4000,
+  [ITEM_REHILETE]: 4000,
+  [ITEM_METRALLETA]: 4500,
+  [ITEM_TUBO_MORTERO]: 5000,
+  [ITEM_TORITO_FERIA]: 20000,
+};
+
+function handleFeria9BItemUse(player, item) {
+  const typeId = item.typeId;
+  const playerKey = String(player.id || player.name).toLowerCase();
+  const cdKey = `${playerKey}:${typeId}`;
+  const now = Date.now();
+
+  // Mortero de Mano: agachar solo cicla modo (sin cooldown ni consumo)
+  if (typeId === ITEM_MORTERO_MANO && player.isSneaking) {
+    runMorteroMano9B(player, playerKey);
+    return;
+  }
+
+  const cdUntil = feriaCooldowns9B.get(cdKey) || 0;
+  if (now < cdUntil) {
+    const rem = Math.max(1, Math.ceil((cdUntil - now) / 1000));
+    if (typeId !== ITEM_BRUJITA) {
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de usar esta pirotecnia de nuevo.`);
+    }
+    return;
+  }
+
+  cleanupStaleFireworks();
+  const isThrowable = (
+    typeId === ITEM_BRUJITA || typeId === ITEM_HUEVO_CODORNIZ || typeId === ITEM_BOMBA_HUMO ||
+    typeId === ITEM_BUSCAPIES || typeId === ITEM_PALOMA_R15 || typeId === ITEM_ABEJITA || typeId === ITEM_FLASH_STROBE
+  );
+  const isGround = (
+    typeId === ITEM_VOLCAN_DORADO || typeId === ITEM_REHILETE || typeId === ITEM_METRALLETA || typeId === ITEM_TUBO_MORTERO
+  );
+  const isTorito = typeId === ITEM_TORITO_FERIA;
+
+  if (isThrowable && activeThrowables9B.size >= MAX_ACTIVE_THROWABLES_9B) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_THROWABLES_9B} §earrojadizos activos. Espera un segundo.`);
+    return;
+  }
+  if (isGround && activeGroundFx9B.size >= MAX_ACTIVE_GROUND_FX_9B) {
+    player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_GROUND_FX_9B} §epirotecnias de piso 3D activas.`);
+    return;
+  }
+  if (isTorito && activeToritos9B.size >= MAX_ACTIVE_TORITOS) {
+    player.sendMessage(`${PREFIX} §eYa hay un §cTorito de Feria §ecorriendo. Espera a que termine su show.`);
+    return;
+  }
+
+  // Mortero de mano es reutilizable (no se consume a sí mismo)
+  if (typeId === ITEM_MORTERO_MANO) {
+    const ok = runMorteroMano9B(player, playerKey);
+    if (ok === true) feriaCooldowns9B.set(cdKey, now + FERIA_9B_COOLDOWNS_MS[typeId]);
+    return;
+  }
+
+  // Consumo atómico con rollback para todos los demás ítems 9B
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  const slot = player.selectedSlotIndex;
+  const held = inv?.getItem(slot);
+  if (!inv || !held || held.typeId !== typeId) return;
+
+  const prevAmount = held.amount;
+  if (held.amount > 1) {
+    held.amount -= 1;
+    inv.setItem(slot, held);
+  } else {
+    inv.setItem(slot, undefined);
+  }
+
+  let started = false;
+  try {
+    if (typeId === ITEM_BRUJITA) started = runBrujita9B(player);
+    else if (typeId === ITEM_HUEVO_CODORNIZ) started = runHuevoCodorniz9B(player);
+    else if (typeId === ITEM_BOMBA_HUMO) started = runBombaHumo9B(player);
+    else if (typeId === ITEM_BUSCAPIES) started = runBuscapies9B(player);
+    else if (typeId === ITEM_PALOMA_R15) started = runPalomaR159B(player);
+    else if (typeId === ITEM_ABEJITA) started = runAbejita9B(player);
+    else if (typeId === ITEM_FLASH_STROBE) started = runFlashStrobe9B(player);
+    else if (typeId === ITEM_VELA_ROMANA) started = runVelaRomana9B(player);
+    else if (typeId === ITEM_CHIFLADOR) started = runChiflador9B(player);
+    else {
+      const groundLoc = getFireworkGroundLocation(player);
+      const v = player.getViewDirection();
+      const facingYaw = Math.atan2(-v.x, v.z);
+      if (typeId === ITEM_VOLCAN_DORADO) started = runVolcanDorado9B(player.dimension, groundLoc);
+      else if (typeId === ITEM_REHILETE) started = runRehilete9B(player.dimension, groundLoc, facingYaw);
+      else if (typeId === ITEM_METRALLETA) started = runMetralleta9B(player.dimension, groundLoc, facingYaw);
+      else if (typeId === ITEM_TUBO_MORTERO) started = runTuboMortero9B(player.dimension, groundLoc, facingYaw);
+      else if (typeId === ITEM_TORITO_FERIA) started = runToritoFeria9B(player.dimension, groundLoc, player.name);
+    }
+  } catch (e) {
+    started = false;
+  }
+
+  if (!started) {
+    try { inv.setItem(slot, new ItemStack(typeId, prevAmount)); } catch (e) {}
+    return;
+  }
+  feriaCooldowns9B.set(cdKey, now + (FERIA_9B_COOLDOWNS_MS[typeId] || 1500));
+}
+
 function handleFireworkItemUse(player, item) {
   const playerKey = String(player.id || player.name).toLowerCase();
   const typeId = item.typeId;
@@ -3449,6 +4860,11 @@ world.afterEvents.itemUse.subscribe((event) => {
 
     if (item.typeId === ITEM_PINATA) {
       spawnPinataFromItem(player);
+      return;
+    }
+
+    if (FERIA_9B_ITEM_IDS.has(item.typeId)) {
+      handleFeria9BItemUse(player, item);
       return;
     }
 
@@ -5405,6 +6821,7 @@ function openChristmasAdminMenu(player) {
     .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
     .button("§bKit Fase 8C (6 Bloques + 5 Ítems)\n§7Chimenea, Trineo, Buzón, Campana, Varita...")
     .button("§6Kit 4 Baterías Pirotécnicas\n§7Chica (9), Mediana (25), Grande (49), Suprema (80)")
+    .button("§c§lKit Gran Feria 9B (16 Pirotecnias)\n§7Arrojadizos, de Mano, Piso 3D y Torito de Feria")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button("§dProbar Bienvenida + Música Navideña\n§7Previsualiza título, banner y canción")
     .button("§bProbar Ráfaga de Nieve aquí\n§7Dispara partículas de nieve al instante")
@@ -5465,18 +6882,37 @@ function openChristmasAdminMenu(player) {
       player.sendMessage(`${PREFIX} §aRecibiste el §6Kit 4 Baterías Pirotécnicas §a(Chica, Mediana, Grande y Suprema).`);
       playChristmasJingle(player, "gift");
     } else if (idx === 6) {
-      openAdminGiveForm(player);
+      giveItemSafe(player, ITEM_BRUJITA, 16);
+      giveItemSafe(player, ITEM_HUEVO_CODORNIZ, 4);
+      giveItemSafe(player, ITEM_BOMBA_HUMO, 4);
+      giveItemSafe(player, ITEM_BUSCAPIES, 4);
+      giveItemSafe(player, ITEM_PALOMA_R15, 4);
+      giveItemSafe(player, ITEM_ABEJITA, 4);
+      giveItemSafe(player, ITEM_FLASH_STROBE, 4);
+      giveItemSafe(player, ITEM_VELA_ROMANA, 2);
+      giveItemSafe(player, ITEM_LUZ_BENGALA, 4);
+      giveItemSafe(player, ITEM_CHIFLADOR, 4);
+      giveItemSafe(player, ITEM_MORTERO_MANO, 1);
+      giveItemSafe(player, ITEM_VOLCAN_DORADO, 2);
+      giveItemSafe(player, ITEM_REHILETE, 2);
+      giveItemSafe(player, ITEM_METRALLETA, 2);
+      giveItemSafe(player, ITEM_TUBO_MORTERO, 2);
+      giveItemSafe(player, ITEM_TORITO_FERIA, 1);
+      player.sendMessage(`${PREFIX} §aRecibiste el §c§lKit Gran Feria 9B §a(las 16 pirotecnias mexicanas 3D + Torito).`);
+      playChristmasJingle(player, "gift");
     } else if (idx === 7) {
-      showChristmasWelcome(player, true);
+      openAdminGiveForm(player);
     } else if (idx === 8) {
+      showChristmasWelcome(player, true);
+    } else if (idx === 9) {
       spawnSnowTestBurst(player);
       player.sendMessage(`${PREFIX} §bRáfaga de nieve de prueba disparada frente a ti.`);
-    } else if (idx === 9) {
+    } else if (idx === 10) {
       const nextEnabled = !cfg.autoEnabled;
       setAirdropConfig({ autoEnabled: nextEnabled });
       player.sendMessage(`${PREFIX} §eAirdrops automáticos: ${nextEnabled ? "§aACTIVADOS" : "§cPAUSADOS"}§e.`);
       openChristmasAdminMenu(player);
-    } else if (idx === 10) {
+    } else if (idx === 11) {
       const nextBossEnabled = !bossCfg.autoEnabled;
       setBossConfig({ autoEnabled: nextBossEnabled });
       player.sendMessage(`${PREFIX} §bRotación automática de Jefes: ${nextBossEnabled ? "§aACTIVADA" : "§cPAUSADA"}§b.`);

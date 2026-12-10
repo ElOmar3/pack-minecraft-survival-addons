@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:bomba_humo",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_bomba_humo",
+      "minecraft:max_stack_size": 16,
+      "minecraft:display_name": {
+        "value": "Bomba de Humo de Colores"
+      }
+    }
+  }
+}
