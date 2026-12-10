@@ -1,176 +1,327 @@
-# 🎮 Paquete Completo de Addons para Minecraft Bedrock Dedicated Server (BDS 1.26.x)
+<div align="center">
 
-Este repositorio contiene la suite completa de **27 Behavior Packs + 1 Resource Pack** actualizada, optimizada y normalizada al **español neutro / mexicano** para servidores dedicados de Minecraft Bedrock (**BDS 1.26.x**, `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0`) con persistencia mediante **Puente SQLite V3** en modo WAL.
+# Pack de Addons Survival para Minecraft BDS (`1.26.x`)
 
-Incluye sistemas avanzados de economía, protección con partículas y banderas, comercio mixto anti-estafas, trabajos con habilidades pasivas, misiones cooperativas, clanes con niveles, tienda con precios dinámicos flotantes, racha de 30 días de recompensas, escalafón de supervivencia con rangos, anticheat con congelamiento estricto y un **Evento de Navidad modular y reversible** con modelos 3D y texturas festivas para todos los mobs vanilla.
+**Ecosistema survival modular, interconectado y 100% en español compuesto por 27 Behavior Packs + 1 Resource Pack, con persistencia externa SQLite V3 y cero toggles experimentales.**
 
----
+[![BDS 1.26.x](https://img.shields.io/badge/BDS-1.26.x%20(1.26.60%2B)-2ea44f?style=for-the-badge&logo=minecraft&logoColor=white)](#instalacion)
+[![Script API 2.11.0](https://img.shields.io/badge/Script%20API-%40minecraft%2Fserver%202.11.0-0969da?style=for-the-badge)](AGENTS.md)
+[![Addons](https://img.shields.io/badge/Suite-27%20Behavior%20Packs%20%2B%201%20RP-8250df?style=for-the-badge)](#los-27-addons)
+[![SQLite V3](https://img.shields.io/badge/Persistencia-SQLite%20V3%20(WAL)-bf8700?style=for-the-badge&logo=sqlite&logoColor=white)](#arquitectura-sqlite)
+[![Cero Experimentales](https://img.shields.io/badge/Experimentales-0%20Toggles-1a7f37?style=for-the-badge)](#pilares-del-ecosistema)
+[![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-6e7781?style=for-the-badge)](LICENSE)
 
-## 🎄 Edición / Evento de Navidad (Modular y Reversible)
+[Pilares del Ecosistema](#pilares-del-ecosistema) · [Cómo se Conectan](#como-se-conectan) · [Los 27 Addons](#los-27-addons) · [Arquitectura SQLite](#arquitectura-sqlite) · [Módulo Estacional](#modulo-estacional) · [Instalación](#instalacion) · [Herramientas](#herramientas)
 
-La suite incluye una actualización estacional completa sin toggles experimentales, diseñada para funcionar en survival 24/7 sin alterar la economía principal:
-
-- **Accesorios 3D Reales + Atmósfera Invernal (`resource_packs/christmas_event_rp`, v1.1.0):** **accesorios 3D reales en 62 mobs vanilla** (35 Gorros de Santa 3D, 5 Moños de Regalo 3D, 21 Cuernos de Reno + Nariz Roja 3D incluyendo conejos, lobos, zorros, caballos y ganado, más sombrero festivo de bruja) mediante overlay independiente que conserva 100% de las animaciones y skins vanilla limpias sin parches 2D rotos, 4 cofres festivos y **atmósfera invernal del mundo** (faroles festivos, pastel navideño con acebo, hojas de abeto escarchadas, copos de nieve definidos y luna llena con halo invernal), todo empaquetado en **~1.23 MB** para descarga rápida en dispositivos móviles.
-- **5 Bloques Decorativos 3D Colocables e Iluminados + Crafteos (sin experimentales):** **Árbol de Navidad 3D** (`fcx:christmas_tree`, luz 10), **Luces Navideñas 3D** (`fcx:christmas_lights`, luz 13), **Corona Navideña 3D** (`fcx:christmas_wreath`, luz 4), **Bota Navideña 3D** (`fcx:christmas_stocking`) y **Regalo Decorativo 3D** (`fcx:gift_decor_block`, luz 2), rotables en 4 direcciones, crafteables en mesa de trabajo y disponibles en la categoría **Navidad** de `/s:tienda` y en la Tienda de Bastones.
-- **Modelos 3D, Mini-Jefe e Ítems Custom (sin experimentales):** **Mini-Jefe 3D "Rey de la Escarcha"** (`fcx:frost_golem_boss`, 450 HP con barra de jefe, ataques de escarcha y fase enraged), **Gorro de Santa 3D** equipable (`fcx:santa_hat`), **Caja de Regalo 3D** en 3 variantes (`fcx:christmas_gift`), **NPC Santa Claus 3D** (`fcx:santa_npc`), **Bastón de Caramelo** (`fcx:candy_cane`) y **Galleta Navideña** (`fcx:christmas_cookie`).
-- **Sistemas de Temporada (`behavior_packs/christmas_event_addon`):**
-  - Hub gráfico en `/s:navidad` (también accesible interactuando con `fcx:santa_npc`).
-  - **Calendario de Adviento (24 días)** con recompensas progresivas persistidas en SQLite.
-  - **Mini-Jefe Comunitario "Rey de la Escarcha"** (invocable o automático cada 180 min) con recompensas por participación, bono MVP y podio Top 3.
-  - **Sistema Social "Amigo Secreto / Buzón"** para envolver y enviar ítems con dedicatoria (o anónimos) con blindaje anti-dupeo y persistencia SQLite.
-  - **Airdrops de Santa 3D** automáticos y manuales con reclamo atómico, **Jingles Navideños** (`note.bell`/`note.chime`) y **Nieve Ambiental de 3 niveles** (`OFF` / `Eventos` / `Nevada Global`).
-  - **Tienda de Bastones** con economía aislada (`candy_canes`, separada de `money`) y **Cofre/Llave Navideña anti-dupe** integrada con `crates_addon`.
-- **100% Reversible al terminar la temporada:** basta cambiar `CHRISTMAS_EVENT_ENABLED = false` en los 5 hooks (`core_commands_addon`, `home_spawn_addon`, `crates_addon`, `lag_cleaner_addon`, `shop_addon`) y retirar `christmas_event_addon` / `christmas_event_rp` de `world_config/` sin afectar el resto del servidor. Consulta el detalle técnico en [AGENTS.md](AGENTS.md).
+</div>
 
 ---
 
-## 📚 Documentación y Guías Disponibles
-
-- 📖 **[Guía Detallada de Addons (GUIA_DETALLADA_ADDONS.md)](GUIA_DETALLADA_ADDONS.md):** Explicación a fondo de cada addon: qué es, para qué sirve, cómo funciona por dentro, eventos, fórmulas y comandos.
-- 🔑 **[Guía de Administración Segura y Enrolamiento con Token (docs/GUIA_ADMINISTRACION_Y_ROLES.md)](docs/GUIA_ADMINISTRACION_Y_ROLES.md):** Manual de seguridad para administradores: cómo generar tu token único, enrolarte como OWNER en el servidor, jerarquía de roles y límites automáticos contra abusos de staff.
-- 📜 **[Guía Maestra de Jugadores y Comandos (GUIA_JUGADORES.md)](GUIA_JUGADORES.md):** Manual para jugadores con tabla completa de comandos en español, guía de bienvenida (30m de inmunidad PvP, RTP) y mecánicas de supervivencia.
-- 🛡️ **[Sistema de Persistencia SQLite V3 (docs/SISTEMA_PERSISTENCIA_SQLITE.md)](docs/SISTEMA_PERSISTENCIA_SQLITE.md):** Arquitectura técnica del puente SQLite en modo WAL, prevención de corrupción de LevelDB, respaldos automáticos y guía de restauración.
-- 🤖 **[Guía Técnica para Contribuidores y Agentes de IA (AGENTS.md)](AGENTS.md):** Contratos inter-addon, reglas obligatorias de `@minecraft/server` `2.11.0`, seguridad, TPS y control de temporada navideña.
+Esta suite convierte un servidor dedicado vanilla de **Minecraft Bedrock Dedicated Server (`BDS 1.26.x`)** en un **servidor survival multijugador listo para producción 24/7**, usando `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. En lugar de depender de scripts aislados o propiedades dinámicas propensas a corrupción, todos los módulos comparten contratos económicos, seguridad por capas y un demonio externo en Node.js con **SQLite en modo WAL**.
 
 ---
 
-## 📦 Estructura del Proyecto
+<a id="pilares-del-ecosistema"></a>
+## Los 6 Pilares del Ecosistema
 
-| Carpeta / Archivo | Descripción |
-|---|---|
-| `behavior_packs/` | Código fuente modular de los 27 Behavior Packs en JavaScript moderno (ES Modules). |
-| `resource_packs/` | Resource Pack oficial (`christmas_event_rp` v1.11.0) con accesorios 3D en 62 mobs, 15 bloques 3D (Buzón interactivo), **Puesto 3D de Pirotecnia «Don Cohete»** (`fcx:pirotecnia_stall`), **Gran Feria Pirotécnica 9B** (16 pirotecnias 3D + Torito + 20 SFX OGG), **5 baterías pirotécnicas 3D (100 a 1,000 tiros + 24 diseños gigantes + 24+ paletas)**, 5 juguetes interactivos, Piñata 7 Picos, 3 jefes 2.0 (+6 VFX), pirotecnia 2.0 (3 castillos), comidas de posada y traducciones. |
-| `mcpacks/` | Paquetes compilados en formato `.mcpack` (Behavior Packs y Resource Packs) listos para despliegue. |
-| `bridge/` | Demonio supervisor en Node.js y motor de persistencia SQLite V3 con modo WAL. |
-| `world_config/` | Archivos `world_behavior_packs.json` y `world_resource_packs.json` con el orden exacto de carga. |
-| `tools/` | Utilidades de empaquetado (`build-mcpacks.js`), sincronización SQLite (`sync-shared.js`), pruebas y generadores reproducibles de assets navideños. |
-| `sources/` | Traducción y localización `es_MX.lang`. |
-| `manifest_addons.json` | Registro de UUIDs, versiones y dependencias de los 27 Behavior Packs y 1 Resource Pack. |
-| `install.sh` | Script instalador automatizado para servidores Linux / VPS (despliega `behavior_packs/`, `resource_packs/` y ambos archivos `world_*_packs.json`). |
-| `start-server.sh` | Lanzador supervisado para Linux / VPS con protección SQLite activa. |
-| `start-server.bat` | Lanzador supervisado para Windows con protección SQLite activa. |
-| `AGENTS.md` | Guía técnica de arquitectura, reglas de código y mantenimiento del repositorio. |
-| `GUIA_DETALLADA_ADDONS.md` | Documentación técnica exhaustiva de los addons de la suite. |
-| `GUIA_JUGADORES.md` | Guía detallada para la comunidad y jugadores del servidor. |
-
----
-
-## 🧩 Los 27 Behavior Packs + 1 Resource Pack Incluidos
-
-1. **`core_commands_addon`**: Menú gráfico interactivo (`/s:menu`), buscador integrado de comandos, guías y utilidades base.
-2. **`currency_addon`**: Economía monetaria central, transferencias (`/s:pagar`), banco (`/s:banco`) y pagos directos por picar menas naturales.
-3. **`home_spawn_addon`**: Hasta 5 hogares personales (`/s:guardarcasa`, `/s:casa`), spawn central (`/s:aparicion`), TPA y tumbas seguras (`/s:tumbatp`).
-4. **`protection_addon`**: Reclamo de parcelas (`/s:proteger`), visualización de límites con partículas esmeralda (`/s:zona bordes`) y banderas configurables de PvP, monstruos, explosiones y puertas (`/s:zona banderas`).
-5. **`trade_addon`**: Intercambio seguro cara a cara con soporte mixto (objetos + dinero en una sola oferta) y cuenta regresiva de 3 segundos anti-estafas.
-6. **`auction_house_addon`**: Mercado global de subastas (`/s:subastas`, `/s:vender`) con catálogo en español y protección anti-sniper (+60s por interacción al expirar).
-7. **`shop_addon`**: Tienda oficial (`/s:tienda`) con precios dinámicos flotantes que protegen la economía contra la venta masiva de granjas AFK.
-8. **`jobs_addon`**: Empleos con pasivas en el mundo (Leñador Treecapitator de hasta 16 troncos, Granjero auto-replantado y Minero duplicador de menas) más cuotas diarias de $1,000 extra.
-9. **`quests_addon`**: Misiones secundarias (`/s:misiones`) con meta comunitaria: 30 misiones globales activan un Booster Global de Trabajos (+50% ganancia por 30m).
-10. **`ranks_addon`**: Escalafón de supervivencia (`/s:rankup`): 5 rangos progresivos (Recluta, Explorador, Veterano, Héroe y Leyenda) por tiempo jugado y dinero, con prefijo visible en el chat.
-11. **`rewards_addon`**: Racha de 30 días de conexión continua (`/s:recompensas`) con jackpot acumulado de dinero, lingotes de Netherite y llaves.
-12. **`clans_addon`**: Clanes comunitarios (`/s:clan crear`), niveles de clan (1 al 5) para expandir capacidad hasta 24 miembros, banco de clan y fuego amigo permanentemente bloqueado.
-13. **`newbie_addon`**: Inmunidad PvP de 30 minutos al ingresar por primera vez (`/s:pvp`), tutorial guiado en actionbar y teletransporte seguro aleatorio (`/s:rtp`).
-14. **`horde_event_addon`**: Invasión adaptativa (`/s:iniciarhorda`): escala vida y hostiles según los jugadores conectados (+12%), mini-jefes (Titán Zombi y Señor del Apocalipsis) y tabla de líderes para el Top 3.
-15. **`casino_addon`**: Minijuegos de azar (`/s:casino`): Cara o Cruz (probabilidades 50/50, pago 2x), Blackjack 21 (pago 2.5x por 21 natural), Ruleta y Tragamonedas.
-16. **`crates_addon`**: Cajas de recompensas misteriosas con llaves únicas anti-dupe (`/s:cajas`), incluyendo cofre y llave de temporada navideña.
-17. **`warps_addon`**: Puntos de teletransporte públicos (`/s:destinos`).
-18. **`server_boosters_addon`**: Potenciadores de economía y minería globales temporales (`/s:potenciadores`).
-19. **`mining_fever_addon`**: Evento de fiebre minera con multiplicadores al picar en cavernas.
-20. **`blood_moon_addon`**: Evento de Luna de Sangre con dificultad extrema y botines exclusivos.
-21. **`camera_follower_addon`**: Cinemáticas y cámara espectadora (`/s:camara`).
-22. **`anticheat_addon`**: Detección de combate, velocidad y vuelo en tiempo real; alerta automática al Staff ante sospechas $\ge 80\%$.
-23. **`antidupe_addon`**: Protección activa contra bugs de clonación de objetos y desincronización de paquetes.
-24. **`fcx_limited_admin`**: Sistema seguro de moderación con congelamiento total (`/s:congelar`), silenciamiento y veto.
-25. **`block_audit_addon`**: Registro histórico de colocación y rotura de bloques (`/s:varaauditoria`).
-26. **`lag_cleaner_addon`**: Limpieza periódica y manual de ítems en el suelo (`/s:limpiar`).
-27. **`christmas_event_addon`**: Evento estacional de Navidad (`/s:navidad`, v1.11.0): Calendario de Adviento de 24 días, **Puesto 3D de Pirotecnia «El Puesto de Don Cohete» (`fcx:pirotecnia_stall`)** para el Spawn con NPC artesanal animado, catálogo directo de las 27 pirotecnias con pago dual atómico (Bastones o Dinero `$`), **4 Combos de Fiesta (-15% ahorro)**, ambiente nocturno TPS-safe y controles Admin 100% reversibles (colocar/girar/retirar con limpieza de luz invisible), **3 Jefes Navideños 2.0 en rotación** ("Rey de la Escarcha" 750 HP, "Krampus Navideño" 680 HP y "Coloso de Nieve" 850 HP) con 3 fases, escalado grupal, mecánica anti-camper y habilidades telegrafiadas con partículas custom, **15 bloques decorativos 3D** (incluyendo Chimenea, Trineo, **Buzón de Santa interactivo**, Mesa de Posada, Esfera de Nieve y Estrella de Belén), **Gran Feria Pirotécnica Mexicana (16 pirotecnias físicas 3D + Torito de Feria 3D + 20 SFX OGG custom)**, **5 Baterías Pirotécnicas 3D por Niveles** (Chica 100 tiros, Mediana 200, Grande 300, Suprema 500 y la exclusiva **Batería Imperial de 1,000 tiros** en 8 actos con anuncio épico y **Motor de 24 Diseños Gigantes + 10 patrones + 24+ paletas camaleón**), **5 juguetes interactivos** (Campana musical, Bola Escarchada, Cañón de Confeti, Varita de Nieve y Cajita Musical con 3 villancicos), Piñata Mexicana de 7 Picos, 6 comidas de Posada Mexicana, Pirotecnia Mexicana 2.0 no destructiva (arrojadizos + 3 castillos 3D), **Bienvenida Navideña unificada de «Laniatek Server's» con música navideña**, sistema social "Amigo Secreto / Buzón", economía aislada `candy_canes`, nevada global opcional y Airdrops 3D de Santa.
-
-### 🎨 Resource Pack Incluido
-- **`christmas_event_rp`** (`resource_packs/christmas_event_rp`, v1.11.0): Pack visual de temporada (~1.70 MB) con accesorios 3D reales en 62 mobs vanilla (incluyendo variantes climáticas 1.26 de `chicken` y `cow`), 4 cofres festivos, 15 bloques decorativos 3D colocables, atmósfera invernal del mundo, modelos 3D propios (`fcx:pirotecnia_stall`, `fcx:frost_golem_boss`, `fcx:krampus_boss`, `fcx:snow_colossus_boss`, `fcx:santa_hat`, `fcx:christmas_gift`, `fcx:santa_npc`, `fcx:firework_prop` en 6 variantes, `fcx:firework_cake` en 5 niveles incl. Imperial 1,000, `fcx:firework_feria_prop` en 11 variantes con Torito de Feria 3D y `fcx:pinata_estrella`), 29 partículas custom `.particle.json` (10 de pirotecnia + 12 dinámicas emisivas con `MolangVariableMap` + 6 de Jefes 2.0 + `fcx:confetti_burst`), **20 SFX custom OGG Vorbis** (`sounds/fcx/fw/*.ogg`), 43 ítems pixel-art (`16x16`) y traducciones (`es_MX`, `es_ES`, `en_US`).
-
----
-
-## ⚡ Comandos Rápidos del Servidor
-
-| Acción | Comando Principal (Español MX) | Alias en Segundo Plano |
+| Pilar | Qué resuelve en un servidor survival real | Módulos protagonistas |
 |---|---|---|
-| **Menú Principal** | `/s:menu` | `/s:hub` |
-| **Evento de Navidad** | `/s:navidad` | Botón en `/s:menu` / NPC Santa |
-| **Ayuda General** | `/s:ayuda` | `/s:help` |
-| **Guías Visuales** | `/s:guias` | `/s:guides` |
-| **Ir a Base** | `/s:casa [1-5]` | `/s:home [1-5]` |
-| **Guardar Base** | `/s:guardarcasa [1-5]` | `/s:sethome [1-5]` |
-| **Spawn Central** | `/s:aparicion` | `/s:spawn` |
-| **Destinos Públicos**| `/s:destinos` | `/s:warps` |
-| **Pedir Teletransporte**| `/s:pedirtp <jugador>` | `/s:tpa <jugador>` |
-| **Aceptar TP** | `/s:tpaaceptar` | `/s:tpaccept` |
-| **Teletransporte Salvaje**| `/s:rtp` | `/s:wild` |
-| **Ver Saldo** | `/s:dinero` / `/s:saldo` | `/s:money`, `/s:bal` |
-| **Pagar Monedas** | `/s:pagar <jugador> <monto>` | `/s:pay` |
-| **Tienda Oficial** | `/s:tienda` | `/s:shop` |
-| **Banco General** | `/s:banco` | `/s:bank` |
-| **Casa de Subastas**| `/s:subastas` | `/s:ah` |
-| **Vender en Mano** | `/s:vender <precio>` | `/s:subastar` |
-| **Comerciar Seguro**| `/s:comerciar <jugador>` | `/s:trade` |
-| **Proteger Terreno**| `/s:proteger <nombre>` | `/s:claim` |
-| **Bordes de Terreno**| `/s:zona bordes` | `/s:claim borders` |
-| **Banderas de Terreno**| `/s:zona banderas` | `/s:claim flags` |
-| **Trabajos** | `/s:trabajos` | `/s:jobs` |
-| **Misiones** | `/s:misiones` | `/s:quests` |
-| **Ascender Rango** | `/s:rankup` / `/s:ascender` | `/s:rango` |
-| **Racha Diaria** | `/s:recompensas` | `/s:rewards` |
-| **Clanes** | `/s:clan crear <nombre>` | `/s:clan create` |
-| **Nivel de Clan** | `/s:clan nivel` / `/s:clan mejorar` | `/s:clan upgrade` |
-| **Duelo 1v1** | `/s:duelo <jugador>` | `/s:duel` |
-| **Inmunidad Novato**| `/s:pvp [activar]` | `/s:pvp on` |
-| **Casino** | `/s:casino` | `/s:gamble` |
-| **Congelar Sospechoso**| `/s:congelar <jugador>` | `/s:freeze` |
-
-*Para la lista completa de comandos y explicaciones detalladas, consulta [GUIA_JUGADORES.md](GUIA_JUGADORES.md).*
+| **1. Economía Viva y Anti-Inflación** | Emisión diaria acotada (`reserveEmission()`), banco con intereses, tienda oficial con **precios dinámicos flotantes** hasta piso del **60%** contra granjas AFK, subastas globales con **anti-sniper (+60s)** e intercambio mixto cara a cara con cuenta regresiva de **3s**. | `currency_addon`, `shop_addon`, `auction_house_addon`, `trade_addon` |
+| **2. Progresión, Empleos y Comunidad** | Oficios con pasivas reales en el mundo (**Treecapitator de 16 troncos**, auto-replantado y **25%** doble mena) + cuota diaria (`$1,000`), meta colectiva de **30 misiones** que activa un **Booster Global +50%**, 5 rangos jugables, racha de 30 días y clanes hasta nivel 5 (**24 miembros**). | `jobs_addon`, `quests_addon`, `ranks_addon`, `rewards_addon`, `clans_addon` |
+| **3. Protección y Seguridad Survival** | Reclamos con partículas perimetrales, banderas (`pvp`, `explosions`, `visitor_doors`), **SafeZones** admin anti-fuego/mecheros/fireballs/propagación, duelos en coliseo, inmunidad PvP de **30 min** para novatos, tumbas seguras, hogares/TPA y moderación por token + roles con topes de castigo. | `protection_addon`, `newbie_addon`, `home_spawn_addon`, `fcx_limited_admin`, `anticheat_addon`, `antidupe_addon` |
+| **4. Persistencia Externa SQLite V3** | Cero `dynamicProperties` para estado de negocio: la economía, zonas, clanes, subastas y progreso viven fuera de LevelDB en `data/pacifico_server.db` (modo WAL ACID), con batching de `50 ms`, chunking bidireccional, respaldo cada 60 min y rehidratación *fail-closed* tras `/reload` o reinicios de BDS. | `bridge/sqlite-daemon.js`, `bridge/database.js`, `tools/sync-shared.js` |
+| **5. Módulos Estacionales Reversibles** | Arquitectura de temporada desacoplada mediante flags (`CHRISTMAS_EVENT_ENABLED`) y economía propia (`candy_canes`), permitiendo activar eventos masivos con modelos 3D, pirotecnia y jefes sin contaminar LevelDB ni la economía principal al apagarlos. | `christmas_event_addon`, `christmas_event_rp` |
+| **6. Cero Experimentales y Listo para Móvil** | Sin toggles experimentales frágiles ante actualizaciones de BDS; toda la experiencia se centraliza en menús nativos (`/s:menu`) tolerantes a estado ocupado y un Resource Pack ligero (**~1.70 MB**) optimizado para clientes móviles. | `core_commands_addon`, `christmas_event_rp` |
 
 ---
 
-## 🚀 Despliegue y Empaquetado en Servidor BDS
+<a id="como-se-conectan"></a>
+## Cómo se Conectan los Addons
 
-### Requisitos
-- **Minecraft Bedrock Dedicated Server (BDS):** Versión 1.26.x (`1.26.60.0` o superior).
-- Módulos de Script API habilitados (sin toggles experimentales):
-  - `@minecraft/server: "2.11.0"`
-  - `@minecraft/server-ui: "2.3.0"`
+Todos los sistemas orbitan alrededor de un **Hub gráfico unificado (`/s:menu`)**, la **Economía Central (`currency_addon`)** y el **Puente SQLite V3**, evitando dependencias en LevelDB:
 
-### Instalación Automatizada (Linux / VPS)
-`install.sh` instala automáticamente todos los paquetes de `behavior_packs/` y `resource_packs/`, junto con `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` en la carpeta del servidor BDS:
-```bash
-./install.sh
+```mermaid
+flowchart LR
+    classDef core fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    classDef econ fill:#9e6a03,stroke:#d29922,color:#ffffff
+    classDef prog fill:#238636,stroke:#3fb950,color:#ffffff
+    classDef sec fill:#b62324,stroke:#f85149,color:#ffffff
+    classDef db fill:#6e40c9,stroke:#a371f7,color:#ffffff
+    classDef season fill:#0e8a8d,stroke:#39c5cf,color:#ffffff
+
+    HUB["Hub Central\n(core_commands_addon · /s:menu)"]:::core
+    SQLITE["Puente SQLite V3 (WAL)\n(bridge/ · scriptevent + console)"]:::db
+
+    subgraph PROG["Progresión e Ingresos"]
+        JOBS["Empleos y Pasivas\n(jobs_addon)"]:::prog
+        QUESTS["Misiones y Meta x30\n(quests_addon · server_boosters_addon)"]:::prog
+        EVENTS["Horda · Fiebre Minera · Luna Roja\n(horde · mining_fever · blood_moon)"]:::prog
+        REWARDS["Racha 30d y Cajas\n(rewards_addon · crates_addon)"]:::prog
+    end
+
+    CURR["Economía Central\n(currency_addon · Banco + Techo Emisión)"]:::econ
+
+    subgraph SINK["Mercados, Social y Sumideros"]
+        SHOP["Tienda Flotante 60%\n(shop_addon)"]:::econ
+        AH["Subastas Anti-Sniper\n(auction_house_addon)"]:::econ
+        TRADE["Comercio Mixto 3s\n(trade_addon · casino_addon)"]:::econ
+        SOCIAL["Rangos y Clanes Nv1-5\n(ranks_addon · clans_addon)"]:::prog
+    end
+
+    subgraph GUARD["Protección, Mundo y Moderación"]
+        PROT["Terrenos, SafeZones y Coliseos\n(protection_addon)"]:::sec
+        WORLD["Hogares, Tumbas, Warps y Novatos\n(home_spawn · warps · newbie)"]:::sec
+        ADMIN["Token Admin, Anticheat, Antidupe\n(fcx_limited_admin · block_audit · lag_cleaner)"]:::sec
+    end
+
+    XMAS["Temporada Navideña Reversible\n(christmas_event_addon + christmas_event_rp)\nEconomía aislada: candy_canes"]:::season
+
+    HUB --> PROG
+    HUB --> CURR
+    HUB --> SINK
+    HUB --> GUARD
+    HUB -.->|"Hook CHRISTMAS_EVENT_ENABLED"| XMAS
+
+    JOBS -->|"reserveEmission()"| CURR
+    QUESTS -->|"Booster Global +50%"| JOBS
+    EVENTS -->|"Botín + Emisión controlada"| CURR
+    REWARDS -->|"Llaves y Rachas"| CURR
+
+    CURR <--> SHOP
+    CURR <--> AH
+    CURR <--> TRADE
+    CURR --> SOCIAL
+
+    GUARD ---|"Custodia mundo, PvP, inventarios y TPS"| PROG
+    GUARD ---|"Custodia intercambios y coliseos"| SINK
+
+    PROG <==> SQLITE
+    CURR <==> SQLITE
+    SINK <==> SQLITE
+    GUARD <==> SQLITE
+    XMAS <==> SQLITE
 ```
 
-### Empaquetado en `.mcpack`
-Para compilar tanto los Behavior Packs (`behavior_packs/`) como los Resource Packs (`resource_packs/`) en archivos `.mcpack` listos para distribución:
+---
+
+<a id="los-27-addons"></a>
+## Catálogo Completo: 27 Behavior Packs + 1 Resource Pack
+
+Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`customCommandRegistry`) normalizados al español y organizados en **6 dominios** (**4 + 5 + 10 + 2 + 5 + 1 = 27 Behavior Packs** y **1 Resource Pack**).
+
+<details open>
+<summary><strong>1. Núcleo, Navegación y Calidad de Vida (4 Behavior Packs)</strong></summary>
+
+| Addon | Comandos Clave | Qué aporta al ecosistema |
+|---|---|---|
+| `core_commands_addon` | `/s:menu`, `/s:ayuda`, `/s:ping`, `/s:cmd` | Centro de control gráfico en `server-ui` que integra servicios, buscador de comandos, utilidades y acceso directo a la temporada navideña. |
+| `home_spawn_addon` | `/s:guardarcasa [1-5]`, `/s:casa [1-5]`, `/s:borrarcasa [1-5]`, `/s:aparicion`, `/s:pedirtp`, `/s:tpaaceptar`, `/s:tparechazar`, `/s:tumba`, `/s:tumbatp`, `/s:guias`, `/s:reglas` | Hasta **5 hogares** por jugador, spawn central (`/s:estableceraparicion` admin), sistema TPA, guías/reglas y **tumbas seguras** al morir con coordenadas persistidas en SQLite. |
+| `warps_addon` | `/s:destinos`, `/s:fijardestino`, `/s:borrardestino` | Red pública de destinos del servidor (tienda, mina, coliseo, eventos) administrable por operadores. |
+| `camera_follower_addon` | `/s:camara`, `/s:spectate` | Cámara espectadora cinemática para creadores de contenido, eventos comunitarios y supervisión discreta del staff. |
+
+</details>
+
+<details>
+<summary><strong>2. Economía, Comercio y Mercados (5 Behavior Packs)</strong></summary>
+
+| Addon | Comandos Clave | Qué aporta al ecosistema |
+|---|---|---|
+| `currency_addon` | `/s:dinero`, `/s:bal`, `/s:pagar`, `/s:banco`, `/s:dineroagregar`, `/s:dineroremover` | Motor monetario central (`money` y `bank_vault`), transferencias P2P, banco con ahorros/préstamos, pagos por minar menas **naturales** (bloquea menas recolocadas o movidas con pistón) y techo diario anti-inflación (`emission_day` / `emission_earned`). |
+| `shop_addon` | `/s:tienda`, `/s:shop`, `/s:maquinacomida` | Tienda oficial por categorías con **precios dinámicos flotantes** que descienden progresivamente ante ventas masivas hasta un **piso protector del 60%** y se recuperan cuando baja la oferta. |
+| `auction_house_addon` | `/s:subastas`, `/s:ah`, `/s:vender <precio>` | Mercado global asíncrono con catálogo en español y **protección Anti-Sniper**: cualquier interacción en los últimos segundos extiende el cierre en **+60s**. |
+| `trade_addon` | `/s:comerciar <jugador>`, `/s:aceptartrato`, `/s:rechazartrato` | Comercio cara a cara con soporte **mixto** (objetos + dinero en una sola oferta) y **cuenta regresiva de 3 segundos** que aborta ante cualquier cambio. |
+| `casino_addon` | `/s:casino`, `/s:apostar`, `/s:slots` | Minijuegos opcionales como sumidero de dinero: Cara o Cruz (`2x`), **Blackjack 21** (crupier planta/pide a `17`, pago `2.5x` natural), Ruleta y Tragamonedas. |
+
+</details>
+
+<details>
+<summary><strong>3. Progresión, Empleos, Clanes y Eventos PVE (10 Behavior Packs)</strong></summary>
+
+| Addon | Comandos Clave | Qué aporta al ecosistema |
+|---|---|---|
+| `jobs_addon` | `/s:trabajos`, `/s:trabajosnpc`, `/s:maquinatrabajo` | Profesiones activas con pasivas reales: **Leñador (Treecapitator hasta 16 troncos)**, **Granjero (auto-replantado)** y **Minero (25% probabilidad de doble mena natural)**, además de cuotas diarias de **+$1,000**. |
+| `quests_addon` | `/s:misiones`, `/s:mision`, `/s:quests` | Retos diarios individuales conectados a una **meta comunitaria**: al completar **30 misiones globales** se dispara automáticamente el Booster de Trabajos (**+50%** por 30 min). |
+| `ranks_addon` | `/s:rankup`, `/s:ascender`, `/s:rango`, `/s:titulos`, `/s:tebex` | Escalafón de supervivencia con **5 rangos jugables** (**Recluta**, **Explorador**, **Veterano**, **Héroe**, **Leyenda**) basados en horas (`playtime_state_v1`) y dinero, prefijos en chat y títulos cosméticos. |
+| `rewards_addon` | `/s:recompensas`, `/s:kitinicial` | Kit inicial único y racha diaria de **30 días** con ventana de 48h e hitos progresivos (días 7, 14, 21 y jackpot día 30 de `$50,000` + Netherite + 5 Llaves Legendarias). |
+| `clans_addon` | `/s:clan`, `/s:c <mensaje>`, `/s:adminclanes` | Clanes con fuego amigo bloqueado, chat privado (`/s:c`), banco compartido y **5 niveles** de expansión (de 8 hasta **24 miembros** en nivel 5). |
+| `crates_addon` | `/s:fijarcaja`, `/s:borrarcaja`, `/s:darllave` | Cajas físicas misteriosas en el mundo con llaves anti-duplicación y soporte para recompensas estacionales (ej. Llave Navideña). |
+| `server_boosters_addon` | `/s:potenciadores`, `/s:mejoras`, `/s:boosters` | Potenciadores globales temporales activables por comunidad o economía para multiplicar recompensas del servidor. |
+| `horde_event_addon` | `/s:iniciarhorda`, `/s:iniciarapocalipsis`, `/s:expedicion`, `/s:adminhorda` | Invasión PVE adaptativa que escala vida/oleadas según jugadores conectados (`+12%`), modo Apocalipsis de 5 oleadas (con Titán Zombi y Señor del Apocalipsis) y podio Top 3. |
+| `mining_fever_addon` | `/s:iniciarfiebre`, `/s:fiebrestart` | Evento temporal que multiplica la recompensa por minar minerales en cavernas. |
+| `blood_moon_addon` | *(Automático por ciclo nocturno)* | Evento de Luna de Sangre (`is_blood_moon`) que eleva agresividad y equipamiento de hostiles a cambio de botines exclusivos y eventos asociados. |
+
+</details>
+
+<details>
+<summary><strong>4. Protección, PvP y Seguridad del Mundo (2 Behavior Packs)</strong></summary>
+
+| Addon | Comandos Clave | Qué aporta al ecosistema |
+|---|---|---|
+| `protection_addon` | `/s:pos1`, `/s:pos2`, `/s:proteger`, `/s:desproteger`, `/s:zonas`, `/s:zona`, `/s:duelo`, `/s:coliseopvp`, `/s:adminproteger`, `/s:admincomunidad`, `/s:admincoliseo` | Reclamos por volumen (`$2,000 + $4/bloque`), bordes en partículas (`villager_happy`), banderas (`pvp`, `explosions`, `visitor_doors`), **SafeZones admin** que bloquean fuego/mecheros/fireballs/propagación, zonas comunitarias y coliseos de duelo 1v1 (`clans:sync_coliseums`). |
+| `newbie_addon` | `/s:pvp`, `/s:rtp` | Experiencia de primer ingreso con persistencia *fail-closed*: **30 min de inmunidad PvP**, guía interactiva única en primer ingreso (5 pasos) y teletransporte aleatorio seguro (`/s:rtp`). |
+
+</details>
+
+<details>
+<summary><strong>5. Administración, Anticheat y Rendimiento (5 Behavior Packs)</strong></summary>
+
+| Addon | Comandos Clave | Qué aporta al ecosistema |
+|---|---|---|
+| `fcx_limited_admin` | `/s:admin`, `/s:roles`, `/s:warn`, `/s:mute`, `/s:kick`, `/s:tempban`, `/s:ban`, `/s:desban`, `/s:freeze`, `/s:reports`, `/s:audit`, `/s:lockdown` | Gobernanza jerárquica (`OWNER`, `SECURITY_ADMIN`, `MODERATOR`, `SHERIFF`, `SUPPORT`, `ESTELAR`, `AUDITOR`) con **enrolamiento del Owner por token local**, topes estrictos de sanción, rate-limits, detección anti-abuso de staff y diario de auditoría inmutable. |
+| `anticheat_addon` | `/s:acdebug` | Análisis continuo de vuelo, velocidad y combate (`Entity` / vectores); emite alerta sonora al staff cuando la sospecha alcanza **$\ge 80\%$**. |
+| `antidupe_addon` | *(Automático en segundo plano)* | Detección y neutralización contra duplicación por pistones, contenedores, desincronización de paquetes y objetos restringidos (`bundles`). |
+| `block_audit_addon` | `/s:varaauditoria`, `/s:auditarbloques`, `/s:historialbloque` | Registro forense de colocación y rotura de bloques por coordenada, fecha y jugador, consultable con vara o comando. |
+| `lag_cleaner_addon` | `/s:limpiar` | Recolección automática programada y limpieza manual de ítems en el suelo, flechas y entidades excedentes para sostener 20 TPS. |
+
+</details>
+
+<details>
+<summary><strong>6. Contenido Estacional y Resource Pack (1 Behavior Pack + 1 Resource Pack)</strong></summary>
+
+| Pack | Acceso / Versión | Qué aporta al ecosistema |
+|---|---|---|
+| `christmas_event_addon` | `/s:navidad` (`v1.11.0`) | Temporada navideña completa y reversible: Adviento 24 días, 3 Jefes 2.0 en rotación, Airdrops 3D, Buzón/Amigo Secreto, Posada, Puesto 3D «Don Cohete», Gran Feria Pirotécnica 9B, 5 Baterías 3D (100–1,000 tiros), bienvenida musical y nevada global opcional sobre moneda aislada `candy_canes`. |
+| `christmas_event_rp` *(Resource Pack)* | `v1.11.0` (~`1.70 MB`) | Pack visual/audio sin toggles experimentales: accesorios 3D en **62 mobs vanilla** (incluidas variantes climáticas 1.26 de `chicken` y `cow`), 15 bloques 3D iluminados, atmósfera invernal, jefes/NPCs/pirotecnia 3D, 29 partículas custom, **20 SFX OGG Vorbis** y 42+ ítems pixel-art `16x16`. |
+
+</details>
+
+---
+
+<a id="arquitectura-sqlite"></a>
+## Arquitectura de Persistencia SQLite V3 (`bridge/`)
+
+En servidores Bedrock con decenas de addons activos, guardar datos de juego mediante `world.setDynamicProperty` satura la base LevelDB del mundo, impone límites de ~32 KB por valor y expone los chunks a corrupción ante caídas o apagados forzosos. Para evitarlo, la suite desacopla el estado mediante el **Puente SQLite V3** (`data/pacifico_server.db`):
+
+```text
+Minecraft BDS (RAM ultrarrápida, 0 escrituras de negocio en LevelDB)
+   ├── stdout: [SQLITE_REQUEST_SYNC] / [SQLITE_SAVE_V1] / [SQLITE_SAVE_CHUNK_V1] (>1,800 chars)
+   ▼
+bridge/sqlite-daemon.js + bridge/database.js (Node.js >= 22.5, SQLite modo WAL)
+   ├── Gate de arranque de BDS + envío por lotes (batching 50 ms, <= 100 ops)
+   ├── Respaldos automáticos en caliente cada 60 min (rotación de 24 copias en backups/sqlite/)
+   ├── Cierre seguro ante SIGINT/SIGTERM: comando `stop` -> flushSync() -> wal_checkpoint(TRUNCATE)
+   ▼
+stdin -> scriptevent sqlite:load / sqlite:load_chunk / sqlite:sync_complete
+   └── Los addons validan completitud, rechazan eventos originados por jugadores y aplican gating fail-closed
+```
+
+Consulta la arquitectura completa, los pragmas WAL y el procedimiento de restauración de respaldos en [docs/SISTEMA_PERSISTENCIA_SQLITE.md](docs/SISTEMA_PERSISTENCIA_SQLITE.md).
+
+---
+
+<a id="modulo-estacional"></a>
+## Módulo Estacional: Navidad & Pirotecnia 3D (`v1.11.0`)
+
+La temporada navideña está diseñada como una capa **100% contenida y reversible**: usa el scoreboard aislado `candy_canes` (nunca se convierte ni contamina `money`) y se activa/desactiva desde el flag `CHRISTMAS_EVENT_ENABLED` presente en los 5 hooks (`core_commands_addon`, `home_spawn_addon`, `crates_addon`, `lag_cleaner_addon`, `shop_addon`), además de poder retirar `christmas_event_addon` y `christmas_event_rp` de `world_config/` al finalizar la fecha sin dejar entidades rotas ni afectar al survival base.
+
+<div align="center">
+
+![Showcase 3D de Pirotecnia Mexicana y Puesto de Don Cohete](.github/assets/christmas_showcase.jpg)
+
+</div>
+
+| Área estacional | Contenido incluido en `v1.11.0` |
+|---|---|
+| **Puesto 3D «Don Cohete» & Feria 9B** | Entidad interactiva `fcx:pirotecnia_stall` para el Spawn (pago dual Bastones o `$`, **4 combos -15%** y colocación/giro/retiro admin), **16 pirotecnias físicas 3D** + **Torito de Feria 3D** y **20 SFX OGG Vorbis** custom. |
+| **5 Baterías 3D (100 a 1,000 Tiros)** | `fcx:bateria_chica` (100), `mediana` (200), `grande` (300), `suprema` (500) y la exclusiva **`fcx:bateria_imperial_1000`** (8 actos con límite anti-lag), impulsadas por **24 diseños gigantes**, **10 trayectorias** y **24+ paletas camaleón** con partículas `MolangVariableMap`. |
+| **Mundo, Decoración y Mobs 3D** | Accesorios 3D en **62 mobs vanilla** sin alterar sus texturas base, **15 bloques decorativos 3D** rotables (Árbol, Chimenea, Trineo, Buzón interactivo, Estrella de Belén, etc.), 4 cofres festivos y atmósfera invernal en **~1.70 MB**. |
+| **Jefes 2.0, Posada y Social** | Rotación de **3 Jefes 2.0** (`frost_golem_boss` 750 HP, `krampus_boss` 680 HP, `snow_colossus_boss` 850 HP) con 3 fases y anti-camper, Adviento de 24 días, Amigo Secreto / Buzón anti-dupe, Piñata de 7 Picos, 5 juguetes interactivos, 6 comidas de Posada, Airdrops 3D y nevada opcional por jugador. |
+
+---
+
+<a id="instalacion"></a>
+## Guía Rápida de Despliegue (BDS + Puente SQLite)
+
+### Requisitos previos
+- **Minecraft Bedrock Dedicated Server (`BDS 1.26.x`):** probado en `1.26.60.0+`.
+- **Node.js `>= 22.5.0`** (requerido por `bridge/sqlite-daemon.js` y `node:sqlite` / `better-sqlite3`).
+- **Bash** en Linux/VPS para ejecutar [`install.sh`](install.sh) y [`start-server.sh`](start-server.sh) (en Windows se incluye [`start-server.bat`](start-server.bat)).
+
+### Paso a paso en Linux / VPS
+
 ```bash
+# 1. Clona el repositorio junto a tu carpeta BDS (o en tu directorio de trabajo)
+git clone https://github.com/ElOmar3/pack-minecraft-survival-addons.git
+cd pack-minecraft-survival-addons
+
+# 2. Instala los 27 Behavior Packs, el Resource Pack, bridge/, tools/ y world_config/
+chmod +x install.sh start-server.sh
+./install.sh /ruta/a/tu/servidor-bds
+```
+
+Asegúrate de habilitar las siguientes opciones en el `server.properties` de tu BDS para que el puente SQLite capture `stdout` correctamente y las APIs funcionen sin restricciones:
+
+```properties
+allow-cheats=true
+content-log-file-enabled=true
+content-log-console-output-enabled=true
+```
+
+Inicia siempre el servidor mediante el supervisor SQLite (no ejecutes `bedrock_server` directo si deseas persistencia WAL y respaldo horario automático):
+
+```bash
+# En Linux / VPS (dentro de screen o tmux para sesiones 24/7)
+cd /ruta/a/tu/servidor-bds
+./start-server.sh
+```
+
+> [!NOTE]
+> Si prefieres instalar por paquetes individuales en un mundo existente o cliente local, puedes usar los `.mcpack` compilados en `mcpacks/` junto con las listas de activación de `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json`.
+
+> [!IMPORTANT]
+> **Seguridad de Privilegios (`OWNER`):** `behavior_packs/fcx_limited_admin/scripts/config/OwnerProvisioning.example.js` es solo una plantilla deshabilitada. En tu servidor local o VPS de producción ejecuta `node tools/generate_admin_token.js` para generar `OwnerProvisioning.js` con tu token temporal, inicia el servidor y vincúlate en juego con `/s:admin enroll-owner <token>`. **Nunca subas `OwnerProvisioning.js` al repositorio.** Consulta el flujo completo en [docs/GUIA_ADMINISTRACION_Y_ROLES.md](docs/GUIA_ADMINISTRACION_Y_ROLES.md).
+
+### Guías Completas del Repositorio
+- [GUIA_DETALLADA_ADDONS.md](GUIA_DETALLADA_ADDONS.md) — Explicación interna, fórmulas y comandos de cada módulo base.
+- [GUIA_JUGADORES.md](GUIA_JUGADORES.md) — Manual de bienvenida, mecánicas survival y tabla de comandos para tu comunidad.
+- [docs/GUIA_ADMINISTRACION_Y_ROLES.md](docs/GUIA_ADMINISTRACION_Y_ROLES.md) — Enrolamiento de Owner por token, roles de staff, rate-limits y anti-abuso.
+- [docs/SISTEMA_PERSISTENCIA_SQLITE.md](docs/SISTEMA_PERSISTENCIA_SQLITE.md) — Detalles del Puente SQLite V3, modo WAL, chunking y restauración de backups.
+- [AGENTS.md](AGENTS.md) — Contratos inter-addon, reglas estrictas de `@minecraft/server` `2.11.0`, seguridad y arquitectura de temporada.
+
+---
+
+<a id="herramientas"></a>
+## Estructura del Repositorio, Validación y Licencia
+
+```text
+.
+├── behavior_packs/       # 27 Behavior Packs modulares (ES Modules, @minecraft/server 2.11.0)
+├── resource_packs/       # Resource Pack oficial (christmas_event_rp v1.11.0, ~1.70 MB)
+├── bridge/               # Demonio supervisor SQLite V3 (sqlite-daemon.js, database.js, test-bridge.js)
+├── world_config/         # Orden oficial de carga (world_behavior_packs.json / world_resource_packs.json)
+├── mcpacks/              # Paquetes .mcpack listos para distribución generados sin secretos
+├── tools/                # Sincronizador SQLite, builder .mcpack, suites de test y generadores de assets
+├── sources/              # Localización base (es_MX.lang)
+├── docs/                 # Guías operativas de administración y persistencia SQLite
+├── .github/assets/       # Material visual optimizado para documentación
+├── manifest_addons.json  # Inventario maestro de UUIDs y versiones (27 BP + 1 RP)
+├── install.sh            # Instalador automatizado para Linux / VPS (preserva OwnerProvisioning.js)
+├── start-server.sh       # Lanzador supervisado Linux / VPS con SQLite V3
+└── start-server.bat      # Lanzador supervisado Windows con SQLite V3
+```
+
+### Validación y Empaquetado (`tools/` y `bridge/`)
+
+```bash
+# Verificar alineación del bloque SQLite V3 compartido en los 27 Behavior Packs
+node tools/sync-shared.js --check
+
+# Probar el puente SQLite V3 (modo WAL, batching, chunking y reinicios)
+node bridge/test-bridge.js
+
+# Validar estructura JSON/geometrías del módulo navideño (y opcionalmente con Creator Tools)
+node tools/validate-christmas-pack.mjs
+node tools/validate-christmas-pack.mjs --mct
+
+# Ejecutar pruebas clave de seguridad, protección y contratos compartidos
+node tools/test-shared-block.js
+node tools/test-protection-fire.js
+node tools/test-protection-phase3.js
+
+# Recompilar paquetes .mcpack en POSIX ZIP omitiendo secretos locales
 node tools/build-mcpacks.js
 ```
 
-### Pasos de Instalación Manual
-1. **Detén tu servidor BDS.**
-2. Copia los **27 Behavior Packs** de `behavior_packs/` en `behavior_packs/` de tu servidor BDS y el **Resource Pack** de `resource_packs/` (`christmas_event_rp`) en `resource_packs/` (o utiliza los `.mcpack` generados en `mcpacks/`).
-3. Copia `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` dentro de la carpeta de tu mundo (`worlds/<nombre_mundo>/`).
-4. Configura en tu archivo `server.properties`:
-   ```properties
-   allow-cheats=true
-   content-log-file-enabled=true
-   content-log-console-output-enabled=true
-   ```
-5. Inicia el servidor con el supervisor SQLite (recomendado para cero pérdida de datos):
-   - **En Linux / VPS:**
-     ```bash
-     ./start-server.sh
-     ```
-   - **En Windows:**
-     Ejecuta `start-server.bat` haciendo doble clic o desde PowerShell.
+### Contribuir y Licencia
 
-6. Si actualizas con el servidor encendido, escribe en la consola de comandos de BDS:
-   ```text
-   reload
-   ```
-
-Toda la base de datos persistente se conservará en `data/pacifico_server.db` en modo WAL y se sincronizará de forma transparente mediante el puente SQLite (`[SQLITE_SAVE_V1]`). Consulta la documentación técnica en [docs/SISTEMA_PERSISTENCIA_SQLITE.md](docs/SISTEMA_PERSISTENCIA_SQLITE.md).
+Este proyecto se distribuye bajo la **[Licencia MIT](LICENSE)**. Si detectas un bug en BDS `1.26.x`, problemas de TPS o quieres proponer un nuevo módulo compatible con `@minecraft/server` `2.11.0`, abre un *Issue* indicando versión de BDS, pasos de reproducción y extracto de logs, o revisa primero las reglas técnicas en [AGENTS.md](AGENTS.md) antes de enviar un *Pull Request*.
