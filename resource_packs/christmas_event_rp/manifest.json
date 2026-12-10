@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Navidad — Texturas y Mobs",
-    "description": "Pack de recursos navideño: accesorios 3D en 62 mobs, 15 bloques 3D, Puesto 3D de Don Cohete, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito + 12 SFX OGG), 4 baterías 3D y 3 jefes 2.0.",
+    "description": "Pack de recursos navideño: accesorios 3D en 62 mobs, 15 bloques 3D, Puesto 3D de Don Cohete, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito + 20 SFX OGG), 5 baterías 3D (100 a 1,000 tiros + 24 diseños gigantes) y 3 jefes 2.0.",
     "uuid": "d4e4083d-a51a-4e31-944d-287d76d882c7",
     "version": [
       1,
-      10,
+      11,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "ae92b125-8fc0-4319-bf0e-364b1531b729",
       "version": [
         1,
-        10,
+        11,
         0
       ]
     }

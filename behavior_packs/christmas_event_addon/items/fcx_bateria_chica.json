@@ -10,7 +10,7 @@
     "components": {
       "minecraft:icon": "fcx_bateria_chica",
       "minecraft:display_name": {
-        "value": "Batería Pirotécnica Chica · 9 Tiros"
+        "value": "Batería Pirotécnica Chica · 100 Tiros"
       },
       "minecraft:max_stack_size": 8,
       "minecraft:hand_equipped": false

@@ -211,6 +211,11 @@
       "textures": [
         "textures/items/fcx_torito_feria"
       ]
+    },
+    "fcx_bateria_imperial_1000": {
+      "textures": [
+        "textures/items/fcx_bateria_imperial_1000"
+      ]
     }
   }
 }

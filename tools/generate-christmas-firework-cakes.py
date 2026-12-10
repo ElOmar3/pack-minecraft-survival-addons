@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """
-Generador reproducible (Fase 9A v1.8.0) de Cajas / Baterías Pirotécnicas 3D
-por Niveles (4 variantes) y 6 Partículas Dinámicas con MolangVariableMap
+Generador reproducible (Fase 9A+ v1.11.0) de Cajas / Baterías Pirotécnicas 3D
+por Niveles (5 variantes, incl. Batería Imperial Exclusiva de 1,000 Tiros) y
+9 Partículas Emisivas Dinámicas con MolangVariableMap (particles_add)
 para Minecraft Bedrock Edition (BDS 1.26.x, cero toggles experimentales).
 
 Genera:
-  - 4 íconos pixel-art 16x16 (textures/items/fcx_bateria_*.png) + item_texture.json
-  - 1 atlas 128x128 pixel-art compartido (textures/entity/fcx/firework_cakes.png)
-  - 4 geometrías 3D per-face UV compactas (models/entity/fcx_firework_cake.geo.json):
-      0 = fcx:bateria_chica   (9 Tiros, ~0.75x0.65b, matriz 3x3 morteros)
-      1 = fcx:bateria_mediana (25 Tiros, ~1.0x0.80b, matriz 5x5 morteros + asas)
-      2 = fcx:bateria_grande  (49 Tiros, ~1.25x0.95b, cajón madera + morteros en abanico)
-      3 = fcx:bateria_suprema (80 Tiros, ~1.65x1.15b, 3 módulos + fan racks + corona + consola)
+  - 5 íconos pixel-art 16x16 (textures/items/fcx_bateria_*.png) + item_texture.json
+  - 1 atlas 128x256 pixel-art compartido (textures/entity/fcx/firework_cakes.png)
+  - 5 geometrías 3D per-face UV compactas (models/entity/fcx_firework_cake.geo.json):
+      0 = fcx:bateria_chica         (100 Tiros, ~0.75x0.65b, matriz 3x3 morteros)
+      1 = fcx:bateria_mediana       (200 Tiros, ~1.0x0.80b, matriz 5x5 morteros + asas)
+      2 = fcx:bateria_grande        (300 Tiros, ~1.25x0.95b, cajón madera + morteros en abanico)
+      3 = fcx:bateria_suprema       (500 Tiros, ~1.65x1.15b, 3 módulos + fan racks + corona + consola)
+      4 = fcx:bateria_imperial_1000 (1,000 Tiros, ~2.20x1.35b, 4 módulos + tarima oro + corona + placa 1000)
   - Animaciones (animations/fcx_firework_cake.animation.json): idle_fuse + firing
   - Render Controller + Client Entity + Behavior Entity (fcx:firework_cake)
-  - 6 partículas custom (.particle.json 1.10.0) con RGB dinámico vía MolangVariableMap
-  - 4 ítems BP (1.21.50 con minecraft:display_name) + 4 recetas de crafteo (1.20.10)
+  - 9 partículas emisivas (.particle.json 1.10.0, particles_add) con MolangVariableMap
+  - 5 ítems BP (1.21.50 con minecraft:display_name) + 5 recetas de crafteo (1.20.10)
   - Traducciones duales (RP y BP, UTF-8 sin BOM)
-  - Panel QA 3D per-texel en docs/qa_audit/phase9a_firework_cakes.png
+  - Panel QA 3D per-texel en docs/qa_audit/phase9_imperial_1000_cakes.png
 """
 
 import json
@@ -274,6 +276,40 @@ def generate_item_icons():
         sup_grid, sup_pal, os.path.join(RP_ITEMS_TEX, "fcx_bateria_suprema.png")
     )
 
+    # 5. Batería Imperial 1,000 Tiros (tarima real carmesí/negro/oro + corona + doble abanico + glint)
+    imp_grid = [
+        "..y...WYYW...y..",
+        ".YW..sYYYYs..WY.",
+        "..k.kskskskk.k..",
+        "skSkYYYYYYYYkSks",
+        "kRYkYKKKKKKYkYRk",
+        "kRYkYKYYYYKYkYRk",
+        "kRKkYKCRRCKYkKRk",
+        "kRYkYKKKKKKYkYRk",
+        "kRKkYKYyYyKYkKRk",
+        "kRYkYKRRRRKYkYRk",
+        "kRKkYKKCCKKYkKRk",
+        "kYYkYYYYYYYYkYYk",
+        "kKKKKKKKKKKKKKKk",
+        "kYYYYYYYYYYYYYYk",
+        ".kk..........kk.",
+        "................",
+    ]
+    imp_pal = {
+        "k": (18, 12, 16, 255),
+        "K": (36, 24, 30, 255),
+        "R": (198, 20, 38, 255),
+        "Y": (252, 204, 46, 255),
+        "y": (255, 246, 160, 255),
+        "W": (255, 255, 244, 255),
+        "C": (72, 236, 255, 255),
+        "s": (232, 238, 248, 255),
+        "S": (140, 152, 170, 255),
+    }
+    icons["fcx_bateria_imperial_1000"] = draw_pixel_art(
+        imp_grid, imp_pal, os.path.join(RP_ITEMS_TEX, "fcx_bateria_imperial_1000.png")
+    )
+
     # Actualizar textures/item_texture.json preservando entradas existentes
     it_path = os.path.join(RP_DIR, "textures", "item_texture.json")
     with open(it_path, "r", encoding="utf-8") as f:
@@ -287,11 +323,11 @@ def generate_item_icons():
 
 
 # =========================================================================
-# 2. ATLAS 128x128 COMPARTIDO PIXEL-ART (4x4 TILES DE 32x32)
+# 2. ATLAS 128x256 COMPARTIDO PIXEL-ART (4x8 TILES DE 32x32, 20 ACTIVOS)
 # =========================================================================
 
 def generate_cake_atlas():
-    img = Image.new("RGBA", (128, 128), (0, 0, 0, 255))
+    img = Image.new("RGBA", (128, 256), (0, 0, 0, 255))
     px = img.load()
 
     RED = (206, 28, 38)
@@ -538,6 +574,110 @@ def generate_cake_atlas():
             return shade(GOLD, 1.12)
         return shade(IRON, (0.92 + (hnoise(x, y, 131) % 6) * 0.02) * ao)
 
+    # (0,4) Panel Frontal IMPERIAL 1000: Carmesí/Negro/Oro + Corona Imperial + Placa "1000"
+    DIGITS_1000 = {
+        "1": [
+            ".1.",
+            "11.",
+            ".1.",
+            ".1.",
+            "111",
+        ],
+        "0": [
+            "111",
+            "1.1",
+            "1.1",
+            "1.1",
+            "111",
+        ],
+    }
+
+    def t_imp_front(x, y):
+        n = 0.93 + (hnoise(x, y, 141) % 6) * 0.022
+        ao = ao_border(x, y)
+        EBONY = (34, 22, 26)
+        CRIMSON = (158, 16, 30)
+        # Marco dorado imperial doble con remaches diamante
+        if x < 2 or x >= 30 or y < 2 or y >= 30:
+            if (x in (1, 30) and y in (1, 15, 30)) or (y in (1, 30) and x == 15):
+                return (96, 240, 255, 255)
+            return shade(GOLD, (1.06 - abs(x - 15.5) * 0.01) * ao)
+        if x == 2 or x == 29 or y == 2 or y == 29:
+            return shade(EBONY, 0.9)
+        # Corona Imperial superior (y=5..12, x=6..25)
+        if 5 <= y <= 13 and 5 <= x <= 26:
+            in_band = (10 <= y <= 12) and (7 <= x <= 24)
+            in_p1 = (6 <= y <= 10) and (7 <= x <= 9) and (y >= 6 + abs(x - 8))
+            in_p2 = (5 <= y <= 10) and (11 <= x <= 13) and (y >= 5 + abs(x - 12))
+            in_mid = (5 <= y <= 10) and (15 <= x <= 16)
+            in_p3 = (5 <= y <= 10) and (18 <= x <= 20) and (y >= 5 + abs(x - 19))
+            in_p4 = (6 <= y <= 10) and (22 <= x <= 24) and (y >= 6 + abs(x - 23))
+            if in_band or in_p1 or in_p2 or in_mid or in_p3 or in_p4:
+                if y == 11 and x in (9, 13, 18, 22):
+                    return (220, 28, 46, 255)
+                if y == 11 and x in (15, 16):
+                    return (88, 242, 255, 255)
+                return shade((255, 218, 62), 1.08 - abs(x - 15.5) * 0.015)
+        # Placa negra con borde oro y dígitos "1000" (y=14..22, x=4..27 — totalmente arriba de la consola)
+        if 14 <= y <= 22 and 4 <= x <= 27:
+            if x in (4, 27) or y in (14, 22):
+                return shade(GOLD, 1.06)
+            # Renderizar "1000" centrado en x=7..24, y=16..20 (4 dígitos x 3px + 2px espacio = 18px)
+            if 16 <= y <= 20 and 7 <= x <= 24:
+                ry = y - 16
+                rel_x = x - 7
+                seq = ["1", "0", "0", "0"]
+                offsets = [0, 5, 10, 15]
+                for ch, ox in zip(seq, offsets):
+                    if ox <= rel_x < ox + 3:
+                        if DIGITS_1000[ch][ry][rel_x - ox] == "1":
+                            return (255, 236, 118, 255) if ry < 2 else shade(GOLD, 1.08)
+            return shade((24, 18, 24), n)
+        # Fondo carmesí real con rayas sutiles
+        stripe = 1.06 if ((x + y) % 6 < 2) else 0.94
+        return shade(CRIMSON, stripe * n * ao)
+
+    # (1,4) Lateral/Alas IMPERIAL: Ébano oscuro + Panel Carmesí + Filigrana Dorada
+    def t_imp_side(x, y):
+        n = 0.92 + (hnoise(x // 2, y, 151) % 6) * 0.024
+        ao = ao_border(x, y)
+        EBONY = (38, 24, 28)
+        CRIMSON = (146, 16, 28)
+        if x < 3 or x >= 29 or y < 3 or y >= 29:
+            return shade(GOLD, (0.98 + ((x + y) % 3 == 0) * 0.08) * ao)
+        if 6 <= x <= 25 and 6 <= y <= 25:
+            if x in (6, 25) or y in (6, 25):
+                return shade(GOLD, 1.02)
+            # Diamante dorado central
+            if abs(x - 15.5) + abs(y - 15.5) < 5.5:
+                if abs(x - 15.5) + abs(y - 15.5) < 2.4:
+                    return (90, 238, 255, 255)
+                return shade(GOLD, 1.06)
+            return shade(CRIMSON, n)
+        plank = 0.88 if (y % 5 == 0) else 1.04
+        return shade(EBONY, plank * n * ao)
+
+    # (2,4) Tubo de Mortero Calibre Pesado Imperial (Negro Acero + Aros de Oro + Franja Carmesí)
+    def t_imp_tube(x, y):
+        cyl = 0.68 + 0.42 * math.sin((x + 0.5) / 32.0 * math.pi)
+        n = 0.95 + (hnoise(x, y, 161) % 5) * 0.02
+        if y < 4:
+            return shade(GOLD, cyl * 1.12)
+        if y in (4, 5, 25, 26, 27):
+            return shade(GOLD, cyl * 1.05)
+        if 12 <= y <= 17:
+            return shade((196, 22, 36), cyl * n)
+        return shade((44, 48, 58), cyl * n)
+
+    # (3,4) Banderines Dorados Imperiales con Joyas
+    def t_imp_pennants(x, y):
+        idx = (x // 8) % 4
+        cols = [(252, 206, 48), (198, 20, 38), (255, 240, 140), (74, 228, 255)]
+        n = 0.95 + (hnoise(x, y, 171) % 5) * 0.02
+        if y < 5:
+            return shade(GOLD, 1.12)
+        return shade(cols[idx], n * (1.0 - y * 0.006))
+
     tiles = [
         (0, 0, t_chica_side),
         (1, 0, t_med_side),
@@ -555,6 +695,10 @@ def generate_cake_atlas():
         (1, 3, t_pennants),
         (2, 3, t_console),
         (3, 3, t_corner_iron),
+        (0, 4, t_imp_front),
+        (1, 4, t_imp_side),
+        (2, 4, t_imp_tube),
+        (3, 4, t_imp_pennants),
     ]
     for col, row, fn in tiles:
         fill_tile(px, col, row, 32, fn)
@@ -582,6 +726,10 @@ def generate_cake_models_and_entity():
     uv_pennant = tile_uv_128(1, 3)
     uv_console = tile_uv_128(3, 3, top_col=3, top_row=3, front_col=2, front_row=3)
     uv_iron = tile_uv_128(3, 3)
+    uv_imp_main = tile_uv_128(1, 4, top_col=2, top_row=2, front_col=0, front_row=4)
+    uv_imp_wing = tile_uv_128(1, 4, top_col=2, top_row=2)
+    uv_imp_tube = tile_uv_128(2, 4, top_col=2, top_row=1)
+    uv_imp_pennant = tile_uv_128(3, 4)
 
     # ---------------------------------------------------------------------
     # NIVEL 1: Batería Chica (9 Tiros, ~0.75 x 0.65 bloques = 12w x 10.4h)
@@ -603,7 +751,7 @@ def generate_cake_models_and_entity():
         "description": {
             "identifier": "geometry.fcx_firework_cake_small",
             "texture_width": 128,
-            "texture_height": 128,
+            "texture_height": 256,
             "visible_bounds_width": 1.6,
             "visible_bounds_height": 1.4,
             "visible_bounds_offset": [0, 0.5, 0],
@@ -663,7 +811,7 @@ def generate_cake_models_and_entity():
         "description": {
             "identifier": "geometry.fcx_firework_cake_medium",
             "texture_width": 128,
-            "texture_height": 128,
+            "texture_height": 256,
             "visible_bounds_width": 2.0,
             "visible_bounds_height": 1.6,
             "visible_bounds_offset": [0, 0.6, 0],
@@ -727,7 +875,7 @@ def generate_cake_models_and_entity():
         "description": {
             "identifier": "geometry.fcx_firework_cake_large",
             "texture_width": 128,
-            "texture_height": 128,
+            "texture_height": 256,
             "visible_bounds_width": 2.4,
             "visible_bounds_height": 1.9,
             "visible_bounds_offset": [0, 0.8, 0],
@@ -809,7 +957,7 @@ def generate_cake_models_and_entity():
         "description": {
             "identifier": "geometry.fcx_firework_cake_supreme",
             "texture_width": 128,
-            "texture_height": 128,
+            "texture_height": 256,
             "visible_bounds_width": 3.0,
             "visible_bounds_height": 2.2,
             "visible_bounds_offset": [0, 0.9, 0],
@@ -836,7 +984,95 @@ def generate_cake_models_and_entity():
         ],
     }
 
-    all_geos = [geo_chica, geo_med, geo_gde, geo_sup]
+    # ---------------------------------------------------------------------
+    # NIVEL 5: Batería Imperial Exclusiva (1,000 Tiros, ~2.20 x 1.35 bloques = 35.2w x 21.6h)
+    # ---------------------------------------------------------------------
+    imp_body = [
+        # Tarima real de madera oscura con bordes dorados
+        cube([-17.6, 0.0, -10.4], [35.2, 1.8, 20.8], uv_iron),
+        cube([-17.8, 1.5, -10.6], [35.6, 0.7, 21.2], uv_gold),
+        # 4 esquineros dorados de la tarima
+        cube([-18.0, 0.0, -10.8], [2.4, 2.6, 2.4], uv_gold),
+        cube([15.6, 0.0, -10.8], [2.4, 2.6, 2.4], uv_gold),
+        cube([-18.0, 0.0, 8.4], [2.4, 2.6, 2.4], uv_gold),
+        cube([15.6, 0.0, 8.4], [2.4, 2.6, 2.4], uv_gold),
+        # Módulo central monumental (Corona Imperial + Placa "1000" al frente)
+        cube([-8.4, 2.2, -9.2], [16.8, 13.6, 18.4], uv_imp_main),
+        # Pilares dorados del módulo central
+        cube([-8.8, 2.0, -9.6], [1.8, 14.2, 1.8], uv_gold),
+        cube([7.0, 2.0, -9.6], [1.8, 14.2, 1.8], uv_gold),
+        cube([-8.8, 2.0, 7.8], [1.8, 14.2, 1.8], uv_gold),
+        cube([7.0, 2.0, 7.8], [1.8, 14.2, 1.8], uv_gold),
+        # Cornisa dorada superior + banderines dorados imperiales
+        cube([-8.8, 15.2, -9.6], [17.6, 0.9, 19.2], uv_gold),
+        cube([-8.6, 14.3, -9.7], [17.2, 1.2, 0.45], uv_imp_pennant),
+        cube([-8.6, 14.3, 9.25], [17.2, 1.2, 0.45], uv_imp_pennant),
+        # Módulo Ala Izquierda (fan racks múltiples)
+        cube([-17.2, 2.2, -8.2], [8.8, 10.6, 16.4], uv_imp_wing),
+        cube([-17.4, 12.2, -8.4], [9.0, 1.0, 16.8], uv_gold),
+        cube([-17.3, 10.7, -8.6], [8.6, 1.5, 0.45], uv_imp_pennant),
+        # Módulo Ala Derecha (fan racks múltiples)
+        cube([8.4, 2.2, -8.2], [8.8, 10.6, 16.4], uv_imp_wing),
+        cube([8.4, 12.2, -8.4], [9.0, 1.0, 16.8], uv_gold),
+        cube([8.7, 10.7, -8.6], [8.6, 1.5, 0.45], uv_imp_pennant),
+        # Consola de ignición imperial delantera (perfil bajo para lucir Corona + placa "1000")
+        cube([-3.5, 2.2, -10.9], [7.0, 2.7, 1.8], uv_console),
+        cube([-3.7, 4.8, -11.0], [7.4, 0.45, 2.0], uv_gold),
+        # Puentes de mecha interconectados entre consola y alas
+        cube([-9.5, 3.4, -9.7], [6.0, 0.65, 0.65], uv_fuse),
+        cube([3.5, 3.4, -9.7], [6.0, 0.65, 0.65], uv_fuse),
+    ]
+    # Morteros calibre grueso centrales (5x4 = 20 tubos negros/oro, centro elevado)
+    for ix in (-6.6, -3.9, -1.2, 1.5, 4.2):
+        for iz in (-6.8, -3.0, 0.8, 4.6):
+            is_center = abs(ix + 1.2) < 2.8 and abs(iz + 1.1) < 2.4
+            h_imp = 6.2 if is_center else 4.8
+            imp_body.append(cube([ix, 16.0, iz], [2.2, h_imp, 2.2], uv_imp_tube))
+    # Alas laterales con 3 filas de morteros en abanico (±16°, ±28°, ±40°)
+    for iz in (-5.6, -2.0, 1.6, 5.2):
+        imp_body.append(cube([-11.2, 13.0, iz], [2.0, 5.2, 2.0], uv_imp_tube, rot=[0, 0, -16], piv=[-10.2, 13.0, iz + 1.0]))
+        imp_body.append(cube([9.2, 13.0, iz], [2.0, 5.2, 2.0], uv_imp_tube, rot=[0, 0, 16], piv=[10.2, 13.0, iz + 1.0]))
+        imp_body.append(cube([-13.8, 12.7, iz], [2.0, 5.6, 2.0], uv_imp_tube, rot=[0, 0, -28], piv=[-12.8, 12.7, iz + 1.0]))
+        imp_body.append(cube([11.8, 12.7, iz], [2.0, 5.6, 2.0], uv_imp_tube, rot=[0, 0, 28], piv=[12.8, 12.7, iz + 1.0]))
+        imp_body.append(cube([-16.4, 12.3, iz], [2.0, 6.0, 2.0], uv_imp_tube, rot=[0, 0, -40], piv=[-15.4, 12.3, iz + 1.0]))
+        imp_body.append(cube([14.4, 12.3, iz], [2.0, 6.0, 2.0], uv_imp_tube, rot=[0, 0, 40], piv=[15.4, 12.3, iz + 1.0]))
+
+    geo_imp = {
+        "description": {
+            "identifier": "geometry.fcx_firework_cake_imperial",
+            "texture_width": 128,
+            "texture_height": 256,
+            "visible_bounds_width": 3.8,
+            "visible_bounds_height": 2.6,
+            "visible_bounds_offset": [0, 1.1, 0],
+        },
+        "bones": [
+            {"name": "root", "pivot": [0, 0, 0]},
+            {"name": "body", "parent": "root", "pivot": [0, 0, 0], "cubes": imp_body},
+            {
+                "name": "fuse",
+                "parent": "body",
+                "pivot": [0, 5.2, -10.2],
+                "cubes": [
+                    cube([-0.5, 5.2, -10.7], [1.0, 3.0, 1.0], uv_fuse, rot=[-22, 0, 0], piv=[0, 5.2, -10.2]),
+                    cube([-13.0, 12.8, -8.5], [0.8, 3.0, 0.8], uv_fuse, rot=[-16, 0, -14], piv=[-12.6, 12.8, -8.1]),
+                    cube([12.2, 12.8, -8.5], [0.8, 3.0, 0.8], uv_fuse, rot=[-16, 0, 14], piv=[12.6, 12.8, -8.1]),
+                ],
+            },
+            {
+                "name": "spark",
+                "parent": "fuse",
+                "pivot": [0, 8.2, -11.5],
+                "cubes": [
+                    cube([-0.9, 7.3, -12.4], [1.8, 1.8, 1.8], uv_spark),
+                    cube([-13.8, 15.2, -9.5], [1.4, 1.4, 1.4], uv_spark),
+                    cube([12.4, 15.2, -9.5], [1.4, 1.4, 1.4], uv_spark),
+                ],
+            },
+        ],
+    }
+
+    all_geos = [geo_chica, geo_med, geo_gde, geo_sup, geo_imp]
     write_json(
         os.path.join(RP_MODELS, "fcx_firework_cake.geo.json"),
         {
@@ -882,7 +1118,7 @@ def generate_cake_models_and_entity():
     }
     write_json(os.path.join(RP_ANIMS, "fcx_firework_cake.animation.json"), anims)
 
-    # Render Controller (4 variantes compartiendo atlas único)
+    # Render Controller (5 variantes compartiendo atlas único)
     rc = {
         "format_version": "1.8.0",
         "render_controllers": {
@@ -894,6 +1130,7 @@ def generate_cake_models_and_entity():
                             "Geometry.medium",
                             "Geometry.large",
                             "Geometry.supreme",
+                            "Geometry.imperial",
                         ]
                     }
                 },
@@ -920,6 +1157,7 @@ def generate_cake_models_and_entity():
                     "medium": "geometry.fcx_firework_cake_medium",
                     "large": "geometry.fcx_firework_cake_large",
                     "supreme": "geometry.fcx_firework_cake_supreme",
+                    "imperial": "geometry.fcx_firework_cake_imperial",
                 },
                 "animations": {
                     "idle_fuse": "animation.fcx_firework_cake.idle_fuse",
@@ -964,6 +1202,10 @@ def generate_cake_models_and_entity():
                     "minecraft:variant": {"value": 3},
                     "minecraft:collision_box": {"width": 1.65, "height": 1.15},
                 },
+                "fcx:tier_4": {
+                    "minecraft:variant": {"value": 4},
+                    "minecraft:collision_box": {"width": 2.15, "height": 1.35},
+                },
                 "fcx:state_idle": {
                     "minecraft:mark_variant": {"value": 0},
                 },
@@ -985,20 +1227,24 @@ def generate_cake_models_and_entity():
             },
             "events": {
                 "fcx:set_tier_0": {
-                    "remove": {"component_groups": ["fcx:tier_1", "fcx:tier_2", "fcx:tier_3"]},
+                    "remove": {"component_groups": ["fcx:tier_1", "fcx:tier_2", "fcx:tier_3", "fcx:tier_4"]},
                     "add": {"component_groups": ["fcx:tier_0", "fcx:state_idle"]},
                 },
                 "fcx:set_tier_1": {
-                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_2", "fcx:tier_3"]},
+                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_2", "fcx:tier_3", "fcx:tier_4"]},
                     "add": {"component_groups": ["fcx:tier_1", "fcx:state_idle"]},
                 },
                 "fcx:set_tier_2": {
-                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_1", "fcx:tier_3"]},
+                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_1", "fcx:tier_3", "fcx:tier_4"]},
                     "add": {"component_groups": ["fcx:tier_2", "fcx:state_idle"]},
                 },
                 "fcx:set_tier_3": {
-                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_1", "fcx:tier_2"]},
+                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_1", "fcx:tier_2", "fcx:tier_4"]},
                     "add": {"component_groups": ["fcx:tier_3", "fcx:state_idle"]},
+                },
+                "fcx:set_tier_4": {
+                    "remove": {"component_groups": ["fcx:tier_0", "fcx:tier_1", "fcx:tier_2", "fcx:tier_3"]},
+                    "add": {"component_groups": ["fcx:tier_4", "fcx:state_idle"]},
                 },
                 "fcx:start_firing": {
                     "remove": {"component_groups": ["fcx:state_idle"]},
@@ -1017,7 +1263,7 @@ def generate_cake_models_and_entity():
 
 
 # =========================================================================
-# 4. 6 PARTÍCULAS DINÁMICAS CON MolangVariableMap (format_version: 1.10.0)
+# 4. 9 PARTÍCULAS EMISIVAS CON MolangVariableMap (particles_add, 1.10.0)
 # =========================================================================
 
 def generate_molang_particles():
@@ -1026,6 +1272,13 @@ def generate_molang_particles():
         "variable.cr = variable.has_rgb ? variable.r : 1.0;"
         "variable.cg = variable.has_rgb ? variable.g : 0.85;"
         "variable.cb = variable.has_rgb ? variable.b : 0.25;"
+    )
+    RGB2_INIT = (
+        RGB_INIT
+        + "variable.has_rgb2 = (variable.r2 + variable.g2 + variable.b2) > 0.001;"
+        + "variable.cr2 = variable.has_rgb2 ? variable.r2 : 0.20;"
+        + "variable.cg2 = variable.has_rgb2 ? variable.g2 : 0.92;"
+        + "variable.cb2 = variable.has_rgb2 ? variable.b2 : 1.0;"
     )
 
     def build_particle(ident, comps):
@@ -1051,39 +1304,39 @@ def generate_molang_particles():
     }
 
     particles = {
-        # 1. Estela del proyectil ascendiendo desde el tubo
+        # 1. Estela gruesa y brillante del proyectil ascendiendo desde el tubo (~2.1x)
         "fcx_fw_comet_trail.particle.json": build_particle("fcx:fw_comet_trail", {
             "minecraft:emitter_initialization": {
                 "creation_expression": RGB_INIT,
             },
-            "minecraft:emitter_rate_instant": {"num_particles": 5},
+            "minecraft:emitter_rate_instant": {"num_particles": 7},
             "minecraft:emitter_lifetime_once": {"active_time": 0.1},
-            "minecraft:emitter_shape_sphere": {"radius": 0.09, "direction": "outwards"},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.28, 0.50)"},
-            "minecraft:particle_initial_speed": "math.random(0.35, 1.15)",
+            "minecraft:emitter_shape_sphere": {"radius": 0.16, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.42, 0.78)"},
+            "minecraft:particle_initial_speed": "math.random(0.45, 1.45)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -1.8, 0],
-                "linear_drag_coefficient": 2.2,
+                "linear_acceleration": [0, -1.65, 0],
+                "linear_drag_coefficient": 1.85,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.16 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
-                    "0.16 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
+                    "0.34 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
+                    "0.34 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "math.min(1.0, variable.cr + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-                    "math.min(1.0, variable.cg + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-                    "math.min(1.0, variable.cb + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-                    "1.0 - v.particle_age / v.particle_lifetime",
+                    "math.min(1.0, variable.cr + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cg + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cb + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.4)",
                 ]
             },
         }),
 
-        # 2. Estrella/chispa puntual de alto brillo para figuras geométricas en el cielo
+        # 2. Estrella/chispa puntual GIGANTE de alto brillo para figuras en el cielo (~2.0x)
         "fcx_fw_point_star.particle.json": build_particle("fcx:fw_point_star", {
             "minecraft:emitter_initialization": {
                 "creation_expression": (
@@ -1097,168 +1350,271 @@ def generate_molang_particles():
             "minecraft:emitter_shape_point": {
                 "offset": [0, 0, 0],
                 "direction": [
-                    "variable.has_vel ? variable.vx : math.random(-0.35, 0.35)",
-                    "variable.has_vel ? variable.vy : math.random(-0.35, 0.35)",
-                    "variable.has_vel ? variable.vz : math.random(-0.35, 0.35)",
+                    "variable.has_vel ? variable.vx : math.random(-0.45, 0.45)",
+                    "variable.has_vel ? variable.vy : math.random(-0.45, 0.45)",
+                    "variable.has_vel ? variable.vz : math.random(-0.45, 0.45)",
                 ],
             },
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.05, 1.48)"},
-            "minecraft:particle_initial_speed": "variable.has_vel ? variable.spd : math.random(0.25, 0.65)",
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.45, 2.15)"},
+            "minecraft:particle_initial_speed": "variable.has_vel ? variable.spd : math.random(0.35, 0.85)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -1.25, 0],
-                "linear_drag_coefficient": 1.85,
+                "linear_acceleration": [0, -1.10, 0],
+                "linear_drag_coefficient": 1.65,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.28 * (1.0 - v.particle_age / v.particle_lifetime * 0.58)",
-                    "0.28 * (1.0 - v.particle_age / v.particle_lifetime * 0.58)",
+                    "0.56 * math.min(1.15, 0.65 + (v.particle_age / v.particle_lifetime) * 2.2) * (1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.8) * 0.62)",
+                    "0.56 * math.min(1.15, 0.65 + (v.particle_age / v.particle_lifetime) * 2.2) * (1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.8) * 0.62)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "math.min(1.0, variable.cr + 0.35 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.0))",
-                    "math.min(1.0, variable.cg + 0.35 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.0))",
-                    "math.min(1.0, variable.cb + 0.35 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.0))",
-                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 2)",
+                    "math.min(1.0, variable.cr + 0.42 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.2))",
+                    "math.min(1.0, variable.cg + 0.42 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.2))",
+                    "math.min(1.0, variable.cb + 0.42 * math.max(0.0, 1.0 - (v.particle_age / v.particle_lifetime) * 3.2))",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 2.0)",
                 ]
             },
         }),
 
-        # 3. Sauce llorón / brocado de caída lenta y larga
+        # 3. Sauce llorón / brocado de caída larga y luminosa (~1.9x)
         "fcx_fw_willow_drop.particle.json": build_particle("fcx:fw_willow_drop", {
             "minecraft:emitter_initialization": {
                 "creation_expression": RGB_INIT,
             },
             "minecraft:emitter_rate_instant": {"num_particles": 4},
             "minecraft:emitter_lifetime_once": {"active_time": 0.1},
-            "minecraft:emitter_shape_sphere": {"radius": 0.22, "direction": "outwards"},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.65, 2.35)"},
-            "minecraft:particle_initial_speed": "math.random(1.8, 4.4)",
+            "minecraft:emitter_shape_sphere": {"radius": 0.34, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.10, 2.85)"},
+            "minecraft:particle_initial_speed": "math.random(2.6, 6.2)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -3.1, 0],
-                "linear_drag_coefficient": 1.35,
+                "linear_acceleration": [0, -2.55, 0],
+                "linear_drag_coefficient": 1.25,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.20 * (1.0 - v.particle_age / v.particle_lifetime * 0.65)",
-                    "0.20 * (1.0 - v.particle_age / v.particle_lifetime * 0.65)",
+                    "0.38 * (1.0 - v.particle_age / v.particle_lifetime * 0.60)",
+                    "0.38 * (1.0 - v.particle_age / v.particle_lifetime * 0.60)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "variable.cr",
-                    "variable.cg * (1.0 - v.particle_age / v.particle_lifetime * 0.28)",
-                    "variable.cb * (1.0 - v.particle_age / v.particle_lifetime * 0.45)",
-                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.8)",
+                    "math.min(1.0, variable.cr + 0.22 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "variable.cg * (1.0 - v.particle_age / v.particle_lifetime * 0.22)",
+                    "variable.cb * (1.0 - v.particle_age / v.particle_lifetime * 0.38)",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.85)",
                 ]
             },
         }),
 
-        # 4. Destellos parpadeantes intermitentes (strobe)
+        # 4. Destellos parpadeantes intermitentes gigantes (strobe ~1.95x)
         "fcx_fw_strobe_flash.particle.json": build_particle("fcx:fw_strobe_flash", {
             "minecraft:emitter_initialization": {
                 "creation_expression": RGB_INIT,
             },
             "minecraft:emitter_rate_instant": {"num_particles": 3},
             "minecraft:emitter_lifetime_once": {"active_time": 0.1},
-            "minecraft:emitter_shape_sphere": {"radius": 0.25, "direction": "outwards"},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.30, 1.90)"},
-            "minecraft:particle_initial_speed": "math.random(0.6, 1.8)",
+            "minecraft:emitter_shape_sphere": {"radius": 0.38, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.65, 2.40)"},
+            "minecraft:particle_initial_speed": "math.random(0.85, 2.45)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -0.85, 0],
-                "linear_drag_coefficient": 2.4,
+                "linear_acceleration": [0, -0.78, 0],
+                "linear_drag_coefficient": 2.15,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.26 * (math.sin(v.particle_age * 1620.0 + v.particle_random_1 * 360.0) > 0.15 ? 1.15 : 0.12)",
-                    "0.26 * (math.sin(v.particle_age * 1620.0 + v.particle_random_1 * 360.0) > 0.15 ? 1.15 : 0.12)",
+                    "0.50 * (math.sin(v.particle_age * 1620.0 + v.particle_random_1 * 360.0) > 0.10 ? 1.20 : 0.14)",
+                    "0.50 * (math.sin(v.particle_age * 1620.0 + v.particle_random_1 * 360.0) > 0.10 ? 1.20 : 0.14)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "math.min(1.0, variable.cr + 0.35)",
-                    "math.min(1.0, variable.cg + 0.35)",
-                    "math.min(1.0, variable.cb + 0.35)",
-                    "1.0 - v.particle_age / v.particle_lifetime",
+                    "math.min(1.0, variable.cr + 0.40)",
+                    "math.min(1.0, variable.cg + 0.40)",
+                    "math.min(1.0, variable.cb + 0.40)",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.6)",
                 ]
             },
         }),
 
-        # 5. Micro-estallido crepitante secundario (crackle pop)
+        # 5. Micro-estallido crepitante secundario de alto impacto (crackle pop ~1.85x)
         "fcx_fw_crackle_pop.particle.json": build_particle("fcx:fw_crackle_pop", {
             "minecraft:emitter_initialization": {
                 "creation_expression": RGB_INIT,
             },
-            "minecraft:emitter_rate_instant": {"num_particles": 12},
+            "minecraft:emitter_rate_instant": {"num_particles": 14},
             "minecraft:emitter_lifetime_once": {"active_time": 0.1},
-            "minecraft:emitter_shape_sphere": {"radius": 0.15, "direction": "outwards"},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.32, 0.58)"},
-            "minecraft:particle_initial_speed": "math.random(3.2, 6.8)",
+            "minecraft:emitter_shape_sphere": {"radius": 0.25, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.45, 0.80)"},
+            "minecraft:particle_initial_speed": "math.random(4.5, 9.2)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -4.2, 0],
-                "linear_drag_coefficient": 3.2,
+                "linear_acceleration": [0, -4.0, 0],
+                "linear_drag_coefficient": 2.8,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.21 * (1.0 - v.particle_age / v.particle_lifetime * 0.78)",
-                    "0.21 * (1.0 - v.particle_age / v.particle_lifetime * 0.78)",
+                    "0.39 * (1.0 - v.particle_age / v.particle_lifetime * 0.74)",
+                    "0.39 * (1.0 - v.particle_age / v.particle_lifetime * 0.74)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "math.min(1.0, variable.cr + 0.45 * (1.0 - v.particle_age / v.particle_lifetime))",
-                    "math.min(1.0, variable.cg + 0.45 * (1.0 - v.particle_age / v.particle_lifetime))",
-                    "math.min(1.0, variable.cb + 0.45 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cr + 0.48 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cg + 0.48 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cb + 0.48 * (1.0 - v.particle_age / v.particle_lifetime))",
                     "1.0 - v.particle_age / v.particle_lifetime",
                 ]
             },
         }),
 
-        # 6. Chorro vertical / abanico directo desde la boca de la caja (mina terrestre)
+        # 6. Chorro vertical / abanico directo desde la boca de la caja (mina terrestre ~1.95x)
         "fcx_fw_ground_mine.particle.json": build_particle("fcx:fw_ground_mine", {
             "minecraft:emitter_initialization": {
                 "creation_expression": RGB_INIT,
             },
-            "minecraft:emitter_rate_instant": {"num_particles": 18},
+            "minecraft:emitter_rate_instant": {"num_particles": 20},
             "minecraft:emitter_lifetime_once": {"active_time": 0.12},
             "minecraft:emitter_shape_disc": {
-                "radius": 0.28,
+                "radius": 0.38,
                 "plane_normal": "y",
                 "surface_only": False,
                 "direction": [
-                    "math.random(-0.55, 0.55)",
-                    "math.random(1.3, 2.3)",
-                    "math.random(-0.55, 0.55)",
+                    "math.random(-0.62, 0.62)",
+                    "math.random(1.45, 2.55)",
+                    "math.random(-0.62, 0.62)",
                 ],
             },
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.65, 1.15)"},
-            "minecraft:particle_initial_speed": "math.random(5.8, 9.8)",
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.85, 1.45)"},
+            "minecraft:particle_initial_speed": "math.random(7.5, 13.0)",
             "minecraft:particle_motion_dynamic": {
-                "linear_acceleration": [0, -5.8, 0],
-                "linear_drag_coefficient": 1.6,
+                "linear_acceleration": [0, -5.4, 0],
+                "linear_drag_coefficient": 1.45,
             },
             "minecraft:particle_appearance_billboard": {
                 "size": [
-                    "0.22 * (1.0 - v.particle_age / v.particle_lifetime * 0.65)",
-                    "0.22 * (1.0 - v.particle_age / v.particle_lifetime * 0.65)",
+                    "0.42 * (1.0 - v.particle_age / v.particle_lifetime * 0.62)",
+                    "0.42 * (1.0 - v.particle_age / v.particle_lifetime * 0.62)",
                 ],
                 "facing_camera_mode": "rotate_xyz",
                 "uv": base_uv,
             },
             "minecraft:particle_appearance_tinting": {
                 "color": [
-                    "variable.cr",
-                    "variable.cg",
-                    "variable.cb",
+                    "math.min(1.0, variable.cr + 0.25 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cg + 0.25 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cb + 0.25 * (1.0 - v.particle_age / v.particle_lifetime))",
                     "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.6)",
+                ]
+            },
+        }),
+
+        # 7. NUEVA: Destello central gigante de detonación (1.8-2.8b visual en particles_add, 0.28s)
+        "fcx_fw_burst_flash.particle.json": build_particle("fcx:fw_burst_flash", {
+            "minecraft:emitter_initialization": {
+                "creation_expression": RGB_INIT,
+            },
+            "minecraft:emitter_rate_instant": {"num_particles": 2},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.08},
+            "minecraft:emitter_shape_point": {"offset": [0, 0, 0]},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": 0.28},
+            "minecraft:particle_initial_speed": 0.0,
+            "minecraft:particle_appearance_billboard": {
+                "size": [
+                    "2.25 * (0.55 + 0.65 * (v.particle_age / v.particle_lifetime))",
+                    "2.25 * (0.55 + 0.65 * (v.particle_age / v.particle_lifetime))",
+                ],
+                "facing_camera_mode": "rotate_xyz",
+                "uv": base_uv,
+            },
+            "minecraft:particle_appearance_tinting": {
+                "color": [
+                    "math.min(1.0, variable.cr + 0.55 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cg + 0.55 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.min(1.0, variable.cb + 0.55 * (1.0 - v.particle_age / v.particle_lifetime))",
+                    "math.pow(1.0 - v.particle_age / v.particle_lifetime, 1.35)",
+                ]
+            },
+        }),
+
+        # 8. NUEVA: Chispas brocado / kamuro de caída muy lenta (2.8s-3.4s) y brillo pulsante
+        "fcx_fw_glitter_tail.particle.json": build_particle("fcx:fw_glitter_tail", {
+            "minecraft:emitter_initialization": {
+                "creation_expression": RGB_INIT,
+            },
+            "minecraft:emitter_rate_instant": {"num_particles": 4},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.1},
+            "minecraft:emitter_shape_sphere": {"radius": 0.36, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(2.80, 3.40)"},
+            "minecraft:particle_initial_speed": "math.random(2.4, 5.8)",
+            "minecraft:particle_motion_dynamic": {
+                "linear_acceleration": [0, -1.85, 0],
+                "linear_drag_coefficient": 1.15,
+            },
+            "minecraft:particle_appearance_billboard": {
+                "size": [
+                    "0.40 * (0.72 + 0.36 * math.sin(v.particle_age * 1100.0 + v.particle_random_1 * 360.0)) * (1.0 - v.particle_age / v.particle_lifetime * 0.45)",
+                    "0.40 * (0.72 + 0.36 * math.sin(v.particle_age * 1100.0 + v.particle_random_1 * 360.0)) * (1.0 - v.particle_age / v.particle_lifetime * 0.45)",
+                ],
+                "facing_camera_mode": "rotate_xyz",
+                "uv": base_uv,
+            },
+            "minecraft:particle_appearance_tinting": {
+                "color": [
+                    "math.min(1.0, variable.cr + 0.20 * math.abs(math.sin(v.particle_age * 900.0)))",
+                    "math.min(1.0, variable.cg + 0.15 * math.abs(math.sin(v.particle_age * 900.0)))",
+                    "math.min(1.0, variable.cb + 0.10 * math.abs(math.sin(v.particle_age * 900.0)))",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 2.2)",
+                ]
+            },
+        }),
+
+        # 9. NUEVA: Partícula Camaleón que transiciona de color (r/g/b -> r2/g2/b2) en vivo
+        "fcx_fw_color_shift.particle.json": build_particle("fcx:fw_color_shift", {
+            "minecraft:emitter_initialization": {
+                "creation_expression": (
+                    RGB2_INIT
+                    + "variable.spd = math.sqrt(variable.vx * variable.vx + variable.vy * variable.vy + variable.vz * variable.vz);"
+                    + "variable.has_vel = variable.spd > 0.01;"
+                ),
+            },
+            "minecraft:emitter_rate_instant": {"num_particles": 2},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.1},
+            "minecraft:emitter_shape_point": {
+                "offset": [0, 0, 0],
+                "direction": [
+                    "variable.has_vel ? variable.vx : math.random(-0.45, 0.45)",
+                    "variable.has_vel ? variable.vy : math.random(-0.45, 0.45)",
+                    "variable.has_vel ? variable.vz : math.random(-0.45, 0.45)",
+                ],
+            },
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(1.55, 2.30)"},
+            "minecraft:particle_initial_speed": "variable.has_vel ? variable.spd : math.random(0.4, 0.9)",
+            "minecraft:particle_motion_dynamic": {
+                "linear_acceleration": [0, -1.05, 0],
+                "linear_drag_coefficient": 1.60,
+            },
+            "minecraft:particle_appearance_billboard": {
+                "size": [
+                    "0.58 * math.min(1.15, 0.70 + (v.particle_age / v.particle_lifetime) * 2.0) * (1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.9) * 0.58)",
+                    "0.58 * math.min(1.15, 0.70 + (v.particle_age / v.particle_lifetime) * 2.0) * (1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.9) * 0.58)",
+                ],
+                "facing_camera_mode": "rotate_xyz",
+                "uv": base_uv,
+            },
+            "minecraft:particle_appearance_tinting": {
+                "color": [
+                    "math.lerp(variable.cr, variable.cr2, math.clamp((v.particle_age / v.particle_lifetime) * 1.45 - 0.15, 0.0, 1.0))",
+                    "math.lerp(variable.cg, variable.cg2, math.clamp((v.particle_age / v.particle_lifetime) * 1.45 - 0.15, 0.0, 1.0))",
+                    "math.lerp(variable.cb, variable.cb2, math.clamp((v.particle_age / v.particle_lifetime) * 1.45 - 0.15, 0.0, 1.0))",
+                    "1.0 - math.pow(v.particle_age / v.particle_lifetime, 2.0)",
                 ]
             },
         }),
@@ -1270,14 +1626,15 @@ def generate_molang_particles():
 
 
 # =========================================================================
-# 5. 4 ÍTEMS BP (1.21.50) + 4 RECETAS (1.20.10) + TRADUCCIONES DUALES
+# 5. 5 ÍTEMS BP (1.21.50) + 5 RECETAS (1.20.10) + TRADUCCIONES DUALES
 # =========================================================================
 
 CAKE_ITEMS = [
-    ("fcx:bateria_chica", "fcx_bateria_chica", 8, "Batería Pirotécnica Chica · 9 Tiros", "Small Firework Battery · 9 Shots", False),
-    ("fcx:bateria_mediana", "fcx_bateria_mediana", 4, "Batería Pirotécnica Mediana · 25 Tiros", "Medium Firework Battery · 25 Shots", False),
-    ("fcx:bateria_grande", "fcx_bateria_grande", 2, "Batería Pirotécnica Grande · 49 Tiros", "Large Firework Battery · 49 Shots", False),
-    ("fcx:bateria_suprema", "fcx_bateria_suprema", 1, "Batería Pirotécnica Suprema · 80 Tiros", "Supreme Firework Battery · 80 Shots", True),
+    ("fcx:bateria_chica", "fcx_bateria_chica", 8, "Batería Pirotécnica Chica · 100 Tiros", "Small Firework Battery · 100 Shots", False),
+    ("fcx:bateria_mediana", "fcx_bateria_mediana", 4, "Batería Pirotécnica Mediana · 200 Tiros", "Medium Firework Battery · 200 Shots", False),
+    ("fcx:bateria_grande", "fcx_bateria_grande", 2, "Batería Pirotécnica Grande · 300 Tiros", "Large Firework Battery · 300 Shots", False),
+    ("fcx:bateria_suprema", "fcx_bateria_suprema", 1, "Batería Pirotécnica Suprema · 500 Tiros", "Supreme Firework Battery · 500 Shots", True),
+    ("fcx:bateria_imperial_1000", "fcx_bateria_imperial_1000", 1, "Batería Imperial · 1,000 Tiros", "Imperial 1000-Shot Compound Cake", True),
 ]
 
 
@@ -1375,6 +1732,23 @@ def generate_bp_items_and_recipes():
                 },
                 "unlock": [{"item": "fcx:bateria_grande"}],
                 "result": {"item": "fcx:bateria_suprema", "count": 1},
+            },
+        },
+        "fcx_bateria_imperial_1000_recipe.json": {
+            "format_version": "1.20.10",
+            "minecraft:recipe_shaped": {
+                "description": {"identifier": "fcx:bateria_imperial_1000_recipe"},
+                "tags": ["crafting_table"],
+                "pattern": ["SNS", "FGF", "DGD"],
+                "key": {
+                    "S": {"item": "fcx:bateria_suprema"},
+                    "N": {"item": "minecraft:nether_star"},
+                    "F": {"item": "fcx:christmas_firework"},
+                    "G": {"item": "minecraft:gold_block"},
+                    "D": {"item": "minecraft:diamond_block"},
+                },
+                "unlock": [{"item": "fcx:bateria_suprema"}],
+                "result": {"item": "fcx:bateria_imperial_1000", "count": 1},
             },
         },
     }
@@ -1549,69 +1923,73 @@ def render_geo_tile(geo, tex_img, w=220, h=240, yaw_deg=30.0, pitch_deg=24.0, fi
 
 
 def generate_qa_sheet(geos, atlas_img, icons):
-    pad = 14
-    tile_w = 190
-    pair_w = tile_w * 2 + 6
-    row1_h = 250
-    row2_h = 210
-    w = 4 * pair_w + 5 * pad
-    h = 42 + row1_h + pad + row2_h + 2 * pad
+    pad = 12
+    tile_w = 166
+    pair_w = tile_w * 2 + 4
+    row1_h = 252
+    row2_h = 216
+    w = 5 * pair_w + 6 * pad
+    h = 44 + row1_h + pad + row2_h + 2 * pad
 
     sheet = Image.new("RGBA", (w, h), (12, 16, 26, 255))
     draw = ImageDraw.Draw(sheet)
     draw.text(
         (pad, 14),
-        "FCX Navidad Fase 9A v1.8.0 - 4 Baterias Pirotecnicas 3D a Escala (Frontal/Trasera 3/4) + Atlas 128x128 + 4 Iconos 16x16",
+        "FCX Navidad v1.11.0 - 5 Baterias Pirotecnicas 3D a Escala (incl. Imperial 1,000 Tiros) + Atlas 128x256 + 5 Iconos 16x16",
         fill=(252, 224, 128, 255),
     )
 
     specs = [
-        (0, "Nv1: Bateria Chica (9 Tiros | 3x3)"),
-        (1, "Nv2: Bateria Mediana (25 Tiros | 5x5)"),
-        (2, "Nv3: Bateria Grande (49 Tiros | Abanico)"),
-        (3, "Nv4: Bateria Suprema (80 Tiros | 3 Modulos)"),
+        (0, "Nv1: Chica (100 Tiros)"),
+        (1, "Nv2: Mediana (200 Tiros)"),
+        (2, "Nv3: Grande (300 Tiros)"),
+        (3, "Nv4: Suprema (500 Tiros)"),
+        (4, "Nv5: IMPERIAL (1,000 Tiros)"),
     ]
-    shared_scale = 5.0
-    ground_y = 178
+    shared_scale = 3.9
+    ground_y = 180
     for i, (gidx, lbl) in enumerate(specs):
         x0 = pad + i * (pair_w + pad)
-        y0 = 42
-        front = render_geo_tile(geos[gidx], atlas_img, tile_w, row1_h - 26, yaw_deg=30.0, pitch_deg=-26.0, fixed_scale=shared_scale, ground_y_px=ground_y)
-        back = render_geo_tile(geos[gidx], atlas_img, tile_w, row1_h - 26, yaw_deg=210.0, pitch_deg=-26.0, fixed_scale=shared_scale, ground_y_px=ground_y)
-        ImageDraw.Draw(front).line([(10, ground_y), (tile_w - 10, ground_y)], fill=(64, 82, 112, 255), width=1)
-        ImageDraw.Draw(back).line([(10, ground_y), (tile_w - 10, ground_y)], fill=(64, 82, 112, 255), width=1)
-        ImageDraw.Draw(front).text((8, 6), "Frontal 3/4", fill=(180, 210, 245, 255))
-        ImageDraw.Draw(back).text((8, 6), "Trasera 3/4", fill=(180, 210, 245, 255))
+        y0 = 44
+        front = render_geo_tile(geos[gidx], atlas_img, tile_w, row1_h - 26, yaw_deg=26.0, pitch_deg=-24.0, fixed_scale=shared_scale, ground_y_px=ground_y)
+        back = render_geo_tile(geos[gidx], atlas_img, tile_w, row1_h - 26, yaw_deg=206.0, pitch_deg=-24.0, fixed_scale=shared_scale, ground_y_px=ground_y)
+        ImageDraw.Draw(front).line([(8, ground_y), (tile_w - 8, ground_y)], fill=(64, 82, 112, 255), width=1)
+        ImageDraw.Draw(back).line([(8, ground_y), (tile_w - 8, ground_y)], fill=(64, 82, 112, 255), width=1)
+        ImageDraw.Draw(front).text((6, 6), "Frontal 3/4", fill=(180, 210, 245, 255))
+        ImageDraw.Draw(back).text((6, 6), "Trasera 3/4", fill=(180, 210, 245, 255))
         sheet.paste(front, (x0, y0))
-        sheet.paste(back, (x0 + tile_w + 6, y0))
-        draw.rectangle([x0, y0 + row1_h - 26, x0 + pair_w, y0 + row1_h], fill=(22, 30, 46, 255))
-        draw.text((x0 + 10, y0 + row1_h - 20), lbl, fill=(246, 248, 255, 255))
+        sheet.paste(back, (x0 + tile_w + 4, y0))
+        bg_bar = (54, 24, 34, 255) if gidx == 4 else (22, 30, 46, 255)
+        fg_bar = (255, 224, 112, 255) if gidx == 4 else (246, 248, 255, 255)
+        draw.rectangle([x0, y0 + row1_h - 26, x0 + pair_w, y0 + row1_h], fill=bg_bar)
+        draw.text((x0 + 10, y0 + row1_h - 20), lbl, fill=fg_bar)
 
-    # Fila 2: Atlas 128x128 ampliado + 4 iconos 16x16
-    y2 = 42 + row1_h + pad
+    # Fila 2: Atlas 128x160 activo ampliado + 5 iconos 16x16
+    y2 = 44 + row1_h + pad
     atlas_box_w = 240
     draw.rectangle([pad, y2, pad + atlas_box_w, y2 + row2_h], fill=(20, 26, 40, 255))
-    atlas_scaled = atlas_img.resize((160, 160), Image.NEAREST)
-    sheet.paste(atlas_scaled, (pad + (atlas_box_w - 160) // 2, y2 + 16), atlas_scaled)
-    draw.text((pad + 14, y2 + row2_h - 24), "Atlas Compartido 128x128", fill=(242, 246, 255, 255))
+    atlas_crop = atlas_img.crop((0, 0, 128, 160)).resize((140, 175), Image.NEAREST)
+    sheet.paste(atlas_crop, (pad + (atlas_box_w - 140) // 2, y2 + 10), atlas_crop)
+    draw.text((pad + 14, y2 + row2_h - 22), "Atlas Activo (128x256)", fill=(242, 246, 255, 255))
 
     icon_keys = [
-        ("fcx_bateria_chica", "Bateria Chica (9)"),
-        ("fcx_bateria_mediana", "Bateria Mediana (25)"),
-        ("fcx_bateria_grande", "Bateria Grande (49)"),
-        ("fcx_bateria_suprema", "Bateria Suprema (80)"),
+        ("fcx_bateria_chica", "Chica (100)"),
+        ("fcx_bateria_mediana", "Mediana (200)"),
+        ("fcx_bateria_grande", "Grande (300)"),
+        ("fcx_bateria_suprema", "Suprema (500)"),
+        ("fcx_bateria_imperial_1000", "IMPERIAL (1,000)"),
     ]
     cur_x = pad + atlas_box_w + pad
     rem_w = w - cur_x - pad
     slot_w = (rem_w - (len(icon_keys) - 1) * pad) // len(icon_keys)
     for i, (ikey, lbl) in enumerate(icon_keys):
         ix = cur_x + i * (slot_w + pad)
-        draw.rectangle([ix, y2, ix + slot_w, y2 + row2_h], fill=(20, 26, 40, 255))
+        draw.rectangle([ix, y2, ix + slot_w, y2 + row2_h], fill=(38, 20, 28, 255) if i == 4 else (20, 26, 40, 255))
         scaled = icons[ikey].resize((128, 128), Image.NEAREST)
-        sheet.paste(scaled, (ix + (slot_w - 128) // 2, y2 + 24), scaled)
-        draw.text((ix + 16, y2 + row2_h - 24), lbl, fill=(242, 246, 255, 255))
+        sheet.paste(scaled, (ix + (slot_w - 128) // 2, y2 + 28), scaled)
+        draw.text((ix + 16, y2 + row2_h - 22), lbl, fill=(255, 224, 112, 255) if i == 4 else (242, 246, 255, 255))
 
-    out = os.path.join(QA_DIR, "phase9a_firework_cakes.png")
+    out = os.path.join(QA_DIR, "phase9_imperial_1000_cakes.png")
     sheet.save(out, optimize=True)
     return out
 
@@ -1624,7 +2002,7 @@ def main():
     generate_bp_items_and_recipes()
     update_translations()
     qa_png = generate_qa_sheet(geos, atlas_img, icons)
-    print(f"[OK] Fase 9A generada: {len(icons)} iconos, atlas={os.path.basename(atlas_path)}, {len(geos)} modelos 3D, {len(parts)} particulas Molang, 4 items + 4 recetas.")
+    print(f"[OK] Baterias 100-1000 generadas: {len(icons)} iconos, atlas={os.path.basename(atlas_path)} ({atlas_img.size[0]}x{atlas_img.size[1]}), {len(geos)} modelos 3D, {len(parts)} particulas Molang, 5 items + 5 recetas.")
     print(f"[OK] Preview QA generado: {qa_png}")
 
 

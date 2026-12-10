@@ -44,6 +44,15 @@
           "height": 1.15
         }
       },
+      "fcx:tier_4": {
+        "minecraft:variant": {
+          "value": 4
+        },
+        "minecraft:collision_box": {
+          "width": 2.15,
+          "height": 1.35
+        }
+      },
       "fcx:state_idle": {
         "minecraft:mark_variant": {
           "value": 0
@@ -93,7 +102,8 @@
           "component_groups": [
             "fcx:tier_1",
             "fcx:tier_2",
-            "fcx:tier_3"
+            "fcx:tier_3",
+            "fcx:tier_4"
           ]
         },
         "add": {
@@ -108,7 +118,8 @@
           "component_groups": [
             "fcx:tier_0",
             "fcx:tier_2",
-            "fcx:tier_3"
+            "fcx:tier_3",
+            "fcx:tier_4"
           ]
         },
         "add": {
@@ -123,7 +134,8 @@
           "component_groups": [
             "fcx:tier_0",
             "fcx:tier_1",
-            "fcx:tier_3"
+            "fcx:tier_3",
+            "fcx:tier_4"
           ]
         },
         "add": {
@@ -138,12 +150,29 @@
           "component_groups": [
             "fcx:tier_0",
             "fcx:tier_1",
-            "fcx:tier_2"
+            "fcx:tier_2",
+            "fcx:tier_4"
           ]
         },
         "add": {
           "component_groups": [
             "fcx:tier_3",
+            "fcx:state_idle"
+          ]
+        }
+      },
+      "fcx:set_tier_4": {
+        "remove": {
+          "component_groups": [
+            "fcx:tier_0",
+            "fcx:tier_1",
+            "fcx:tier_2",
+            "fcx:tier_3"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:tier_4",
             "fcx:state_idle"
           ]
         }

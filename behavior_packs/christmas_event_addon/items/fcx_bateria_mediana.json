@@ -10,7 +10,7 @@
     "components": {
       "minecraft:icon": "fcx_bateria_mediana",
       "minecraft:display_name": {
-        "value": "Batería Pirotécnica Mediana · 25 Tiros"
+        "value": "Batería Pirotécnica Mediana · 200 Tiros"
       },
       "minecraft:max_stack_size": 4,
       "minecraft:hand_equipped": false

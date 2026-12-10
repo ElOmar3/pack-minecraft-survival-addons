@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Navidad — Evento y Recompensas",
-    "description": "Evento Navideño FCX: Puesto 3D de Don Cohete (combos y pago dual), 15 bloques 3D, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito), 4 baterías 3D (15 diseños), Piñata, 5 juguetes y 3 jefes 2.0.",
+    "description": "Evento Navideño FCX: Puesto 3D de Don Cohete (combos y pago dual), 15 bloques 3D, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito), 5 baterías 3D (100-1,000 tiros · 24 diseños · 24+ paletas), Piñata, 5 juguetes y 3 jefes 2.0.",
     "uuid": "b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7",
     "version": [
       1,
-      10,
+      11,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "a03db870-16fe-44d3-9ebf-2d7c6ff9dab7",
       "version": [
         1,
-        10,
+        11,
         0
       ]
     },
@@ -31,7 +31,7 @@
       "uuid": "9b774fe0-4884-4712-95b1-f9a4916eba0d",
       "version": [
         1,
-        10,
+        11,
         0
       ],
       "entry": "scripts/main.js"

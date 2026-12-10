@@ -342,6 +342,7 @@ const ITEM_BATERIA_CHICA = "fcx:bateria_chica";
 const ITEM_BATERIA_MEDIANA = "fcx:bateria_mediana";
 const ITEM_BATERIA_GRANDE = "fcx:bateria_grande";
 const ITEM_BATERIA_SUPREMA = "fcx:bateria_suprema";
+const ITEM_BATERIA_IMPERIAL = "fcx:bateria_imperial_1000";
 
 // Fase 9B: Gran Feria Pirotécnica Mexicana (16 Pirotecnias Reales; luz_bengala mejorada)
 const ITEM_BRUJITA = "fcx:brujita";
@@ -449,6 +450,7 @@ const FIREWORK_ITEM_IDS = new Set([
   ITEM_BATERIA_MEDIANA,
   ITEM_BATERIA_GRANDE,
   ITEM_BATERIA_SUPREMA,
+  ITEM_BATERIA_IMPERIAL,
 ]);
 
 const CASTLE_ITEM_IDS = new Set([
@@ -462,6 +464,7 @@ const CAKE_ITEM_IDS = new Set([
   ITEM_BATERIA_MEDIANA,
   ITEM_BATERIA_GRANDE,
   ITEM_BATERIA_SUPREMA,
+  ITEM_BATERIA_IMPERIAL,
 ]);
 
 const FERIA_9B_ITEM_IDS = new Set([
@@ -486,6 +489,7 @@ const FERIA_9B_ITEM_IDS = new Set([
 const MAX_ACTIVE_FIREWORKS = 6; // Arrojadizos y cohetes simultáneos
 const MAX_ACTIVE_CASTLES = 2;   // Castillos pirotécnicos simultáneos
 const MAX_ACTIVE_CAKES = 2;     // Baterías pirotécnicas 3D simultáneas
+const MAX_ACTIVE_IMPERIAL = 1;  // Batería Imperial 1,000 tiros exclusiva (bloquea otras cajas mientras corre)
 const MAX_ACTIVE_THROWABLES_9B = 10; // Arrojadizos 9B simultáneos
 const MAX_ACTIVE_GROUND_FX_9B = 4;   // Efectos de piso 3D 9B simultáneos
 const MAX_ACTIVE_TORITOS = 1;        // Torito de Feria simultáneo
@@ -495,10 +499,11 @@ const FW_COOLDOWN_BENGALA_MS = 2000;
 const FW_COOLDOWN_CASTILLO_CHICO_MS = 15000;
 const FW_COOLDOWN_CASTILLO_MEDIANO_MS = 25000;
 const FW_COOLDOWN_CASTILLO_GRANDE_MS = 40000;
-const FW_COOLDOWN_CAKE_CHICA_MS = 15000;
-const FW_COOLDOWN_CAKE_MEDIANA_MS = 25000;
-const FW_COOLDOWN_CAKE_GRANDE_MS = 35000;
-const FW_COOLDOWN_CAKE_SUPREMA_MS = 55000;
+const FW_COOLDOWN_CAKE_CHICA_MS = 30000;
+const FW_COOLDOWN_CAKE_MEDIANA_MS = 45000;
+const FW_COOLDOWN_CAKE_GRANDE_MS = 60000;
+const FW_COOLDOWN_CAKE_SUPREMA_MS = 90000;
+const FW_COOLDOWN_CAKE_IMPERIAL_MS = 180000;
 
 // Precios de Pirotecnia en Tienda de Bastones (Fase 8A / 9A / 9B)
 const SHOP_PRICE_9B_BRUJITA = 8;        // Pack 8x
@@ -525,10 +530,11 @@ const SHOP_PRICE_FW_ROCKET = 18;        // Pack 3x
 const SHOP_PRICE_FW_CASTILLO = 85;      // 1x Castillo Chico
 const SHOP_PRICE_FW_CASTILLO_MED = 190; // 1x Castillo Mediano
 const SHOP_PRICE_FW_CASTILLO_GDE = 380; // 1x Castillo Grande
-const SHOP_PRICE_CAKE_CHICA = 65;       // 1x Batería Chica (9 Tiros)
-const SHOP_PRICE_CAKE_MEDIANA = 150;    // 1x Batería Mediana (25 Tiros)
-const SHOP_PRICE_CAKE_GRANDE = 300;     // 1x Batería Grande (49 Tiros)
-const SHOP_PRICE_CAKE_SUPREMA = 550;    // 1x Batería Suprema (80 Tiros)
+const SHOP_PRICE_CAKE_CHICA = 65;       // 1x Batería Chica (100 Tiros)
+const SHOP_PRICE_CAKE_MEDIANA = 150;    // 1x Batería Mediana (200 Tiros)
+const SHOP_PRICE_CAKE_GRANDE = 300;     // 1x Batería Grande (300 Tiros)
+const SHOP_PRICE_CAKE_SUPREMA = 550;    // 1x Batería Suprema (500 Tiros)
+const SHOP_PRICE_CAKE_IMPERIAL = 1800;  // 1x Batería Imperial Exclusiva (1,000 Tiros)
 
 // Precios de la Tienda de Bastones
 const SHOP_PRICE_SANTA_HAT = 120;
@@ -1536,10 +1542,11 @@ function openFireworksGroundShop(player) {
     .button(`§c2x Metralleta 24 Tiros 3D\n§7Costo: §e${SHOP_PRICE_9B_METRALLETA} Bastones §8(Ristra rápida + remate)`)
     .button(`§41x Mortero Calibre Grueso 3D\n§7Costo: §e${SHOP_PRICE_9B_TUBO_MORTERO} Bastones §8(Mega-bomba a 24b)`)
     .button(`§c§l1x Torito de Feria 3D\n§7Costo: §e${SHOP_PRICE_9B_TORITO} Bastones §8(Show 16s + final tricolor)`)
-    .button(`§c1x Batería Chica (9 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_CHICA} Bastones §8(~12s)`)
-    .button(`§a1x Batería Mediana (25 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_MEDIANA} Bastones §8(~22s)`)
-    .button(`§b1x Batería Grande (49 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_GRANDE} Bastones §8(~34s)`)
-    .button(`§6§l1x Batería Suprema (80 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_SUPREMA} Bastones §8(15 Diseños · ~46s)`)
+    .button(`§c1x Batería Chica (100 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_CHICA} Bastones §8(~32s · 10+ Diseños)`)
+    .button(`§a1x Batería Mediana (200 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_MEDIANA} Bastones §8(~48s · Camaleón)`)
+    .button(`§b1x Batería Grande (300 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_GRANDE} Bastones §8(~65s · 6 Actos)`)
+    .button(`§6§l1x Batería Suprema (500 Tiros)\n§7Costo: §e${SHOP_PRICE_CAKE_SUPREMA} Bastones §8(22 Diseños · ~90s)`)
+    .button(`§4§l★ 1x Batería Imperial (1,000 Tiros) ★\n§7Costo: §e${SHOP_PRICE_CAKE_IMPERIAL} Bastones §8(EXCLUSIVA · 8 Actos · 2m15s)`)
     .button(`§d1x Castillo Chico\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO} Bastones §8(12s)`)
     .button(`§b1x Castillo Mediano\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_MED} Bastones §8(20s)`)
     .button(`§61x Castillo Grande\n§7Costo: §e${SHOP_PRICE_FW_CASTILLO_GDE} Bastones §8(30s)`)
@@ -1552,13 +1559,14 @@ function openFireworksGroundShop(player) {
     else if (idx === 2) buyShopItem(player, "2x Metralleta 24 Tiros 3D", SHOP_PRICE_9B_METRALLETA, () => giveItemSafe(player, ITEM_METRALLETA, 2), 1);
     else if (idx === 3) buyShopItem(player, "1x Mortero Calibre Grueso 3D", SHOP_PRICE_9B_TUBO_MORTERO, () => giveItemSafe(player, ITEM_TUBO_MORTERO, 1), 1);
     else if (idx === 4) buyShopItem(player, "1x Torito de Feria 3D", SHOP_PRICE_9B_TORITO, () => giveItemSafe(player, ITEM_TORITO_FERIA, 1), 1);
-    else if (idx === 5) buyShopItem(player, "1x Batería Pirotécnica Chica", SHOP_PRICE_CAKE_CHICA, () => giveItemSafe(player, ITEM_BATERIA_CHICA, 1), 1);
-    else if (idx === 6) buyShopItem(player, "1x Batería Pirotécnica Mediana", SHOP_PRICE_CAKE_MEDIANA, () => giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1), 1);
-    else if (idx === 7) buyShopItem(player, "1x Batería Pirotécnica Grande", SHOP_PRICE_CAKE_GRANDE, () => giveItemSafe(player, ITEM_BATERIA_GRANDE, 1), 1);
-    else if (idx === 8) buyShopItem(player, "1x Batería Pirotécnica Suprema", SHOP_PRICE_CAKE_SUPREMA, () => giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1), 1);
-    else if (idx === 9) buyShopItem(player, "1x Castillo Pirotécnico Chico", SHOP_PRICE_FW_CASTILLO, () => giveItemSafe(player, ITEM_CASTILLO, 1), 1);
-    else if (idx === 10) buyShopItem(player, "1x Castillo Pirotécnico Mediano", SHOP_PRICE_FW_CASTILLO_MED, () => giveItemSafe(player, ITEM_CASTILLO_MEDIANO, 1), 1);
-    else if (idx === 11) buyShopItem(player, "1x Castillo Pirotécnico Grande", SHOP_PRICE_FW_CASTILLO_GDE, () => giveItemSafe(player, ITEM_CASTILLO_GRANDE, 1), 1);
+    else if (idx === 5) buyShopItem(player, "1x Batería Pirotécnica Chica (100 Tiros)", SHOP_PRICE_CAKE_CHICA, () => giveItemSafe(player, ITEM_BATERIA_CHICA, 1), 1);
+    else if (idx === 6) buyShopItem(player, "1x Batería Pirotécnica Mediana (200 Tiros)", SHOP_PRICE_CAKE_MEDIANA, () => giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1), 1);
+    else if (idx === 7) buyShopItem(player, "1x Batería Pirotécnica Grande (300 Tiros)", SHOP_PRICE_CAKE_GRANDE, () => giveItemSafe(player, ITEM_BATERIA_GRANDE, 1), 1);
+    else if (idx === 8) buyShopItem(player, "1x Batería Pirotécnica Suprema (500 Tiros)", SHOP_PRICE_CAKE_SUPREMA, () => giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1), 1);
+    else if (idx === 9) buyShopItem(player, "1x Batería Imperial (1,000 Tiros)", SHOP_PRICE_CAKE_IMPERIAL, () => giveItemSafe(player, ITEM_BATERIA_IMPERIAL, 1), 1);
+    else if (idx === 10) buyShopItem(player, "1x Castillo Pirotécnico Chico", SHOP_PRICE_FW_CASTILLO, () => giveItemSafe(player, ITEM_CASTILLO, 1), 1);
+    else if (idx === 11) buyShopItem(player, "1x Castillo Pirotécnico Mediano", SHOP_PRICE_FW_CASTILLO_MED, () => giveItemSafe(player, ITEM_CASTILLO_MEDIANO, 1), 1);
+    else if (idx === 12) buyShopItem(player, "1x Castillo Pirotécnico Grande", SHOP_PRICE_FW_CASTILLO_GDE, () => giveItemSafe(player, ITEM_CASTILLO_GRANDE, 1), 1);
     else openFireworksShop(player);
   }, () => openFireworksShop(player));
 }
@@ -2485,69 +2493,118 @@ function runBengalaSequence(player, playerKey) {
 }
 
 // =========================================================================
-// 5B-2. BATERÍAS PIROTÉCNICAS 3D + MOTOR DE 15 DISEÑOS (FASE 9A v1.8.0)
+// 5B-2. BATERÍAS PIROTÉCNICAS 3D (100-1,000 TIROS) + MOTOR DE 24 DISEÑOS Y 24+ PALETAS (v1.11.0)
 // =========================================================================
 
+// Presupuesto dinámico de partículas por tick y limitador suave de voces de audio (TPS/FPS safe)
+const PARTICLE_TICK_BUDGET = 95;
+let fwBudgetTick = -1;
+let fwBudgetUsed = 0;
+let fwAudioWindowStart = -1;
+let fwAudioVoices = 0;
+
+function resetFwTickBudgetIfNeeded() {
+  const ct = system.currentTick;
+  if (ct !== fwBudgetTick) {
+    fwBudgetTick = ct;
+    fwBudgetUsed = 0;
+  }
+}
+
+function getFwDensityFactor(weight) {
+  resetFwTickBudgetIfNeeded();
+  if (weight === "light") {
+    if (fwBudgetUsed >= PARTICLE_TICK_BUDGET) return 0.42;
+    if (fwBudgetUsed >= PARTICLE_TICK_BUDGET * 0.72) return 0.65;
+    return 1.0;
+  }
+  if (weight === "medium") {
+    if (fwBudgetUsed >= PARTICLE_TICK_BUDGET * 1.15) return 0.52;
+    if (fwBudgetUsed >= PARTICLE_TICK_BUDGET * 0.85) return 0.72;
+    return 1.0;
+  }
+  // heavy / hero nunca se cancela; solo suaviza si el tick está muy saturado
+  if (fwBudgetUsed >= PARTICLE_TICK_BUDGET * 1.30) return 0.76;
+  return 1.0;
+}
+
+function playFwSoundLayered(dimension, soundId, pos, opts = {}, isHero = false) {
+  const ct = system.currentTick;
+  if (ct - fwAudioWindowStart >= 2 || ct < fwAudioWindowStart) {
+    fwAudioWindowStart = ct;
+    fwAudioVoices = 0;
+  }
+  const cap = isHero ? 8 : 5;
+  if (fwAudioVoices >= cap) return;
+  fwAudioVoices++;
+  const basePitch = opts.pitch ?? 1.0;
+  const pitch = Math.max(0.84, Math.min(1.18, basePitch * (0.90 + Math.random() * 0.22)));
+  playSoundAtLocation(dimension, soundId, pos, {
+    volume: opts.volume ?? 1.25,
+    pitch,
+    maxDistance: opts.maxDistance ?? 72,
+  });
+}
+
+function scheduleDistantEcho(dimension, center, delayTicks = 5, vol = 0.85) {
+  system.runTimeout(() => {
+    playFwSoundLayered(dimension, "fcx.fw.distant_echo", center, { volume: vol, pitch: 0.94, maxDistance: 96 }, true);
+  }, delayTicks);
+}
+
+// 24 Paletas Curadas de Alta Saturación (optimizadas para particles_add) + alias de compatibilidad
 const FW_PALETTES = {
-  GOLD_WHITE: [
-    [1.0, 0.84, 0.22],
-    [1.0, 0.98, 0.88],
-    [1.0, 0.68, 0.14],
+  // Clásicas y Metálicas (6)
+  GOLD_BROCADE:        [[1.00, 0.84, 0.20], [1.00, 0.96, 0.72], [0.96, 0.64, 0.12]],
+  PLATINUM_SILVER:     [[0.92, 0.96, 1.00], [0.72, 0.84, 1.00], [1.00, 1.00, 1.00]],
+  ROSE_GOLD_CHAMPAGNE: [[1.00, 0.62, 0.68], [1.00, 0.88, 0.64], [1.00, 0.96, 0.86]],
+  COPPER_AMBER:        [[1.00, 0.46, 0.12], [1.00, 0.74, 0.22], [0.92, 0.30, 0.08]],
+  CRIMSON_GOLD:        [[1.00, 0.10, 0.18], [1.00, 0.84, 0.20], [1.00, 0.32, 0.22]],
+  EMERALD_GOLD:        [[0.08, 0.92, 0.36], [1.00, 0.86, 0.22], [0.42, 1.00, 0.56]],
+  // Neón y Eléctricas (6)
+  CYBER_MAGENTA_CYAN:  [[1.00, 0.12, 0.76], [0.12, 0.94, 1.00], [0.88, 0.32, 1.00]],
+  ELECTRIC_VIOLET_LIME:[[0.62, 0.16, 1.00], [0.46, 1.00, 0.16], [0.86, 0.44, 1.00]],
+  LASER_TURQUOISE_WHITE:[[0.08, 1.00, 0.88], [0.96, 1.00, 1.00], [0.16, 0.72, 1.00]],
+  ACID_LIME_YELLOW:    [[0.52, 1.00, 0.12], [1.00, 0.96, 0.16], [0.22, 0.96, 0.38]],
+  ULTRAVIOLET_PINK:    [[0.54, 0.12, 1.00], [1.00, 0.22, 0.68], [1.00, 0.56, 0.88]],
+  COBALT_ICE:          [[0.16, 0.42, 1.00], [0.32, 0.92, 1.00], [0.90, 0.98, 1.00]],
+  // Festivas y Mexicanas (6)
+  MEXICO_TRICOLOR:     [[0.08, 0.90, 0.30], [1.00, 1.00, 1.00], [1.00, 0.12, 0.18]],
+  ROSA_MEXICANO_ORO:   [[1.00, 0.08, 0.52], [1.00, 0.84, 0.18], [1.00, 0.36, 0.72]],
+  CANDY_CANE:          [[1.00, 0.10, 0.16], [1.00, 0.98, 0.98], [1.00, 0.40, 0.46]],
+  AURORA_BOREAL:       [[0.10, 0.96, 0.58], [0.18, 0.88, 1.00], [0.64, 0.26, 1.00]],
+  FROST_DIAMOND:       [[0.36, 0.94, 1.00], [0.96, 1.00, 1.00], [0.58, 0.76, 1.00]],
+  WINTER_BERRY:        [[0.96, 0.10, 0.32], [0.76, 0.16, 0.88], [1.00, 0.72, 0.84]],
+  // Atardecer, Pastel y Prismáticas (6)
+  SUNSET_CORAL_GOLD:   [[1.00, 0.36, 0.26], [1.00, 0.78, 0.20], [1.00, 0.18, 0.44]],
+  TROPICAL_MANGO_TEAL: [[1.00, 0.64, 0.10], [0.10, 0.90, 0.78], [1.00, 0.90, 0.24]],
+  COTTON_CANDY_PASTEL: [[1.00, 0.52, 0.82], [0.46, 0.88, 1.00], [0.96, 0.86, 1.00]],
+  GALAXY_NEBULA:       [[0.46, 0.18, 1.00], [1.00, 0.18, 0.66], [0.18, 0.86, 1.00]],
+  FIRE_INFERNO:        [[1.00, 0.18, 0.06], [1.00, 0.56, 0.08], [1.00, 0.92, 0.24]],
+  PRISMATIC_RAINBOW_9: [
+    [1.00, 0.10, 0.16], [1.00, 0.44, 0.08], [1.00, 0.88, 0.12],
+    [0.36, 1.00, 0.18], [0.08, 0.94, 0.56], [0.12, 0.88, 1.00],
+    [0.24, 0.44, 1.00], [0.64, 0.20, 1.00], [1.00, 0.16, 0.72],
   ],
-  RED_GOLD: [
-    [1.0, 0.14, 0.20],
-    [1.0, 0.84, 0.22],
-    [1.0, 0.36, 0.24],
-  ],
-  ICE_CYAN: [
-    [0.24, 0.88, 1.0],
-    [0.92, 0.98, 1.0],
-    [0.16, 0.58, 1.0],
-  ],
-  MEXICO_TRICOLOR: [
-    [0.10, 0.86, 0.32],
-    [0.98, 0.98, 1.0],
-    [0.98, 0.14, 0.20],
-  ],
-  MAGENTA_GOLD: [
-    [1.0, 0.18, 0.68],
-    [1.0, 0.84, 0.24],
-    [0.92, 0.36, 1.0],
-  ],
-  EMERALD_LIME: [
-    [0.10, 0.84, 0.34],
-    [0.54, 1.0, 0.22],
-    [0.88, 1.0, 0.72],
-  ],
-  ROYAL_PURPLE_CYAN: [
-    [0.58, 0.22, 1.0],
-    [0.22, 0.92, 1.0],
-    [0.84, 0.56, 1.0],
-  ],
-  SUNSET_ORANGE: [
-    [1.0, 0.44, 0.10],
-    [1.0, 0.78, 0.18],
-    [1.0, 0.20, 0.26],
-  ],
-  CANDY_CANE: [
-    [1.0, 0.12, 0.18],
-    [1.0, 0.98, 0.98],
-    [1.0, 0.42, 0.46],
-  ],
+  // Alias de compatibilidad (Fases 9A / 9B)
+  GOLD_WHITE:          [[1.00, 0.84, 0.22], [1.00, 0.98, 0.88], [1.00, 0.68, 0.14]],
+  RED_GOLD:            [[1.00, 0.14, 0.20], [1.00, 0.84, 0.22], [1.00, 0.36, 0.24]],
+  ICE_CYAN:            [[0.24, 0.88, 1.00], [0.92, 0.98, 1.00], [0.16, 0.58, 1.00]],
+  MAGENTA_GOLD:        [[1.00, 0.18, 0.68], [1.00, 0.84, 0.24], [0.92, 0.36, 1.00]],
+  EMERALD_LIME:        [[0.10, 0.84, 0.34], [0.54, 1.00, 0.22], [0.88, 1.00, 0.72]],
+  ROYAL_PURPLE_CYAN:   [[0.58, 0.22, 1.00], [0.22, 0.92, 1.00], [0.84, 0.56, 1.00]],
+  SUNSET_ORANGE:       [[1.00, 0.44, 0.10], [1.00, 0.78, 0.18], [1.00, 0.20, 0.26]],
   RAINBOW_7: [
-    [1.0, 0.14, 0.18],
-    [1.0, 0.52, 0.10],
-    [1.0, 0.90, 0.16],
-    [0.16, 0.92, 0.34],
-    [0.18, 0.86, 1.0],
-    [0.34, 0.36, 1.0],
-    [0.86, 0.22, 1.0],
+    [1.00, 0.14, 0.18], [1.00, 0.52, 0.10], [1.00, 0.90, 0.16],
+    [0.16, 0.92, 0.34], [0.18, 0.86, 1.00], [0.34, 0.36, 1.00], [0.86, 0.22, 1.00],
   ],
 };
 
 function spawnColoredParticle(dimension, particleId, location, rgb, extraVars) {
   try {
     if (!dimension || !location) return;
+    resetFwTickBudgetIfNeeded();
+    fwBudgetUsed++;
     const vars = new MolangVariableMap();
     const r = Array.isArray(rgb) ? Number(rgb[0] ?? 1.0) : 1.0;
     const g = Array.isArray(rgb) ? Number(rgb[1] ?? 0.85) : 0.85;
@@ -2559,16 +2616,21 @@ function spawnColoredParticle(dimension, particleId, location, rgb, extraVars) {
       if (extraVars.vx !== undefined) vars.setFloat("variable.vx", Number(extraVars.vx));
       if (extraVars.vy !== undefined) vars.setFloat("variable.vy", Number(extraVars.vy));
       if (extraVars.vz !== undefined) vars.setFloat("variable.vz", Number(extraVars.vz));
+      if (Array.isArray(extraVars.rgb2)) {
+        vars.setFloat("variable.r2", Number(extraVars.rgb2[0] ?? 0.2));
+        vars.setFloat("variable.g2", Number(extraVars.rgb2[1] ?? 0.92));
+        vars.setFloat("variable.b2", Number(extraVars.rgb2[2] ?? 1.0));
+      }
     }
     dimension.spawnParticle(particleId, location, vars);
   } catch (e) {}
 }
 
 function getPaletteColors(paletteKey) {
-  return FW_PALETTES[paletteKey] || FW_PALETTES.GOLD_WHITE;
+  return FW_PALETTES[paletteKey] || FW_PALETTES.GOLD_BROCADE;
 }
 
-function rotate2DPlaneToWorld(lx, ly, yawRad, tiltRad = 0.28) {
+function rotate2DPlaneToWorld(lx, ly, yawRad, tiltRad = 0.26) {
   const cosY = Math.cos(yawRad);
   const sinY = Math.sin(yawRad);
   const cosT = Math.cos(tiltRad);
@@ -2580,138 +2642,148 @@ function rotate2DPlaneToWorld(lx, ly, yawRad, tiltRad = 0.28) {
   return { x: wx, y: wy, z: wz };
 }
 
-function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 0, scale = 1.0) {
+function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 0, scale = 1.0, opts = {}) {
   const pal = getPaletteColors(paletteKey);
   const c0 = pal[0];
   const c1 = pal[1 % pal.length];
   const c2 = pal[2 % pal.length];
-  const s = Math.max(0.75, Math.min(1.45, scale));
+  const weight = opts.weight || (scale >= 1.25 ? "heavy" : (scale <= 0.85 ? "light" : "medium"));
+  const density = getFwDensityFactor(weight);
+  const colorShift = Boolean(opts.colorShift);
+  const rainbowAngle = Boolean(opts.rainbowAngle);
+  const pr9 = FW_PALETTES.PRISMATIC_RAINBOW_9;
 
-  const emitStar = (dx, dy, dz, rgb, velMul = 0.72) => {
-    spawnColoredParticle(
-      dimension,
-      "fcx:fw_point_star",
-      { x: center.x + dx, y: center.y + dy, z: center.z + dz },
-      rgb,
-      { vx: dx * velMul, vy: dy * velMul, vz: dz * velMul }
-    );
+  // Escala aérea 1.6x–2.2x más grande y vistosa
+  const s = Math.max(0.80, Math.min(2.25, scale * 1.75));
+
+  const pickRgb = (idx, fallback) => (rainbowAngle ? pr9[idx % pr9.length] : (fallback || pal[idx % pal.length]));
+
+  const emitStar = (dx, dy, dz, rgb, velMul = 0.88, idx = 0) => {
+    const pid = colorShift ? "fcx:fw_color_shift" : "fcx:fw_point_star";
+    const extra = { vx: dx * velMul, vy: dy * velMul, vz: dz * velMul };
+    if (colorShift) extra.rgb2 = pal[(idx + 1) % pal.length];
+    spawnColoredParticle(dimension, pid, { x: center.x + dx, y: center.y + dy, z: center.z + dz }, rgb, extra);
   };
 
+  // Destello central gigante en tiros medios y pesados
+  if (weight !== "light") {
+    spawnColoredParticle(dimension, "fcx:fw_burst_flash", center, c0);
+  }
+
+  const countFor = (base, minN = 6) => Math.max(minN, Math.round(base * density));
+
+  // 1. peony — Esfera densa simétrica
   if (design === "peony") {
-    // 1. Esfera simétrica Fibonacci (26 puntos)
-    const n = 26;
+    const n = countFor(weight === "light" ? 10 : 28, 7);
     const ga = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < n; i++) {
-      const y = 1 - (i / (n - 1)) * 2;
+      const y = 1 - (i / Math.max(1, n - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      const rad = 2.6 * s;
-      emitStar(Math.cos(th) * r * rad, y * rad, Math.sin(th) * r * rad, pal[i % pal.length], 0.85);
+      const rad = 3.2 * s;
+      emitStar(Math.cos(th) * r * rad, y * rad, Math.sin(th) * r * rad, pickRgb(i), 0.95, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.0), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: weight === "light" ? 0.95 : 1.4, maxDistance: 76 });
     return;
   }
 
+  // 2. chrysanthemum — Doble capa interior + exterior contrastante
   if (design === "chrysanthemum") {
-    // 2. Doble capa interior + exterior contrastante (12 + 20 = 32 puntos)
+    const nIn = countFor(14, 7);
+    const nOut = countFor(24, 10);
     const ga = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < 12; i++) {
-      const y = 1 - (i / 11) * 2;
+    for (let i = 0; i < nIn; i++) {
+      const y = 1 - (i / Math.max(1, nIn - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      emitStar(Math.cos(th) * r * 1.35 * s, y * 1.35 * s, Math.sin(th) * r * 1.35 * s, c1, 0.55);
+      emitStar(Math.cos(th) * r * 1.65 * s, y * 1.65 * s, Math.sin(th) * r * 1.65 * s, c1, 0.68, i);
     }
-    for (let i = 0; i < 20; i++) {
-      const y = 1 - (i / 19) * 2;
+    for (let i = 0; i < nOut; i++) {
+      const y = 1 - (i / Math.max(1, nOut - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i + 0.5;
-      emitStar(Math.cos(th) * r * 3.1 * s, y * 3.1 * s, Math.sin(th) * r * 3.1 * s, c0, 0.95);
+      emitStar(Math.cos(th) * r * 3.7 * s, y * 3.7 * s, Math.sin(th) * r * 3.7 * s, pickRgb(i, c0), 1.05, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.45, pitch: fwPitch(1.02), maxDistance: 64 });
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.5, maxDistance: 86 }, weight === "heavy");
+    if (weight === "heavy") scheduleDistantEcho(dimension, center, 5, 0.85);
     return;
   }
 
+  // 3. willow — Sauce llorón dorado/plateado de caída larga
   if (design === "willow") {
-    // 3. Sauce llorón dorado/plateado de caída larga y lenta (22 puntos)
-    const goldA = [1.0, 0.84, 0.24];
-    const goldB = [1.0, 0.96, 0.72];
-    const n = 22;
+    const n = countFor(24, 10);
     const ga = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < n; i++) {
-      const y = 1 - (i / (n - 1)) * 1.5;
+      const y = 1 - (i / Math.max(1, n - 1)) * 1.5;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      spawnColoredParticle(
-        dimension,
-        "fcx:fw_willow_drop",
-        {
-          x: center.x + Math.cos(th) * r * 1.8 * s,
-          y: center.y + y * 1.4 * s,
-          z: center.z + Math.sin(th) * r * 1.8 * s,
-        },
-        i % 3 === 0 ? goldB : goldA
-      );
+      spawnColoredParticle(dimension, "fcx:fw_willow_drop", {
+        x: center.x + Math.cos(th) * r * 2.4 * s,
+        y: center.y + y * 1.8 * s,
+        z: center.z + Math.sin(th) * r * 2.4 * s,
+      }, i % 3 === 0 ? c1 : c0);
     }
-    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.25, pitch: fwPitch(0.92), maxDistance: 64 });
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.35, pitch: 0.92, maxDistance: 86 }, true);
     system.runTimeout(() => {
-      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.15, pitch: fwPitch(1.0), maxDistance: 52 });
+      playFwSoundLayered(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.25, maxDistance: 72 });
     }, 3);
     return;
   }
 
+  // 4. palm — 7 ramas gruesas arqueadas hacia afuera + centro brillante
   if (design === "palm") {
-    // 4. 7 ramas gruesas arqueadas hacia afuera + centro brillante (29 puntos)
-    emitStar(0, 0, 0, [1.0, 0.98, 0.88], 0.2);
+    emitStar(0, 0, 0, [1.0, 0.98, 0.88], 0.25, 0);
     const branches = 7;
+    const stepsPer = density < 0.7 ? 3 : 4;
     for (let b = 0; b < branches; b++) {
       const ang = (Math.PI * 2 * b) / branches + facingYaw;
-      for (let k = 1; k <= 4; k++) {
-        const dist = k * 0.95 * s;
-        const archY = (2.1 - k * 0.42) * k * 0.35 * s;
-        const rgb = k === 4 ? [1.0, 0.84, 0.24] : pal[b % pal.length];
-        emitStar(Math.cos(ang) * dist, archY, Math.sin(ang) * dist, rgb, 0.62);
+      for (let k = 1; k <= stepsPer; k++) {
+        const dist = k * 1.15 * s;
+        const archY = (2.2 - k * 0.42) * k * 0.42 * s;
+        const rgb = k === stepsPer ? [1.0, 0.86, 0.24] : pickRgb(b);
+        emitStar(Math.cos(ang) * dist, archY, Math.sin(ang) * dist, rgb, 0.72, b);
       }
     }
-    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.35, pitch: fwPitch(0.96), maxDistance: 64 });
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.4, pitch: 0.96, maxDistance: 86 });
     system.runTimeout(() => {
-      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.05, pitch: fwPitch(1.04), maxDistance: 52 });
+      playFwSoundLayered(dimension, "fcx.fw.willow_shimmer", center, { volume: 1.1, maxDistance: 72 });
     }, 3);
     return;
   }
 
+  // 5. ring — Anillo inclinado gigante
   if (design === "ring") {
-    // 5. Anillo perfecto inclinado para verse desde el suelo (24 puntos)
-    const n = 24;
-    const rad = 3.1 * s;
+    const n = countFor(weight === "light" ? 12 : 24, 10);
+    const rad = 3.7 * s;
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n;
       const p = rotate2DPlaneToWorld(Math.cos(a) * rad, Math.sin(a) * rad, facingYaw, 0.62);
-      emitStar(p.x, p.y, p.z, pal[i % pal.length], 0.65);
+      emitStar(p.x, p.y, p.z, pickRgb(i), 0.75, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.3, pitch: fwPitch(1.04), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: 1.04, maxDistance: 76 });
     return;
   }
 
+  // 6. double_ring — Dos anillos cruzados 90°
   if (design === "double_ring") {
-    // 6. Dos anillos cruzados en 90° de colores opuestos (16 + 16 = 32 puntos)
-    const n = 16;
-    const rad1 = 3.0 * s;
-    const rad2 = 2.1 * s;
+    const n = countFor(16, 10);
+    const rad1 = 3.6 * s;
+    const rad2 = 2.5 * s;
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n;
       const p1 = rotate2DPlaneToWorld(Math.cos(a) * rad1, Math.sin(a) * rad1, facingYaw, 0.45);
-      emitStar(p1.x, p1.y, p1.z, c0, 0.68);
+      emitStar(p1.x, p1.y, p1.z, c0, 0.78, i);
       const p2 = rotate2DPlaneToWorld(Math.cos(a) * rad2, Math.sin(a) * rad2, facingYaw + Math.PI / 2, 0.45);
-      emitStar(p2.x, p2.y, p2.z, c1, 0.62);
+      emitStar(p2.x, p2.y, p2.z, c1, 0.72, i + 1);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(0.98), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.45, maxDistance: 76 });
     return;
   }
 
+  // 7. star_5 — Estrella de 5 puntas gigante
   if (design === "star_5") {
-    // 7. Estrella geométrica de 5 puntas (25 puntos exactos)
-    const rOut = 3.5 * s;
-    const rIn = 1.45 * s;
+    const rOut = 4.1 * s;
+    const rIn = 1.72 * s;
     const verts = [];
     for (let i = 0; i < 10; i++) {
       const r = i % 2 === 0 ? rOut : rIn;
@@ -2722,182 +2794,388 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
     for (let i = 0; i < 10; i++) {
       const [x0, y0] = verts[i];
       const [x1, y1] = verts[(i + 1) % 10];
-      const steps = i % 2 === 0 ? 3 : 2;
+      const steps = density < 0.7 ? 2 : (i % 2 === 0 ? 3 : 2);
       for (let st = 0; st < steps; st++) {
         const t = st / steps;
         const p = rotate2DPlaneToWorld(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, facingYaw, 0.22);
-        emitStar(p.x, p.y, p.z, idx % 2 === 0 ? c0 : c1, 0.50);
+        emitStar(p.x, p.y, p.z, idx % 2 === 0 ? c0 : c1, 0.58, idx);
         idx++;
       }
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.06), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.45, pitch: 1.06, maxDistance: 76 });
     return;
   }
 
+  // 8. heart — Corazón paramétrico gigante
   if (design === "heart") {
-    // 8. Corazón paramétrico exacto (26 puntos) en rojo/rosa brillante
-    const heartA = [1.0, 0.14, 0.34];
-    const heartB = [1.0, 0.42, 0.68];
-    const n = 26;
-    const sc = 0.21 * s;
+    const heartA = paletteKey === "CANDY_CANE" || paletteKey === "ROSA_MEXICANO_ORO" ? c0 : [1.0, 0.12, 0.34];
+    const heartB = [1.0, 0.44, 0.72];
+    const n = countFor(28, 16);
+    const sc = 0.25 * s;
     for (let i = 0; i < n; i++) {
       const t = (Math.PI * 2 * i) / n;
       const hx = 16 * Math.pow(Math.sin(t), 3) * sc;
       const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * sc;
       const p = rotate2DPlaneToWorld(hx, hy, facingYaw, 0.20);
-      emitStar(p.x, p.y, p.z, i % 3 === 0 ? heartB : heartA, 0.46);
+      emitStar(p.x, p.y, p.z, i % 3 === 0 ? heartB : heartA, 0.54, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.08), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.45, pitch: 1.08, maxDistance: 76 });
     return;
   }
 
+  // 9. snowflake — Copo de nieve hexagonal gigante
   if (design === "snowflake") {
-    // 9. Copo de nieve hexagonal de 6 brazos con ramificaciones (25 puntos)
-    const iceA = [0.36, 0.92, 1.0];
-    const iceB = [0.96, 0.99, 1.0];
-    emitStar(0, 0, 0, iceB, 0.2);
+    const iceA = [0.34, 0.94, 1.0];
+    const iceB = [0.96, 1.0, 1.0];
+    emitStar(0, 0, 0, iceB, 0.25, 0);
     for (let arm = 0; arm < 6; arm++) {
       const a = (Math.PI * 2 * arm) / 6;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      for (const frac of [1.2, 2.4, 3.5]) {
-        const p = rotate2DPlaneToWorld(ca * frac * s, sa * frac * s, facingYaw, 0.25);
-        emitStar(p.x, p.y, p.z, frac > 2.5 ? iceB : iceA, 0.42);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (const frac of [1.4, 2.8, 4.1]) {
+        const p = rotate2DPlaneToWorld(ca * frac * s, sa * frac * s, facingYaw, 0.24);
+        emitStar(p.x, p.y, p.z, frac > 3.0 ? iceB : iceA, 0.48, arm);
       }
-      const bAng = a + 0.55;
-      const pBranch = rotate2DPlaneToWorld(
-        (ca * 2.1 + Math.cos(bAng) * 0.95) * s,
-        (sa * 2.1 + Math.sin(bAng) * 0.95) * s,
-        facingYaw,
-        0.25
-      );
-      emitStar(pBranch.x, pBranch.y, pBranch.z, iceA, 0.42);
+      if (density >= 0.65) {
+        const bAng = a + 0.55;
+        const pB = rotate2DPlaneToWorld((ca * 2.5 + Math.cos(bAng) * 1.15) * s, (sa * 2.5 + Math.sin(bAng) * 1.15) * s, facingYaw, 0.24);
+        emitStar(pB.x, pB.y, pB.z, iceA, 0.48, arm);
+      }
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.3, pitch: fwPitch(1.12), maxDistance: 56 });
-    system.runTimeout(() => {
-      playSoundAtLocation(dimension, "fcx.fw.willow_shimmer", center, { volume: 0.9, pitch: fwPitch(1.1), maxDistance: 52 });
-    }, 3);
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: 1.12, maxDistance: 76 });
     return;
   }
 
+  // 10. creeper_face — Cara de Creeper verde neón gigante
   if (design === "creeper_face") {
-    // 10. Matriz de puntos verde neón formando la icónica cara de Creeper (28 puntos)
-    const neon = [0.18, 1.0, 0.26];
-    const darkLime = [0.62, 1.0, 0.34];
+    const neon = [0.16, 1.0, 0.24];
+    const lime = [0.64, 1.0, 0.34];
     const pts = [
-      [-2.8, 2.8], [-0.9, 2.8], [0.9, 2.8], [2.8, 2.8],
-      [-2.8, 0.9], [2.8, 0.9], [-2.8, -0.9], [2.8, -0.9],
-      [-2.8, -2.8], [-0.9, -2.8], [0.9, -2.8], [2.8, -2.8],
-      [-1.7, 1.4], [-0.9, 1.4], [-1.7, 0.6], [-0.9, 0.6],
-      [0.9, 1.4], [1.7, 1.4], [0.9, 0.6], [1.7, 0.6],
-      [-0.4, -0.1], [0.4, -0.1],
-      [-1.1, -0.9], [0.0, -0.9], [1.1, -0.9],
-      [-1.1, -1.8], [1.1, -1.8], [0.0, -1.5],
+      [-3.2, 3.2], [-1.0, 3.2], [1.0, 3.2], [3.2, 3.2],
+      [-3.2, 1.0], [3.2, 1.0], [-3.2, -1.0], [3.2, -1.0],
+      [-3.2, -3.2], [-1.0, -3.2], [1.0, -3.2], [3.2, -3.2],
+      [-1.9, 1.6], [-1.0, 1.6], [-1.9, 0.7], [-1.0, 0.7],
+      [1.0, 1.6], [1.9, 1.6], [1.0, 0.7], [1.9, 0.7],
+      [-0.45, -0.1], [0.45, -0.1],
+      [-1.25, -1.0], [0.0, -1.0], [1.25, -1.0],
+      [-1.25, -2.0], [1.25, -2.0], [0.0, -1.7],
     ];
     for (let i = 0; i < pts.length; i++) {
-      const [lx, ly] = pts[i];
-      const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
-      emitStar(p.x, p.y, p.z, i < 12 ? darkLime : neon, 0.36);
+      const p = rotate2DPlaneToWorld(pts[i][0] * s, pts[i][1] * s, facingYaw, 0.18);
+      emitStar(p.x, p.y, p.z, i < 12 ? lime : neon, 0.42, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.5, pitch: fwPitch(0.94), maxDistance: 64 });
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.55, pitch: 0.94, maxDistance: 86 }, true);
     return;
   }
 
+  // 11. pine_tree — Árbol de Navidad gigante con esferas y estrella dorada
   if (design === "pine_tree") {
-    // 11. Silueta de Árbol de Navidad verde con esferas rojas y estrella dorada (28 puntos)
-    const green = [0.10, 0.86, 0.30];
-    const red = [1.0, 0.14, 0.22];
-    const gold = [1.0, 0.88, 0.22];
-    const trunk = [0.68, 0.42, 0.18];
+    const green = [0.10, 0.90, 0.30];
+    const red = [1.0, 0.12, 0.20];
+    const gold = [1.0, 0.88, 0.20];
+    const trunk = [0.72, 0.44, 0.18];
     const treePts = [
-      [0.0, 3.6, gold],
-      [-0.7, 2.7, green], [0.7, 2.7, green], [0.0, 2.5, red],
-      [-1.4, 1.7, green], [-0.5, 1.7, green], [0.5, 1.7, red], [1.4, 1.7, green],
-      [-2.1, 0.6, green], [-1.0, 0.6, red], [0.0, 0.6, green], [1.0, 0.6, green], [2.1, 0.6, green],
-      [-2.7, -0.5, green], [-1.5, -0.5, green], [-0.4, -0.5, gold], [0.7, -0.5, red], [1.8, -0.5, green], [2.7, -0.5, green],
-      [-3.2, -1.6, green], [-2.0, -1.6, red], [-0.8, -1.6, green], [0.4, -1.6, green], [1.6, -1.6, gold], [3.2, -1.6, green],
-      [-0.4, -2.5, trunk], [0.4, -2.5, trunk], [0.0, -3.1, trunk],
+      [0.0, 4.1, gold],
+      [-0.8, 3.1, green], [0.8, 3.1, green], [0.0, 2.8, red],
+      [-1.6, 1.9, green], [-0.55, 1.9, green], [0.55, 1.9, red], [1.6, 1.9, green],
+      [-2.4, 0.7, green], [-1.1, 0.7, red], [0.0, 0.7, green], [1.1, 0.7, green], [2.4, 0.7, green],
+      [-3.1, -0.5, green], [-1.7, -0.5, green], [-0.45, -0.5, gold], [0.8, -0.5, red], [2.0, -0.5, green], [3.1, -0.5, green],
+      [-3.6, -1.8, green], [-2.2, -1.8, red], [-0.9, -1.8, green], [0.45, -1.8, green], [1.8, -1.8, gold], [3.6, -1.8, green],
+      [-0.45, -2.8, trunk], [0.45, -2.8, trunk], [0.0, -3.5, trunk],
     ];
-    for (const [lx, ly, col] of treePts) {
+    for (let i = 0; i < treePts.length; i++) {
+      const [lx, ly, col] = treePts[i];
       const p = rotate2DPlaneToWorld(lx * s, ly * s, facingYaw, 0.18);
-      emitStar(p.x, p.y, p.z, col, 0.36);
+      emitStar(p.x, p.y, p.z, col, 0.42, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: fwPitch(1.02), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.45, maxDistance: 76 });
     return;
   }
 
+  // 12. spiral_helix — Espiral luminosa 3D gigante
   if (design === "spiral_helix") {
-    // 12. Estallido en espiral luminosa 3D (26 puntos)
-    const n = 26;
+    const n = countFor(28, 12);
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const ang = t * Math.PI * 4.5 + facingYaw;
-      const rad = (0.4 + t * 3.1) * s;
-      const dy = (t - 0.5) * 3.2 * s;
-      emitStar(Math.cos(ang) * rad, dy, Math.sin(ang) * rad, pal[i % pal.length], 0.72);
+      const t = i / Math.max(1, n - 1);
+      const ang = t * Math.PI * 5.0 + facingYaw;
+      const rad = (0.5 + t * 3.7) * s;
+      const dy = (t - 0.5) * 3.8 * s;
+      emitStar(Math.cos(ang) * rad, dy, Math.sin(ang) * rad, pickRgb(i), 0.80, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.06), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.hummer_spin", center, { volume: 1.35, maxDistance: 68 });
     return;
   }
 
+  // 13. strobe_cloud — Nube de destellos parpadeantes
   if (design === "strobe_cloud") {
-    // 13. Nube de destellos parpadeantes intermitentes (~1.5s) (22 puntos)
-    const n = 22;
+    const n = countFor(22, 10);
     const ga = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < n; i++) {
-      const y = 1 - (i / (n - 1)) * 2;
+      const y = 1 - (i / Math.max(1, n - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      const rad = (1.6 + (i % 3) * 0.75) * s;
-      spawnColoredParticle(
-        dimension,
-        "fcx:fw_strobe_flash",
-        {
-          x: center.x + Math.cos(th) * r * rad,
-          y: center.y + y * rad,
-          z: center.z + Math.sin(th) * r * rad,
-        },
-        pal[i % pal.length]
-      );
+      const rad = (2.1 + (i % 3) * 0.95) * s;
+      spawnColoredParticle(dimension, "fcx:fw_strobe_flash", {
+        x: center.x + Math.cos(th) * r * rad,
+        y: center.y + y * rad,
+        z: center.z + Math.sin(th) * r * rad,
+      }, pickRgb(i));
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.25, pitch: fwPitch(1.05), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.3, maxDistance: 76 });
     system.runTimeout(() => {
-      playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.25, pitch: fwPitch(1.0), maxDistance: 56 });
+      playFwSoundLayered(dimension, "fcx.fw.crackle_rain", center, { volume: 1.3, maxDistance: 76 });
     }, 4);
     return;
   }
 
+  // 14. crackle_double — Estallido inicial + 6 micro-detonaciones crepitantes
   if (design === "crackle_double") {
-    // 14. Estallido inicial + pausa de 9 ticks + 6 micro-detonaciones crepitantes
-    const n = 18;
+    const n = countFor(18, 9);
     const ga = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < n; i++) {
-      const y = 1 - (i / (n - 1)) * 2;
+      const y = 1 - (i / Math.max(1, n - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      emitStar(Math.cos(th) * r * 2.2 * s, y * 2.2 * s, Math.sin(th) * r * 2.2 * s, pal[i % pal.length], 0.75);
+      emitStar(Math.cos(th) * r * 2.8 * s, y * 2.8 * s, Math.sin(th) * r * 2.8 * s, pickRgb(i), 0.86, i);
     }
-    playSoundAtLocation(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, pitch: fwPitch(1.0), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, maxDistance: 76 });
     system.runTimeout(() => {
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI * 2 * k) / 6;
+      const pops = density < 0.7 ? 4 : 6;
+      for (let k = 0; k < pops; k++) {
+        const a = (Math.PI * 2 * k) / pops;
         const popLoc = {
-          x: center.x + Math.cos(a) * 2.8 * s,
-          y: center.y + ((k % 2 === 0 ? 1.1 : -0.9) * s),
-          z: center.z + Math.sin(a) * 2.8 * s,
+          x: center.x + Math.cos(a) * 3.5 * s,
+          y: center.y + ((k % 2 === 0 ? 1.4 : -1.1) * s),
+          z: center.z + Math.sin(a) * 3.5 * s,
         };
-        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", popLoc, pal[k % pal.length]);
+        spawnColoredParticle(dimension, "fcx:fw_crackle_pop", popLoc, pickRgb(k));
       }
-      playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.45, pitch: fwPitch(1.0), maxDistance: 56 });
+      playFwSoundLayered(dimension, "fcx.fw.crackle_rain", center, { volume: 1.5, maxDistance: 76 }, true);
     }, 9);
     return;
   }
 
-  // 15. tricolor_finale (3 capas: verde-blanco-rojo o arcoíris, 30 puntos)
+  // 16. crossette_split — Cometa que se parte en 4 sub-proyectiles en cruz (N/S/E/O)
+  if (design === "crossette_split") {
+    spawnColoredParticle(dimension, "fcx:fw_burst_flash", center, c0);
+    playFwSoundLayered(dimension, "fcx.fw.crossette_split", center, { volume: 1.45, maxDistance: 78 }, true);
+    const dirs = [
+      { x: 1, y: 0.35, z: 0 },
+      { x: -1, y: 0.35, z: 0 },
+      { x: 0, y: 0.35, z: 1 },
+      { x: 0, y: 0.35, z: -1 },
+    ];
+    for (let d = 0; d < 4; d++) {
+      const dir = dirs[d];
+      const col = pickRgb(d);
+      for (let st = 1; st <= 4; st++) {
+        system.runTimeout(() => {
+          const dist = st * 1.45 * s;
+          const subPos = {
+            x: center.x + dir.x * dist,
+            y: center.y + dir.y * dist - st * st * 0.12,
+            z: center.z + dir.z * dist,
+          };
+          if (st < 4) {
+            spawnColoredParticle(dimension, "fcx:fw_comet_trail", subPos, col);
+          } else {
+            spawnColoredParticle(dimension, "fcx:fw_crackle_pop", subPos, col);
+            for (let k = 0; k < 4; k++) {
+              const ka = (Math.PI * 2 * k) / 4;
+              spawnColoredParticle(dimension, "fcx:fw_point_star", subPos, pickRgb(d + k), {
+                vx: Math.cos(ka) * 2.2, vy: 0.8, vz: Math.sin(ka) * 2.2,
+              });
+            }
+          }
+        }, st * 2);
+      }
+    }
+    return;
+  }
+
+  // 17. kamuro_curtain — Brocado dorado/plateado ultra-denso cayendo ~3 segundos
+  if (design === "kamuro_curtain") {
+    const n = countFor(32, 16);
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / Math.max(1, n - 1)) * 1.4;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      spawnColoredParticle(dimension, "fcx:fw_glitter_tail", {
+        x: center.x + Math.cos(th) * r * 3.0 * s,
+        y: center.y + y * 2.2 * s,
+        z: center.z + Math.sin(th) * r * 3.0 * s,
+      }, i % 3 === 0 ? c1 : c0);
+    }
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.55, pitch: 0.88, maxDistance: 86 }, true);
+    system.runTimeout(() => {
+      playFwSoundLayered(dimension, "fcx.fw.kamuro_cascade", center, { volume: 1.4, maxDistance: 80 }, true);
+    }, 3);
+    scheduleDistantEcho(dimension, center, 6, 0.9);
+    return;
+  }
+
+  // 18. saturn_ring — Esfera central brillante rodeada por anillo planetario inclinado
+  if (design === "saturn_ring") {
+    const nCore = countFor(14, 8);
+    const nRing = countFor(22, 12);
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < nCore; i++) {
+      const y = 1 - (i / Math.max(1, nCore - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      emitStar(Math.cos(th) * r * 1.85 * s, y * 1.85 * s, Math.sin(th) * r * 1.85 * s, c0, 0.65, i);
+    }
+    const ringRad = 4.2 * s;
+    for (let i = 0; i < nRing; i++) {
+      const a = (Math.PI * 2 * i) / nRing;
+      const p = rotate2DPlaneToWorld(Math.cos(a) * ringRad, Math.sin(a) * ringRad * 0.42, facingYaw, 0.36);
+      emitStar(p.x, p.y, p.z, c1, 0.78, i + 1);
+    }
+    playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.45, maxDistance: 86 }, true);
+    return;
+  }
+
+  // 19. double_break — Doble detonación encadenada (+4 bloques arriba 10 ticks después)
+  if (design === "double_break") {
+    const n1 = countFor(20, 10);
+    const rad1 = 3.2 * s;
+    for (let i = 0; i < n1; i++) {
+      const a = (Math.PI * 2 * i) / n1;
+      const p = rotate2DPlaneToWorld(Math.cos(a) * rad1, Math.sin(a) * rad1, facingYaw, 0.55);
+      emitStar(p.x, p.y, p.z, c0, 0.80, i);
+    }
+    playFwSoundLayered(dimension, "fcx.fw.double_pop", center, { volume: 1.55, maxDistance: 82 }, true);
+    system.runTimeout(() => {
+      const upper = { x: center.x, y: center.y + 4.2, z: center.z };
+      spawnColoredParticle(dimension, "fcx:fw_burst_flash", upper, c1);
+      const n2 = countFor(24, 12);
+      const ga = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < n2; i++) {
+        const y = 1 - (i / Math.max(1, n2 - 1)) * 2;
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
+        const th = ga * i;
+        spawnColoredParticle(dimension, "fcx:fw_color_shift", {
+          x: upper.x + Math.cos(th) * r * 3.8 * s,
+          y: upper.y + y * 3.8 * s,
+          z: upper.z + Math.sin(th) * r * 3.8 * s,
+        }, c1, { vx: Math.cos(th) * r * 3.2, vy: y * 3.2, vz: Math.sin(th) * r * 3.2, rgb2: c2 });
+      }
+      scheduleDistantEcho(dimension, upper, 5, 0.85);
+    }, 10);
+    return;
+  }
+
+  // 20. tourbillon_spinner — Giro helicoidal horizontal escupiendo remolino antes de abrir
+  if (design === "tourbillon_spinner") {
+    playFwSoundLayered(dimension, "fcx.fw.hummer_spin", center, { volume: 1.35, maxDistance: 68 });
+    for (let step = 0; step < 6; step++) {
+      system.runTimeout(() => {
+        const ang = step * 1.15 + facingYaw;
+        const rad = (1.1 + step * 0.45) * s;
+        const p1 = { x: center.x + Math.cos(ang) * rad, y: center.y + step * 0.25, z: center.z + Math.sin(ang) * rad };
+        const p2 = { x: center.x - Math.cos(ang) * rad, y: center.y + step * 0.25, z: center.z - Math.sin(ang) * rad };
+        spawnColoredParticle(dimension, "fcx:fw_comet_trail", p1, pickRgb(step, c0));
+        spawnColoredParticle(dimension, "fcx:fw_comet_trail", p2, pickRgb(step + 1, c1));
+        if (step === 5) {
+          spawnColoredParticle(dimension, "fcx:fw_burst_flash", center, c0);
+          const n = countFor(18, 10);
+          for (let i = 0; i < n; i++) {
+            const a = (Math.PI * 2 * i) / n;
+            emitStar(Math.cos(a) * 3.4 * s, (i % 2 === 0 ? 0.6 : -0.6) * s, Math.sin(a) * 3.4 * s, pickRgb(i), 0.9, i);
+          }
+          playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.35, maxDistance: 76 });
+        }
+      }, step * 2);
+    }
+    return;
+  }
+
+  // 21. horsetail_cascade — Cola de caballo dorada/rosa oro de caída larga asimétrica
+  if (design === "horsetail_cascade") {
+    const n = countFor(24, 12);
+    const dirX = Math.cos(facingYaw);
+    const dirZ = Math.sin(facingYaw);
+    for (let i = 0; i < n; i++) {
+      const frac = i / Math.max(1, n - 1);
+      const spreadA = (frac - 0.5) * 1.4;
+      const dist = (0.8 + frac * 4.2) * s;
+      const dropY = (1.6 - frac * frac * 3.8) * s;
+      spawnColoredParticle(dimension, "fcx:fw_glitter_tail", {
+        x: center.x + (dirX * Math.cos(spreadA) - dirZ * Math.sin(spreadA)) * dist,
+        y: center.y + dropY,
+        z: center.z + (dirZ * Math.cos(spreadA) + dirX * Math.sin(spreadA)) * dist,
+      }, i % 2 === 0 ? c0 : c1);
+    }
+    playFwSoundLayered(dimension, "fcx.fw.kamuro_cascade", center, { volume: 1.35, maxDistance: 80 });
+    return;
+  }
+
+  // 22. crown_diadem — Corona imperial de 8 puntas hacia arriba con joyas estroboscópicas
+  if (design === "crown_diadem") {
+    const pts = 8;
+    const radBase = 3.2 * s;
+    for (let i = 0; i < pts; i++) {
+      const a = (Math.PI * 2 * i) / pts + facingYaw;
+      const aMid = a + Math.PI / pts;
+      // Base del aro
+      emitStar(Math.cos(a) * radBase, -0.6 * s, Math.sin(a) * radBase, c0, 0.55, i);
+      emitStar(Math.cos(aMid) * radBase, -0.3 * s, Math.sin(aMid) * radBase, c0, 0.55, i);
+      // Cresta de la punta
+      emitStar(Math.cos(a) * radBase * 1.12, 2.3 * s, Math.sin(a) * radBase * 1.12, c1, 0.62, i + 1);
+      // Joya estroboscópica en la punta
+      if (density >= 0.65 || i % 2 === 0) {
+        spawnColoredParticle(dimension, "fcx:fw_strobe_flash", {
+          x: center.x + Math.cos(a) * radBase * 1.18,
+          y: center.y + 2.8 * s,
+          z: center.z + Math.sin(a) * radBase * 1.18,
+        }, c2);
+      }
+    }
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.45, pitch: 1.05, maxDistance: 76 });
+    return;
+  }
+
+  // 23. bowtie_butterfly — Mariposa / moño simétrico bicolor de alto contraste
+  if (design === "bowtie_butterfly") {
+    const n = countFor(28, 16);
+    const sc = 1.65 * s;
+    for (let i = 0; i < n; i++) {
+      const t = (Math.PI * 2 * i) / n;
+      const wing = Math.sin(t) * (Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t));
+      const bx = Math.sin(t) * Math.abs(Math.cos(t)) * 3.4 * sc + Math.cos(t) * 0.35 * sc;
+      const by = (Math.sin(2 * t) * 1.8 + wing * 0.25) * sc;
+      const p = rotate2DPlaneToWorld(bx, by, facingYaw, 0.22);
+      emitStar(p.x, p.y, p.z, bx >= 0 ? c0 : c1, 0.54, i);
+    }
+    emitStar(0, 0, 0, c2, 0.2, 0);
+    playFwSoundLayered(dimension, "fcx.fw.burst_crisp", center, { volume: 1.4, pitch: 1.06, maxDistance: 76 });
+    return;
+  }
+
+  // 24. mega_salute_flash — Bomba de trueno de feria ultrabrillante (titanium salute)
+  if (design === "mega_salute_flash") {
+    const white = [1.0, 0.99, 0.96];
+    spawnColoredParticle(dimension, "fcx:fw_burst_flash", center, white);
+    spawnColoredParticle(dimension, "fcx:fw_burst_flash", { x: center.x, y: center.y + 0.6, z: center.z }, c0);
+    spawnColoredParticle(dimension, "fcx:fw_shock_ring", center, white);
+    const n = countFor(18, 10);
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / Math.max(1, n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = ga * i;
+      emitStar(Math.cos(th) * r * 3.4 * s, y * 3.4 * s, Math.sin(th) * r * 3.4 * s, i % 2 === 0 ? white : c0, 1.15, i);
+    }
+    playFwSoundLayered(dimension, "fcx.fw.titanium_salute", center, { volume: 1.8, maxDistance: 96 }, true);
+    scheduleDistantEcho(dimension, center, 6, 1.0);
+    return;
+  }
+
+  // 15. tricolor_finale — Bomba gigante de 3 capas (verde-blanco-rojo o prismática)
   const layers = [
-    { rad: 1.3 * s, count: 8, col: c0 },
-    { rad: 2.35 * s, count: 10, col: c1 },
-    { rad: 3.45 * s, count: 12, col: c2 },
+    { rad: 1.7 * s, count: countFor(10, 6), col: c0 },
+    { rad: 2.9 * s, count: countFor(14, 8), col: c1 },
+    { rad: 4.2 * s, count: countFor(18, 10), col: c2 },
   ];
   const ga = Math.PI * (3 - Math.sqrt(5));
   for (const ly of layers) {
@@ -2905,74 +3183,112 @@ function burstFireworkDesign(dimension, center, design, paletteKey, facingYaw = 
       const y = 1 - (i / Math.max(1, ly.count - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const th = ga * i;
-      emitStar(Math.cos(th) * r * ly.rad, y * ly.rad, Math.sin(th) * r * ly.rad, ly.col, 0.85);
+      emitStar(Math.cos(th) * r * ly.rad, y * ly.rad, Math.sin(th) * r * ly.rad, ly.col, 0.95, i);
     }
   }
-  playSoundAtLocation(dimension, "fcx.fw.boom_deep", center, { volume: 1.65, pitch: fwPitch(0.95), maxDistance: 64 });
+  playFwSoundLayered(dimension, "fcx.fw.boom_deep", center, { volume: 1.7, pitch: 0.94, maxDistance: 86 }, true);
+  scheduleDistantEcho(dimension, center, 5, 0.9);
   system.runTimeout(() => {
-    playSoundAtLocation(dimension, "fcx.fw.crackle_rain", center, { volume: 1.1, pitch: fwPitch(1.04), maxDistance: 56 });
+    playFwSoundLayered(dimension, "fcx.fw.crackle_rain", center, { volume: 1.2, maxDistance: 76 });
   }, 5);
 }
 
 function launchCakeShell(dimension, origin, opts) {
   const {
     design = "peony",
-    palette = "GOLD_WHITE",
-    height = 15,
+    palette = "GOLD_BROCADE",
+    height = 24,
     dx = 0,
     dz = 0,
     facingYaw = 0,
-    scale = 1.0,
+    scale = 1.05,
+    weight = "medium",
+    colorShift = false,
+    rainbowAngle = false,
     withMine = false,
     whistle = false,
+    serpent = false,
+    silentLaunch = false,
   } = opts || {};
 
   const pal = getPaletteColors(palette);
   const trailColor = pal[0];
 
   if (withMine) {
-    spawnColoredParticle(dimension, "fcx:fw_ground_mine", { x: origin.x, y: origin.y + 0.3, z: origin.z }, pal[1 % pal.length]);
-    playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.05, pitch: fwPitch(1.0), maxDistance: 32 });
+    spawnColoredParticle(dimension, "fcx:fw_ground_mine", { x: origin.x, y: origin.y + 0.35, z: origin.z }, pal[1 % pal.length]);
+    playFwSoundLayered(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.15, maxDistance: 44 });
   }
-  playSoundAtLocation(dimension, "fcx.fw.mortar_thump", origin, { volume: 1.1, pitch: fwPitch(1.0), maxDistance: 32 });
-  if (design === "spiral_helix" || whistle) {
-    playSoundAtLocation(dimension, "fcx.fw.whistle_rise", origin, { volume: 0.9, pitch: fwPitch(1.0), maxDistance: 52 });
+  if (!silentLaunch) {
+    playFwSoundLayered(dimension, "fcx.fw.mortar_thump", origin, { volume: 1.1, maxDistance: 44 });
+  }
+  if (serpent) {
+    playFwSoundLayered(dimension, "fcx.fw.screech_serpent", origin, { volume: 1.0, maxDistance: 68 });
+  } else if (design === "spiral_helix" || design === "tourbillon_spinner" || whistle) {
+    playFwSoundLayered(dimension, "fcx.fw.whistle_rise", origin, { volume: 0.95, maxDistance: 64 });
   }
 
-  const totalSteps = 8; // 8 * 2 ticks = 16 ticks (0.8s ascenso ágil)
-  const isHelix = design === "spiral_helix";
+  // Ascenso proporcionado a la altura (16-22 ligeros -> 6 steps, 22-28 medios -> 8 steps, 28-38 hero -> 10 steps)
+  const totalSteps = height >= 29 ? 10 : (height >= 22 ? 8 : 6);
+  const isHelix = design === "spiral_helix" || design === "tourbillon_spinner";
   let step = 0;
 
   const iv = system.runInterval(() => {
     step++;
     const t = step / totalSteps;
     const easeY = 1 - Math.pow(1 - t, 1.65);
-    const spiralR = isHelix ? 0.85 * Math.sin(t * Math.PI) : 0;
+    const spiralR = isHelix ? 1.05 * Math.sin(t * Math.PI) : 0;
     const spiralAng = t * Math.PI * 5.0;
     const pos = {
       x: origin.x + dx * t + (isHelix ? Math.cos(spiralAng) * spiralR : 0),
       y: origin.y + height * easeY,
       z: origin.z + dz * t + (isHelix ? Math.sin(spiralAng) * spiralR : 0),
     };
-    spawnColoredParticle(dimension, "fcx:fw_comet_trail", pos, trailColor);
+    // En tiros ligeros durante zippers rápidos emitimos estela cada 2 pasos para ahorrar presupuesto
+    if (weight !== "light" || step % 2 === 1 || step === totalSteps) {
+      spawnColoredParticle(dimension, "fcx:fw_comet_trail", pos, trailColor);
+    }
     if (step >= totalSteps) {
       system.clearRun(iv);
-      burstFireworkDesign(dimension, pos, design, palette, facingYaw, scale);
+      burstFireworkDesign(dimension, pos, design, palette, facingYaw, scale, {
+        weight,
+        colorShift,
+        rainbowAngle,
+      });
     }
   }, 2);
+}
+
+// 10 Patrones de Trayectoria: I, V, W, FAN_5, FAN_7, Z_SWEEP_FAST (alias Z_SWEEP), CROSS_X, SPIRAL_RING, DOUBLE_WAVE, SALVO_BARRAGE
+function countPatternShots(volley) {
+  const p = volley.pattern || "I";
+  if (p === "I") return 1;
+  if (p === "V") return 2;
+  if (p === "W") return 3;
+  if (p === "FAN_5") return 5;
+  if (p === "FAN_7") return 7;
+  if (p === "CROSS_X") return volley.count || 2;
+  if (p === "Z_SWEEP_FAST" || p === "Z_SWEEP") return volley.count || 10;
+  if (p === "SPIRAL_RING") return volley.count || 8;
+  if (p === "DOUBLE_WAVE") return volley.count || 8;
+  if (p === "SALVO_BARRAGE") return volley.count || 10;
+  return 1;
 }
 
 function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
   const {
     pattern = "I",
     design = "peony",
-    palette = "GOLD_WHITE",
-    height = 15,
-    spread = 4.5,
-    scale = 1.0,
+    palette = "GOLD_BROCADE",
+    height = 24,
+    spread = 6.0,
+    scale = 1.05,
+    weight = "medium",
+    colorShift = false,
+    rainbowAngle = false,
     withMine = false,
     designs = null,
     palettes = null,
+    count = null,
   } = volley;
 
   const cosY = Math.cos(facingYaw);
@@ -2982,10 +3298,14 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
   const pickDesign = (i) => (Array.isArray(designs) && designs.length ? designs[i % designs.length] : design);
   const pickPalette = (i) => (Array.isArray(palettes) && palettes.length ? palettes[i % palettes.length] : palette);
 
-  const fireOne = (idx, offsetS, hBonus = 0, extraX = 0, extraZ = 0, whistle = false) => {
-    const off = sideOffset(offsetS);
+  const fireOne = (idx, offsetS, hBonus = 0, extra = {}) => {
+    const off = extra.dx !== undefined ? { dx: extra.dx, dz: extra.dz } : sideOffset(offsetS);
     const shotHeight = height + hBonus;
-    launchCakeShell(dimension, { x: origin.x + extraX, y: origin.y, z: origin.z + extraZ }, {
+    launchCakeShell(dimension, {
+      x: origin.x + (extra.ox || 0),
+      y: origin.y,
+      z: origin.z + (extra.oz || 0),
+    }, {
       design: pickDesign(idx),
       palette: pickPalette(idx),
       height: shotHeight,
@@ -2993,8 +3313,13 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
       dz: off.dz,
       facingYaw,
       scale,
-      withMine: withMine && (idx === 0 || idx === 2),
-      whistle: whistle || (shotHeight >= 20 && idx === 2),
+      weight,
+      colorShift,
+      rainbowAngle,
+      withMine: withMine && (idx === 0 || idx === 3 || idx === 6),
+      whistle: Boolean(extra.whistle) || (shotHeight >= 30 && idx === 2),
+      serpent: Boolean(extra.serpent),
+      silentLaunch: Boolean(extra.silentLaunch),
     });
     if (onShotFired) onShotFired(1);
   };
@@ -3002,153 +3327,432 @@ function fireCakePattern(dimension, origin, facingYaw, volley, onShotFired) {
   if (pattern === "I") {
     fireOne(0, 0, 0);
   } else if (pattern === "V") {
-    fireOne(0, -spread * 0.72, 0);
-    fireOne(1, spread * 0.72, 0);
+    fireOne(0, -spread * 0.78, 0);
+    fireOne(1, spread * 0.78, 0);
   } else if (pattern === "W") {
-    fireOne(0, -spread, -0.8);
-    fireOne(1, 0, 1.4);
-    fireOne(2, spread, -0.8);
+    fireOne(0, -spread, -1.2);
+    fireOne(1, 0, 2.0);
+    fireOne(2, spread, -1.2);
   } else if (pattern === "FAN_5") {
-    playSoundAtLocation(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.1, pitch: fwPitch(1.0), maxDistance: 32 });
+    playFwSoundLayered(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.2, maxDistance: 44 });
     const slots = [-1.0, -0.5, 0, 0.5, 1.0];
     for (let i = 0; i < 5; i++) {
-      fireOne(i, slots[i] * spread * 1.25, (1 - Math.abs(slots[i])) * 2.0, 0, 0, i === 2 && height >= 19);
+      fireOne(i, slots[i] * spread * 1.35, (1 - Math.abs(slots[i])) * 3.0, {
+        whistle: i === 2 && height >= 26,
+        silentLaunch: i % 2 === 1,
+      });
+    }
+  } else if (pattern === "FAN_7") {
+    playFwSoundLayered(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.35, maxDistance: 48 }, true);
+    const slots = [-1.0, -0.66, -0.33, 0, 0.33, 0.66, 1.0];
+    for (let i = 0; i < 7; i++) {
+      fireOne(i, slots[i] * spread * 1.55, (1 - Math.abs(slots[i])) * 3.8, {
+        whistle: i === 3,
+        serpent: i === 0 || i === 6,
+        silentLaunch: i % 2 === 1,
+      });
     }
   } else if (pattern === "CROSS_X") {
-    const leftStart = sideOffset(-1.1);
-    const rightStart = sideOffset(1.1);
-    const leftTarget = sideOffset(spread * 0.9);
-    const rightTarget = sideOffset(-spread * 0.9);
-    launchCakeShell(dimension, { x: origin.x + leftStart.dx, y: origin.y, z: origin.z + leftStart.dz }, {
-      design: pickDesign(0), palette: pickPalette(0), height, dx: leftTarget.dx, dz: leftTarget.dz, facingYaw, scale, withMine,
-    });
-    launchCakeShell(dimension, { x: origin.x + rightStart.dx, y: origin.y, z: origin.z + rightStart.dz }, {
-      design: pickDesign(1), palette: pickPalette(1), height, dx: rightTarget.dx, dz: rightTarget.dz, facingYaw, scale, withMine: false,
-    });
-    if (onShotFired) onShotFired(2);
-  } else if (pattern === "Z_SWEEP") {
-    const sweepSlots = [-1.0, -0.5, 0.0, 0.5, 1.0];
-    for (let i = 0; i < sweepSlots.length; i++) {
+    const n = count || 2;
+    const pairs = Math.max(1, Math.floor(n / 2));
+    for (let p = 0; p < pairs; p++) {
       system.runTimeout(() => {
-        fireOne(i, sweepSlots[i] * spread * 1.15, (i % 2) * 1.2, 0, 0, i === 0 || i === 3);
-      }, i * 4);
+        const leftStart = sideOffset(-1.3);
+        const rightStart = sideOffset(1.3);
+        const leftTarget = sideOffset(spread * 1.05);
+        const rightTarget = sideOffset(-spread * 1.05);
+        fireOne(p * 2, 0, p * 1.5, { ox: leftStart.dx, oz: leftStart.dz, dx: leftTarget.dx, dz: leftTarget.dz, serpent: p === 0 });
+        fireOne(p * 2 + 1, 0, p * 1.5, { ox: rightStart.dx, oz: rightStart.dz, dx: rightTarget.dx, dz: rightTarget.dz, silentLaunch: true });
+      }, p * 5);
+    }
+  } else if (pattern === "Z_SWEEP_FAST" || pattern === "Z_SWEEP") {
+    const n = count || 10;
+    playFwSoundLayered(dimension, "fcx.fw.zipper_rapid", origin, { volume: 1.25, maxDistance: 48 }, true);
+    for (let i = 0; i < n; i++) {
+      const half = Math.max(1, Math.floor(n / 2));
+      const posFrac = i < half
+        ? -1.0 + (2.0 * i) / Math.max(1, half - 1)
+        : 1.0 - (2.0 * (i - half)) / Math.max(1, n - half - 1);
+      system.runTimeout(() => {
+        fireOne(i, posFrac * spread * 1.35, (i % 3) * 1.4, {
+          silentLaunch: i > 0,
+          whistle: i === 0 || i === half,
+        });
+      }, i * 2);
+    }
+  } else if (pattern === "SPIRAL_RING") {
+    const n = count || 8;
+    playFwSoundLayered(dimension, "fcx.fw.zipper_rapid", origin, { volume: 1.15, maxDistance: 48 });
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n + facingYaw;
+      const rad = spread * 1.15;
+      system.runTimeout(() => {
+        fireOne(i, 0, (i % 2) * 1.6, {
+          dx: Math.cos(ang) * rad,
+          dz: Math.sin(ang) * rad,
+          silentLaunch: i % 2 === 1,
+        });
+      }, i * 2);
+    }
+  } else if (pattern === "DOUBLE_WAVE") {
+    const n = count || 8;
+    const pairs = Math.max(1, Math.floor(n / 2));
+    playFwSoundLayered(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.2, maxDistance: 44 });
+    for (let p = 0; p < pairs; p++) {
+      const frac = 1.0 - p / Math.max(1, pairs);
+      system.runTimeout(() => {
+        fireOne(p * 2, -frac * spread * 1.45, p * 1.4, { silentLaunch: p > 0 });
+        fireOne(p * 2 + 1, frac * spread * 1.45, p * 1.4, { silentLaunch: true });
+      }, p * 3);
+    }
+  } else if (pattern === "SALVO_BARRAGE") {
+    const n = count || 10;
+    playFwSoundLayered(dimension, "fcx.fw.mine_whoosh", origin, { volume: 1.4, maxDistance: 56 }, true);
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n + facingYaw;
+      const rad = spread * (0.65 + (i % 2) * 0.65);
+      system.runTimeout(() => {
+        fireOne(i, 0, (i % 3) * 2.4, {
+          dx: Math.cos(ang) * rad,
+          dz: Math.sin(ang) * rad,
+          silentLaunch: i % 3 !== 0,
+        });
+      }, Math.floor(i / 3) * 2);
     }
   }
 }
 
 function buildCakeChoreography(tier) {
+  const volleys = [];
+  const pushV = (tick, spec) => {
+    volleys.push({ tick, ...spec });
+    return countPatternShots(spec);
+  };
+
   if (tier === 0) {
-    // Nivel 1: 9 tiros, ~12s (incl. 2s mecha)
+    // Nivel 1: Batería Chica — 100 Tiros exactos (~32s)
+    // Tanda 1 (24): Apertura rápida Z_SWEEP_FAST + abanicos V/W
+    pushV(0,   { pattern: "Z_SWEEP_FAST", count: 10, design: "peony", palettes: ["CRIMSON_GOLD", "GOLD_BROCADE", "EMERALD_GOLD", "LASER_TURQUOISE_WHITE", "ROSA_MEXICANO_ORO"], height: 18, spread: 5.5, scale: 0.90, weight: "light", withMine: true });
+    pushV(38,  { pattern: "V", design: "ring", palette: "COBALT_ICE", height: 22, spread: 5.5, scale: 1.0, weight: "medium" });
+    pushV(62,  { pattern: "W", design: "chrysanthemum", palette: "CRIMSON_GOLD", height: 23, spread: 6.0, scale: 1.02, weight: "medium" });
+    pushV(90,  { pattern: "Z_SWEEP_FAST", count: 9, design: "ring", palette: "PRISMATIC_RAINBOW_9", height: 19, spread: 6.0, scale: 0.88, weight: "light", rainbowAngle: true });
+    // Tanda 2 (26): Figuras y color
+    pushV(132, { pattern: "V", design: "star_5", palette: "GOLD_BROCADE", height: 24, spread: 5.8, scale: 1.05, weight: "medium" });
+    pushV(162, { pattern: "W", design: "saturn_ring", palette: "CYBER_MAGENTA_CYAN", height: 25, spread: 6.2, scale: 1.05, weight: "medium" });
+    pushV(194, { pattern: "SPIRAL_RING", count: 8, design: "peony", palette: "AURORA_BOREAL", height: 20, spread: 5.8, scale: 0.88, weight: "light", colorShift: true });
+    pushV(232, { pattern: "V", design: "heart", palette: "ROSA_MEXICANO_ORO", height: 25, spread: 5.6, scale: 1.08, weight: "medium" });
+    pushV(262, { pattern: "DOUBLE_WAVE", count: 8, design: "strobe_cloud", palette: "PLATINUM_SILVER", height: 21, spread: 6.0, scale: 0.90, weight: "light" });
+    pushV(298, { pattern: "W", design: "palm", palette: "SUNSET_CORAL_GOLD", height: 25, spread: 6.2, scale: 1.05, weight: "medium" });
+    // Tanda 3 (24): Ritmo acelerado
+    pushV(334, { pattern: "Z_SWEEP_FAST", count: 10, design: "peony", palette: "TROPICAL_MANGO_TEAL", height: 20, spread: 6.2, scale: 0.90, weight: "light", colorShift: true });
+    pushV(372, { pattern: "CROSS_X", count: 4, design: "double_ring", palettes: ["ELECTRIC_VIOLET_LIME", "FIRE_INFERNO"], height: 25, spread: 6.2, scale: 1.05, weight: "medium" });
+    pushV(408, { pattern: "FAN_5", design: "crackle_double", palette: "MEXICO_TRICOLOR", height: 26, spread: 6.5, scale: 1.05, weight: "medium", withMine: true });
+    pushV(446, { pattern: "FAN_5", design: "willow", palette: "GOLD_BROCADE", height: 27, spread: 6.8, scale: 1.10, weight: "medium" });
+    // Tanda 4 (26): Cierre triple con brocado + salutes
+    pushV(484, { pattern: "Z_SWEEP_FAST", count: 10, design: "chrysanthemum", palette: "PRISMATIC_RAINBOW_9", height: 22, spread: 6.8, scale: 0.92, weight: "light", rainbowAngle: true });
+    pushV(520, { pattern: "FAN_5", design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 28, spread: 7.0, scale: 1.15, weight: "heavy", withMine: true });
+    pushV(552, { pattern: "W", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 29, spread: 6.8, scale: 1.18, weight: "heavy" });
+    pushV(574, { pattern: "SALVO_BARRAGE", count: 8, designs: ["kamuro_curtain", "crackle_double", "mega_salute_flash"], palettes: ["GOLD_BROCADE", "CRIMSON_GOLD", "PLATINUM_SILVER"], height: 30, spread: 7.2, scale: 1.18, weight: "heavy", withMine: true });
     return {
       title: "§c§lBatería Chica",
-      totalShots: 9,
-      ttlMs: 22000,
+      totalShots: 100,
+      ttlMs: 44000,
       event: "fcx:set_tier_0",
-      endTick: 195,
-      volleys: [
-        { tick: 0, pattern: "I", design: "peony", palette: "RED_GOLD", height: 13, spread: 3.5, scale: 0.95 },
-        { tick: 26, pattern: "V", design: "ring", palette: "ICE_CYAN", height: 14, spread: 4.0, scale: 0.95 },
-        { tick: 62, pattern: "V", design: "chrysanthemum", palette: "GOLD_WHITE", height: 14.5, spread: 4.2, scale: 1.0 },
-        { tick: 96, pattern: "I", design: "willow", palette: "GOLD_WHITE", height: 15, spread: 3.5, scale: 1.0 },
-        { tick: 132, pattern: "W", designs: ["peony", "willow", "peony"], palettes: ["RED_GOLD", "GOLD_WHITE", "EMERALD_LIME"], height: 15.5, spread: 4.8, scale: 1.05 },
-      ],
+      endTick: 630,
+      volleys,
     };
   }
 
   if (tier === 1) {
-    // Nivel 2: 25 tiros, ~22s
+    // Nivel 2: Batería Mediana — 200 Tiros exactos (~48s)
+    // Tanda 1 (40): Zippers arcoíris + apertura
+    pushV(0,   { pattern: "Z_SWEEP_FAST", count: 12, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 19, spread: 6.2, scale: 0.90, weight: "light", rainbowAngle: true, withMine: true });
+    pushV(44,  { pattern: "FAN_5", design: "chrysanthemum", palette: "CRIMSON_GOLD", height: 24, spread: 6.5, scale: 1.05, weight: "medium" });
+    pushV(82,  { pattern: "DOUBLE_WAVE", count: 10, design: "ring", palette: "CYBER_MAGENTA_CYAN", height: 21, spread: 6.6, scale: 0.92, weight: "light", colorShift: true });
+    pushV(124, { pattern: "Z_SWEEP_FAST", count: 13, design: "peony", palette: "AURORA_BOREAL", height: 20, spread: 6.8, scale: 0.90, weight: "light", colorShift: true });
+    // Tanda 2 (40): Figuras grandes (star_5, heart, bowtie_butterfly, saturn_ring)
+    pushV(172, { pattern: "FAN_5", design: "star_5", palettes: ["GOLD_BROCADE", "CRIMSON_GOLD", "COBALT_ICE"], height: 26, spread: 6.8, scale: 1.12, weight: "medium" });
+    pushV(212, { pattern: "W", design: "heart", palette: "ROSA_MEXICANO_ORO", height: 27, spread: 6.4, scale: 1.15, weight: "medium" });
+    pushV(248, { pattern: "FAN_5", design: "bowtie_butterfly", palette: "COTTON_CANDY_PASTEL", height: 27, spread: 6.8, scale: 1.15, weight: "medium" });
+    pushV(288, { pattern: "FAN_5", design: "saturn_ring", palette: "GALAXY_NEBULA", height: 27, spread: 7.0, scale: 1.15, weight: "medium" });
+    pushV(328, { pattern: "SPIRAL_RING", count: 12, design: "strobe_cloud", palette: "PLATINUM_SILVER", height: 22, spread: 6.8, scale: 0.92, weight: "light" });
+    pushV(372, { pattern: "CROSS_X", count: 4, design: "double_ring", palettes: ["ELECTRIC_VIOLET_LIME", "TROPICAL_MANGO_TEAL"], height: 26, spread: 6.8, scale: 1.12, weight: "medium" });
+    pushV(410, { pattern: "CROSS_X", count: 6, design: "palm", palette: "SUNSET_CORAL_GOLD", height: 26, spread: 7.0, scale: 1.08, weight: "medium" });
+    // Tanda 3 (40): Bombas camaleón y espirales
+    pushV(454, { pattern: "Z_SWEEP_FAST", count: 14, design: "peony", palette: "ULTRAVIOLET_PINK", height: 21, spread: 7.0, scale: 0.92, weight: "light", colorShift: true });
+    pushV(502, { pattern: "SPIRAL_RING", count: 10, design: "spiral_helix", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 7.0, scale: 1.02, weight: "medium", rainbowAngle: true });
+    pushV(546, { pattern: "FAN_5", design: "crossette_split", palette: "ACID_LIME_YELLOW", height: 27, spread: 7.0, scale: 1.12, weight: "medium" });
+    pushV(588, { pattern: "DOUBLE_WAVE", count: 11, design: "chrysanthemum", palette: "WINTER_BERRY", height: 23, spread: 7.0, scale: 0.95, weight: "light", colorShift: true });
+    // Tanda 4 (40): Cascadas y ritmo
+    pushV(634, { pattern: "FAN_5", design: "horsetail_cascade", palette: "ROSE_GOLD_CHAMPAGNE", height: 28, spread: 7.2, scale: 1.15, weight: "medium" });
+    pushV(676, { pattern: "Z_SWEEP_FAST", count: 14, design: "crackle_double", palette: "FIRE_INFERNO", height: 22, spread: 7.2, scale: 0.92, weight: "light" });
+    pushV(724, { pattern: "FAN_5", design: "crown_diadem", palette: "GOLD_BROCADE", height: 28, spread: 7.0, scale: 1.15, weight: "medium" });
+    pushV(764, { pattern: "DOUBLE_WAVE", count: 10, design: "willow", palette: "COPPER_AMBER", height: 26, spread: 7.2, scale: 1.02, weight: "medium" });
+    pushV(804, { pattern: "CROSS_X", count: 6, design: "double_break", palette: "CYBER_MAGENTA_CYAN", height: 27, spread: 7.0, scale: 1.12, weight: "heavy" });
+    // Tanda 5 (40): Gran cierre con 9 tiros finales
+    pushV(848, { pattern: "Z_SWEEP_FAST", count: 14, design: "peony", palette: "MEXICO_TRICOLOR", height: 22, spread: 7.4, scale: 0.94, weight: "light", withMine: true });
+    pushV(888, { pattern: "FAN_7", design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 29, spread: 7.6, scale: 1.20, weight: "heavy", withMine: true });
+    pushV(918, { pattern: "SALVO_BARRAGE", count: 10, designs: ["tricolor_finale", "crackle_double"], palettes: ["MEXICO_TRICOLOR", "GOLD_BROCADE"], height: 30, spread: 7.6, scale: 1.20, weight: "heavy" });
+    pushV(942, { pattern: "SALVO_BARRAGE", count: 9, designs: ["kamuro_curtain", "mega_salute_flash", "tricolor_finale"], palettes: ["GOLD_BROCADE", "PLATINUM_SILVER", "MEXICO_TRICOLOR"], height: 32, spread: 8.0, scale: 1.25, weight: "heavy", withMine: true });
     return {
       title: "§a§lBatería Mediana",
-      totalShots: 25,
-      ttlMs: 32000,
+      totalShots: 200,
+      ttlMs: 64000,
       event: "fcx:set_tier_1",
-      endTick: 395,
-      volleys: [
-        { tick: 0, pattern: "V", design: "peony", palette: "MEXICO_TRICOLOR", height: 14, spread: 4.2, scale: 1.0 },
-        { tick: 34, pattern: "W", design: "chrysanthemum", palette: "RED_GOLD", height: 15, spread: 4.8, scale: 1.0 },
-        { tick: 74, pattern: "Z_SWEEP", designs: ["ring", "double_ring", "ring", "double_ring", "ring"], palettes: ["ICE_CYAN", "GOLD_WHITE", "MAGENTA_GOLD", "ICE_CYAN", "EMERALD_LIME"], height: 15.5, spread: 5.2, scale: 1.0 },
-        { tick: 132, pattern: "V", design: "palm", palette: "SUNSET_ORANGE", height: 16, spread: 4.6, scale: 1.05 },
-        { tick: 170, pattern: "V", design: "star_5", palette: "GOLD_WHITE", height: 16.5, spread: 4.8, scale: 1.05 },
-        { tick: 206, pattern: "I", design: "heart", palette: "CANDY_CANE", height: 17, spread: 3.5, scale: 1.1 },
-        { tick: 244, pattern: "W", design: "strobe_cloud", palette: "ROYAL_PURPLE_CYAN", height: 16, spread: 5.0, scale: 1.05 },
-        { tick: 286, pattern: "V", design: "crackle_double", palette: "MAGENTA_GOLD", height: 16.5, spread: 4.8, scale: 1.05 },
-        { tick: 332, pattern: "FAN_5", designs: ["willow", "star_5", "willow", "star_5", "willow"], palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "EMERALD_LIME", "GOLD_WHITE"], height: 17.5, spread: 5.8, scale: 1.15, withMine: true },
-      ],
+      endTick: 995,
+      volleys,
     };
   }
 
   if (tier === 2) {
-    // Nivel 3: 49 tiros, ~34s
+    // Nivel 3: Batería Grande — 300 Tiros exactos (~65s, 6 Actos)
+    // Acto I (50): Minas terrestres + zippers
+    pushV(0,    { pattern: "Z_SWEEP_FAST", count: 16, design: "peony", palette: "MEXICO_TRICOLOR", height: 19, spread: 6.8, scale: 0.90, weight: "light", withMine: true });
+    pushV(50,   { pattern: "FAN_7", design: "chrysanthemum", palette: "CRIMSON_GOLD", height: 25, spread: 7.2, scale: 1.10, weight: "medium", withMine: true });
+    pushV(94,   { pattern: "SPIRAL_RING", count: 12, design: "ring", palette: "PRISMATIC_RAINBOW_9", height: 22, spread: 7.0, scale: 0.95, weight: "light", rainbowAngle: true });
+    pushV(140,  { pattern: "Z_SWEEP_FAST", count: 15, design: "peony", palette: "LASER_TURQUOISE_WHITE", height: 20, spread: 7.2, scale: 0.92, weight: "light", colorShift: true });
+    // Acto II (50): Crossettes + Tourbillon + Saturno
+    pushV(192,  { pattern: "FAN_5", design: "crossette_split", palette: "CYBER_MAGENTA_CYAN", height: 27, spread: 7.4, scale: 1.15, weight: "medium" });
+    pushV(240,  { pattern: "FAN_5", design: "tourbillon_spinner", palette: "ELECTRIC_VIOLET_LIME", height: 27, spread: 7.2, scale: 1.15, weight: "medium" });
+    pushV(288,  { pattern: "DOUBLE_WAVE", count: 12, design: "peony", palette: "GALAXY_NEBULA", height: 22, spread: 7.4, scale: 0.94, weight: "light", colorShift: true });
+    pushV(336,  { pattern: "FAN_5", design: "saturn_ring", palette: "TROPICAL_MANGO_TEAL", height: 28, spread: 7.4, scale: 1.18, weight: "medium" });
+    pushV(380,  { pattern: "Z_SWEEP_FAST", count: 15, design: "strobe_cloud", palette: "COBALT_ICE", height: 22, spread: 7.4, scale: 0.94, weight: "light" });
+    pushV(430,  { pattern: "CROSS_X", count: 8, design: "spiral_helix", palette: "AURORA_BOREAL", height: 26, spread: 7.4, scale: 1.10, weight: "medium" });
+    // Acto III (50): Figuras Navideñas y Clásicas (snowflake, pine_tree, creeper_face, heart, star_5)
+    pushV(482,  { pattern: "FAN_5", design: "snowflake", palette: "FROST_DIAMOND", height: 28, spread: 7.4, scale: 1.18, weight: "medium" });
+    pushV(528,  { pattern: "FAN_5", design: "pine_tree", palette: "EMERALD_GOLD", height: 28, spread: 7.4, scale: 1.18, weight: "medium" });
+    pushV(574,  { pattern: "W", design: "creeper_face", palette: "ACID_LIME_YELLOW", height: 29, spread: 7.0, scale: 1.22, weight: "heavy" });
+    pushV(616,  { pattern: "FAN_5", design: "heart", palette: "ROSA_MEXICANO_ORO", height: 28, spread: 7.4, scale: 1.18, weight: "medium" });
+    pushV(660,  { pattern: "Z_SWEEP_FAST", count: 16, design: "peony", palette: "CANDY_CANE", height: 21, spread: 7.6, scale: 0.92, weight: "light" });
+    pushV(710,  { pattern: "FAN_5", design: "bowtie_butterfly", palette: "COTTON_CANDY_PASTEL", height: 28, spread: 7.4, scale: 1.18, weight: "medium" });
+    pushV(754,  { pattern: "SPIRAL_RING", count: 11, design: "star_5", palette: "GOLD_BROCADE", height: 25, spread: 7.4, scale: 1.05, weight: "light" });
+    // Acto IV (50): Doble ruptura y camaleón
+    pushV(806,  { pattern: "FAN_5", design: "double_break", palette: "ULTRAVIOLET_PINK", height: 28, spread: 7.6, scale: 1.20, weight: "heavy" });
+    pushV(856,  { pattern: "Z_SWEEP_FAST", count: 16, design: "ring", palette: "SUNSET_CORAL_GOLD", height: 22, spread: 7.6, scale: 0.94, weight: "light", colorShift: true });
+    pushV(904,  { pattern: "DOUBLE_WAVE", count: 12, design: "crackle_double", palette: "FIRE_INFERNO", height: 25, spread: 7.6, scale: 1.02, weight: "medium" });
+    pushV(950,  { pattern: "FAN_7", design: "crown_diadem", palette: "GOLD_BROCADE", height: 29, spread: 7.8, scale: 1.20, weight: "heavy" });
+    pushV(996,  { pattern: "SALVO_BARRAGE", count: 10, design: "chrysanthemum", palette: "WINTER_BERRY", height: 27, spread: 7.8, scale: 1.10, weight: "medium", colorShift: true });
+    // Acto V (45): Falso final + pausa dramática (26 ticks)
+    pushV(1042, { pattern: "Z_SWEEP_FAST", count: 15, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 23, spread: 7.8, scale: 0.95, weight: "light", rainbowAngle: true });
+    pushV(1084, { pattern: "FAN_7", design: "horsetail_cascade", palette: "ROSE_GOLD_CHAMPAGNE", height: 29, spread: 8.0, scale: 1.20, weight: "heavy" });
+    pushV(1124, { pattern: "SALVO_BARRAGE", count: 11, design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 30, spread: 8.0, scale: 1.22, weight: "heavy", withMine: true });
+    pushV(1154, { pattern: "SALVO_BARRAGE", count: 12, design: "crackle_double", palette: "GOLD_BROCADE", height: 30, spread: 8.2, scale: 1.20, weight: "heavy" });
+    // Acto VI (55): Gran Cierre Kamuro + Salutes
+    pushV(1204, { pattern: "Z_SWEEP_FAST", count: 16, design: "peony", palette: "GOLD_BROCADE", height: 24, spread: 8.2, scale: 0.95, weight: "light", withMine: true });
+    pushV(1240, { pattern: "FAN_7", design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 31, spread: 8.4, scale: 1.28, weight: "heavy", withMine: true });
+    pushV(1268, { pattern: "FAN_7", design: "kamuro_curtain", palette: "PLATINUM_SILVER", height: 32, spread: 8.4, scale: 1.28, weight: "heavy" });
+    pushV(1292, { pattern: "SALVO_BARRAGE", count: 13, designs: ["tricolor_finale", "kamuro_curtain"], palettes: ["MEXICO_TRICOLOR", "GOLD_BROCADE"], height: 33, spread: 8.6, scale: 1.30, weight: "heavy", withMine: true });
+    pushV(1312, { pattern: "SALVO_BARRAGE", count: 12, designs: ["mega_salute_flash", "kamuro_curtain"], palettes: ["PLATINUM_SILVER", "GOLD_BROCADE"], height: 34, spread: 8.8, scale: 1.32, weight: "heavy", withMine: true });
     return {
       title: "§b§lBatería Grande",
-      totalShots: 49,
-      ttlMs: 46000,
+      totalShots: 300,
+      ttlMs: 82000,
       event: "fcx:set_tier_2",
-      endTick: 635,
-      volleys: [
-        { tick: 0, pattern: "W", design: "peony", palette: "MEXICO_TRICOLOR", height: 15, spread: 5.0, scale: 1.05, withMine: true },
-        { tick: 38, pattern: "Z_SWEEP", design: "chrysanthemum", palettes: ["RED_GOLD", "EMERALD_LIME", "GOLD_WHITE", "ICE_CYAN", "MAGENTA_GOLD"], height: 16, spread: 5.6, scale: 1.05 },
-        { tick: 92, pattern: "CROSS_X", design: "double_ring", palettes: ["ROYAL_PURPLE_CYAN", "SUNSET_ORANGE"], height: 16.5, spread: 5.2, scale: 1.1 },
-        { tick: 138, pattern: "W", design: "star_5", palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE"], height: 17.5, spread: 5.4, scale: 1.1 },
-        { tick: 182, pattern: "V", design: "heart", palette: "CANDY_CANE", height: 18, spread: 5.0, scale: 1.15 },
-        { tick: 222, pattern: "W", design: "snowflake", palette: "ICE_CYAN", height: 18, spread: 5.5, scale: 1.12 },
-        { tick: 266, pattern: "V", design: "pine_tree", palette: "EMERALD_LIME", height: 18.5, spread: 5.2, scale: 1.15 },
-        { tick: 308, pattern: "CROSS_X", design: "palm", palette: "SUNSET_ORANGE", height: 17.5, spread: 5.4, scale: 1.1 },
-        { tick: 356, pattern: "Z_SWEEP", design: "spiral_helix", palette: "RAINBOW_7", height: 17.5, spread: 5.8, scale: 1.08 },
-        { tick: 410, pattern: "W", design: "strobe_cloud", palette: "ROYAL_PURPLE_CYAN", height: 17.5, spread: 5.4, scale: 1.1 },
-        { tick: 452, pattern: "W", design: "crackle_double", palette: "MAGENTA_GOLD", height: 18, spread: 5.4, scale: 1.12 },
-        { tick: 496, pattern: "W", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 19, spread: 5.6, scale: 1.15, withMine: true },
-        { tick: 540, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 19, spread: 6.2, scale: 1.18 },
-        { tick: 576, pattern: "W", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 20, spread: 5.8, scale: 1.2, withMine: true },
-        { tick: 594, pattern: "FAN_5", designs: ["chrysanthemum", "crackle_double", "tricolor_finale", "crackle_double", "chrysanthemum"], palettes: ["GOLD_WHITE", "RED_GOLD", "MEXICO_TRICOLOR", "ICE_CYAN", "GOLD_WHITE"], height: 21, spread: 6.6, scale: 1.22, withMine: true },
-      ],
+      endTick: 1365,
+      volleys,
     };
   }
 
-  // Nivel 4: Batería Suprema — 80 tiros, 5 actos cinematográficos (~46s), recorre LOS 15 DISEÑOS
+  if (tier === 3) {
+    // Nivel 4: Batería Suprema — 500 Tiros exactos (~90s, 6 Actos Cinematográficos, 22+ Diseños)
+    const acts = [
+      { label: "Acto I · Apertura", tick: 0 },
+      { label: "Acto II · Figuras", tick: 300 },
+      { label: "Acto III · Neón", tick: 600 },
+      { label: "Acto IV · Camaleón", tick: 900 },
+      { label: "Acto V · Oro Real", tick: 1200 },
+      { label: "Acto VI · Gran Final", tick: 1500 },
+    ];
+    // Acto I (80)
+    pushV(0,    { pattern: "Z_SWEEP_FAST", count: 20, design: "peony", palette: "MEXICO_TRICOLOR", height: 20, spread: 7.4, scale: 0.92, weight: "light", withMine: true });
+    pushV(58,   { pattern: "FAN_7", design: "chrysanthemum", palette: "CRIMSON_GOLD", height: 26, spread: 7.8, scale: 1.15, weight: "medium", withMine: true });
+    pushV(104,  { pattern: "SPIRAL_RING", count: 16, design: "ring", palette: "PRISMATIC_RAINBOW_9", height: 22, spread: 7.6, scale: 0.95, weight: "light", rainbowAngle: true });
+    pushV(154,  { pattern: "DOUBLE_WAVE", count: 14, design: "double_ring", palette: "CYBER_MAGENTA_CYAN", height: 24, spread: 7.8, scale: 1.02, weight: "light", colorShift: true });
+    pushV(204,  { pattern: "Z_SWEEP_FAST", count: 16, design: "peony", palette: "GOLD_BROCADE", height: 21, spread: 7.8, scale: 0.92, weight: "light" });
+    pushV(254,  { pattern: "FAN_7", design: "palm", palette: "SUNSET_CORAL_GOLD", height: 27, spread: 8.0, scale: 1.18, weight: "medium" });
+    // Acto II (80): Galería de Figuras
+    pushV(300,  { pattern: "FAN_7", design: "heart", palette: "ROSA_MEXICANO_ORO", height: 28, spread: 8.0, scale: 1.20, weight: "medium" });
+    pushV(348,  { pattern: "FAN_7", design: "star_5", palette: "GOLD_BROCADE", height: 29, spread: 8.0, scale: 1.20, weight: "medium" });
+    pushV(394,  { pattern: "Z_SWEEP_FAST", count: 18, design: "peony", palette: "COTTON_CANDY_PASTEL", height: 21, spread: 8.0, scale: 0.92, weight: "light" });
+    pushV(444,  { pattern: "FAN_7", design: "snowflake", palette: "FROST_DIAMOND", height: 29, spread: 8.0, scale: 1.20, weight: "medium" });
+    pushV(490,  { pattern: "FAN_5", design: "creeper_face", palette: "ACID_LIME_YELLOW", height: 30, spread: 7.6, scale: 1.24, weight: "heavy" });
+    pushV(532,  { pattern: "FAN_7", design: "pine_tree", palette: "EMERALD_GOLD", height: 29, spread: 8.0, scale: 1.20, weight: "medium" });
+    pushV(572,  { pattern: "FAN_7", design: "bowtie_butterfly", palette: "ULTRAVIOLET_PINK", height: 29, spread: 8.0, scale: 1.20, weight: "medium" });
+    pushV(600,  { pattern: "Z_SWEEP_FAST", count: 22, design: "peony", palette: "LASER_TURQUOISE_WHITE", height: 21, spread: 8.2, scale: 0.92, weight: "light", colorShift: true });
+    // Acto III (85): Crossettes, Tourbillon, Espirales y Saturno
+    pushV(656,  { pattern: "FAN_7", design: "crossette_split", palette: "CYBER_MAGENTA_CYAN", height: 28, spread: 8.2, scale: 1.18, weight: "medium" });
+    pushV(706,  { pattern: "FAN_7", design: "tourbillon_spinner", palette: "ELECTRIC_VIOLET_LIME", height: 28, spread: 8.2, scale: 1.18, weight: "medium" });
+    pushV(756,  { pattern: "SPIRAL_RING", count: 18, design: "spiral_helix", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 8.2, scale: 0.98, weight: "light", rainbowAngle: true });
+    pushV(808,  { pattern: "FAN_7", design: "saturn_ring", palette: "GALAXY_NEBULA", height: 29, spread: 8.2, scale: 1.20, weight: "medium" });
+    pushV(852,  { pattern: "CROSS_X", count: 10, design: "strobe_cloud", palette: "COBALT_ICE", height: 26, spread: 8.0, scale: 1.05, weight: "light" });
+    pushV(896,  { pattern: "Z_SWEEP_FAST", count: 18, design: "peony", palette: "TROPICAL_MANGO_TEAL", height: 22, spread: 8.2, scale: 0.94, weight: "light", colorShift: true });
+    pushV(944,  { pattern: "DOUBLE_WAVE", count: 18, design: "chrysanthemum", palette: "AURORA_BOREAL", height: 25, spread: 8.4, scale: 1.02, weight: "light", colorShift: true });
+    // Acto IV (85): Camaleón, Doble Ruptura y Crackle
+    pushV(998,  { pattern: "FAN_7", design: "double_break", palette: "FIRE_INFERNO", height: 29, spread: 8.4, scale: 1.22, weight: "heavy" });
+    pushV(1050, { pattern: "Z_SWEEP_FAST", count: 20, design: "ring", palette: "WINTER_BERRY", height: 22, spread: 8.4, scale: 0.94, weight: "light", colorShift: true });
+    pushV(1102, { pattern: "SPIRAL_RING", count: 18, design: "crackle_double", palette: "CRIMSON_GOLD", height: 25, spread: 8.2, scale: 1.02, weight: "light" });
+    pushV(1152, { pattern: "FAN_7", design: "crown_diadem", palette: "GOLD_BROCADE", height: 30, spread: 8.4, scale: 1.24, weight: "heavy" });
+    pushV(1196, { pattern: "DOUBLE_WAVE", count: 16, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 23, spread: 8.4, scale: 0.95, weight: "light", rainbowAngle: true });
+    pushV(1246, { pattern: "FAN_7", design: "double_break", palette: "CYBER_MAGENTA_CYAN", height: 30, spread: 8.4, scale: 1.24, weight: "heavy" });
+    pushV(1292, { pattern: "SALVO_BARRAGE", count: 10, design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 31, spread: 8.4, scale: 1.24, weight: "heavy", withMine: true });
+    // Acto V (80): Cortina Imperial de Oro, Plata y Rosa Oro
+    pushV(1344, { pattern: "Z_SWEEP_FAST", count: 20, design: "peony", palette: "GOLD_BROCADE", height: 23, spread: 8.4, scale: 0.94, weight: "light", withMine: true });
+    pushV(1392, { pattern: "FAN_7", design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 31, spread: 8.6, scale: 1.26, weight: "heavy" });
+    pushV(1436, { pattern: "FAN_7", design: "horsetail_cascade", palette: "ROSE_GOLD_CHAMPAGNE", height: 31, spread: 8.6, scale: 1.25, weight: "heavy" });
+    pushV(1480, { pattern: "DOUBLE_WAVE", count: 18, design: "willow", palette: "COPPER_AMBER", height: 28, spread: 8.6, scale: 1.08, weight: "medium" });
+    pushV(1526, { pattern: "FAN_7", design: "kamuro_curtain", palette: "PLATINUM_SILVER", height: 32, spread: 8.6, scale: 1.28, weight: "heavy" });
+    pushV(1568, { pattern: "Z_SWEEP_FAST", count: 21, design: "crackle_double", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 8.6, scale: 0.95, weight: "light", rainbowAngle: true });
+    // Acto VI (90): Gran Final Suprema con Salutes
+    pushV(1622, { pattern: "Z_SWEEP_FAST", count: 22, design: "peony", palette: "MEXICO_TRICOLOR", height: 24, spread: 8.8, scale: 0.96, weight: "light", withMine: true });
+    pushV(1666, { pattern: "FAN_7", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 32, spread: 8.8, scale: 1.28, weight: "heavy", withMine: true });
+    pushV(1698, { pattern: "SALVO_BARRAGE", count: 16, design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 33, spread: 9.0, scale: 1.30, weight: "heavy" });
+    pushV(1728, { pattern: "SALVO_BARRAGE", count: 16, designs: ["crackle_double", "tricolor_finale"], palettes: ["GOLD_BROCADE", "PRISMATIC_RAINBOW_9"], height: 33, spread: 9.0, scale: 1.30, weight: "heavy", withMine: true });
+    pushV(1756, { pattern: "SALVO_BARRAGE", count: 15, designs: ["kamuro_curtain", "tricolor_finale"], palettes: ["PLATINUM_SILVER", "MEXICO_TRICOLOR"], height: 34, spread: 9.2, scale: 1.32, weight: "heavy" });
+    pushV(1780, { pattern: "SALVO_BARRAGE", count: 14, design: "mega_salute_flash", palette: "PLATINUM_SILVER", height: 35, spread: 9.4, scale: 1.36, weight: "heavy", withMine: true });
+    return {
+      title: "§6§l✦ Batería Suprema ✦",
+      totalShots: 500,
+      ttlMs: 108000,
+      event: "fcx:set_tier_3",
+      endTick: 1845,
+      announceGlobal: true,
+      acts,
+      volleys,
+    };
+  }
+
+  // =========================================================================
+  // NIVEL 5 EXCLUSIVO: BATERÍA IMPERIAL — 1,000 TIROS EXACTOS (~2 min 15 s, 8 Actos)
+  // =========================================================================
+  const impActs = [
+    { label: "Acto I",   tick: 0 },
+    { label: "Acto II",  tick: 320 },
+    { label: "Acto III", tick: 640 },
+    { label: "Acto IV",  tick: 980 },
+    { label: "Acto V",   tick: 1320 },
+    { label: "Acto VI",  tick: 1660 },
+    { label: "Acto VII", tick: 2000 },
+    { label: "Acto VIII",tick: 2340 },
+  ];
+
+  // ACTO I — Apertura de Minas y Barridos (120 tiros exactos: 24+24+20+24+14+14 = 120)
+  pushV(0,    { pattern: "Z_SWEEP_FAST", count: 24, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 19, spread: 8.0, scale: 0.90, weight: "light", rainbowAngle: true, withMine: true });
+  pushV(58,   { pattern: "Z_SWEEP_FAST", count: 24, design: "ring", palette: "GOLD_BROCADE", height: 20, spread: 8.2, scale: 0.90, weight: "light", withMine: true });
+  pushV(116,  { pattern: "DOUBLE_WAVE",  count: 20, design: "peony", palette: "CRIMSON_GOLD", height: 22, spread: 8.4, scale: 0.92, weight: "light", withMine: true });
+  pushV(172,  { pattern: "Z_SWEEP_FAST", count: 24, design: "peony", palette: "AURORA_BOREAL", height: 20, spread: 8.4, scale: 0.92, weight: "light", rainbowAngle: true, withMine: true });
+  pushV(230,  { pattern: "FAN_7", design: "chrysanthemum", palette: "GOLD_BROCADE", height: 27, spread: 8.4, scale: 1.18, weight: "medium", withMine: true });
+  pushV(274,  { pattern: "FAN_7", design: "chrysanthemum", palette: "CRIMSON_GOLD", height: 28, spread: 8.6, scale: 1.20, weight: "medium", withMine: true });
+  pushV(296,  { pattern: "SALVO_BARRAGE", count: 14, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 8.6, scale: 0.96, weight: "light", rainbowAngle: true });
+
+  // ACTO II — Galería de Figuras Gigantes (100 tiros exactos: 7+7+16+7+7+16+7+7+12+7+7 = 100)
+  pushV(320,  { pattern: "FAN_7", design: "heart", palette: "ROSA_MEXICANO_ORO", height: 30, spread: 8.6, scale: 1.24, weight: "medium" });
+  pushV(362,  { pattern: "FAN_7", design: "star_5", palette: "GOLD_BROCADE", height: 30, spread: 8.6, scale: 1.24, weight: "medium" });
+  pushV(400,  { pattern: "Z_SWEEP_FAST", count: 16, design: "peony", palette: "COTTON_CANDY_PASTEL", height: 21, spread: 8.4, scale: 0.90, weight: "light" });
+  pushV(442,  { pattern: "FAN_7", design: "bowtie_butterfly", palette: "ULTRAVIOLET_PINK", height: 30, spread: 8.6, scale: 1.24, weight: "medium" });
+  pushV(480,  { pattern: "FAN_7", design: "snowflake", palette: "FROST_DIAMOND", height: 30, spread: 8.6, scale: 1.24, weight: "medium" });
+  pushV(518,  { pattern: "SPIRAL_RING", count: 16, design: "ring", palette: "COBALT_ICE", height: 23, spread: 8.4, scale: 0.94, weight: "light" });
+  pushV(558,  { pattern: "FAN_7", design: "pine_tree", palette: "EMERALD_GOLD", height: 31, spread: 8.6, scale: 1.24, weight: "medium" });
+  pushV(596,  { pattern: "FAN_7", design: "creeper_face", palette: "ACID_LIME_YELLOW", height: 31, spread: 8.4, scale: 1.26, weight: "heavy" });
+  pushV(620,  { pattern: "DOUBLE_WAVE", count: 12, design: "star_5", palette: "GOLD_BROCADE", height: 26, spread: 8.6, scale: 1.05, weight: "light" });
+  pushV(630,  { pattern: "FAN_7", design: "heart", palette: "CANDY_CANE", height: 31, spread: 8.8, scale: 1.22, weight: "medium" });
+  pushV(636,  { pattern: "FAN_7", design: "bowtie_butterfly", palette: "CYBER_MAGENTA_CYAN", height: 32, spread: 8.8, scale: 1.22, weight: "medium" });
+
+  // ACTO III — Tormenta de Crossettes y Espirales Neón (130 tiros exactos: 7+22+7+22+7+22+7+22+14 = 130)
+  pushV(640,  { pattern: "FAN_7", design: "crossette_split", palette: "CYBER_MAGENTA_CYAN", height: 29, spread: 8.6, scale: 1.22, weight: "medium" });
+  pushV(680,  { pattern: "Z_SWEEP_FAST", count: 22, design: "peony", palette: "ELECTRIC_VIOLET_LIME", height: 21, spread: 8.6, scale: 0.92, weight: "light" });
+  pushV(726,  { pattern: "FAN_7", design: "tourbillon_spinner", palette: "LASER_TURQUOISE_WHITE", height: 29, spread: 8.6, scale: 1.22, weight: "medium" });
+  pushV(768,  { pattern: "SPIRAL_RING", count: 22, design: "spiral_helix", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 8.6, scale: 0.98, weight: "light", rainbowAngle: true });
+  pushV(816,  { pattern: "FAN_7", design: "saturn_ring", palette: "GALAXY_NEBULA", height: 30, spread: 8.8, scale: 1.24, weight: "medium" });
+  pushV(856,  { pattern: "Z_SWEEP_FAST", count: 22, design: "ring", palette: "ACID_LIME_YELLOW", height: 22, spread: 8.8, scale: 0.92, weight: "light" });
+  pushV(902,  { pattern: "FAN_7", design: "crossette_split", palette: "ULTRAVIOLET_PINK", height: 30, spread: 8.8, scale: 1.24, weight: "medium" });
+  pushV(942,  { pattern: "DOUBLE_WAVE", count: 22, design: "spiral_helix", palette: "CYBER_MAGENTA_CYAN", height: 25, spread: 8.8, scale: 0.98, weight: "light" });
+  pushV(966,  { pattern: "SALVO_BARRAGE", count: 14, designs: ["saturn_ring", "tourbillon_spinner"], palettes: ["GALAXY_NEBULA", "LASER_TURQUOISE_WHITE"], height: 31, spread: 9.0, scale: 1.22, weight: "heavy" });
+
+  // ACTO IV — Danza de Colores Camaleón (130 tiros exactos: 24+20+24+20+24+18 = 130)
+  pushV(980,  { pattern: "SPIRAL_RING", count: 24, design: "peony", palette: "TROPICAL_MANGO_TEAL", height: 23, spread: 8.6, scale: 0.96, weight: "light", colorShift: true });
+  pushV(1036, { pattern: "DOUBLE_WAVE", count: 20, design: "chrysanthemum", palette: "AURORA_BOREAL", height: 26, spread: 8.8, scale: 1.05, weight: "light", colorShift: true });
+  pushV(1092, { pattern: "Z_SWEEP_FAST", count: 24, design: "ring", palette: "SUNSET_CORAL_GOLD", height: 22, spread: 8.8, scale: 0.94, weight: "light", colorShift: true });
+  pushV(1148, { pattern: "SPIRAL_RING", count: 20, design: "double_ring", palette: "WINTER_BERRY", height: 26, spread: 8.8, scale: 1.06, weight: "light", colorShift: true });
+  pushV(1204, { pattern: "DOUBLE_WAVE", count: 24, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 24, spread: 9.0, scale: 0.96, weight: "light", colorShift: true, rainbowAngle: true });
+  pushV(1264, { pattern: "SALVO_BARRAGE", count: 18, design: "chrysanthemum", palette: "CYBER_MAGENTA_CYAN", height: 31, spread: 9.0, scale: 1.22, weight: "heavy", colorShift: true });
+
+  // ACTO V — Noche Mexicana Tricolor (120 tiros exactos: 24+7+20+7+22+7+19+14 = 120)
+  pushV(1320, { pattern: "Z_SWEEP_FAST", count: 24, design: "peony", palette: "MEXICO_TRICOLOR", height: 21, spread: 8.8, scale: 0.94, weight: "light", withMine: true });
+  pushV(1372, { pattern: "FAN_7", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 31, spread: 8.8, scale: 1.26, weight: "heavy", withMine: true });
+  pushV(1414, { pattern: "DOUBLE_WAVE", count: 20, design: "crackle_double", palette: "ROSA_MEXICANO_ORO", height: 25, spread: 8.8, scale: 1.00, weight: "light" });
+  pushV(1464, { pattern: "FAN_7", design: "crown_diadem", palette: "GOLD_BROCADE", height: 32, spread: 9.0, scale: 1.28, weight: "heavy" });
+  pushV(1506, { pattern: "Z_SWEEP_FAST", count: 22, design: "peony", palette: "MEXICO_TRICOLOR", height: 22, spread: 9.0, scale: 0.95, weight: "light", withMine: true });
+  pushV(1554, { pattern: "FAN_7", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 32, spread: 9.0, scale: 1.28, weight: "heavy", withMine: true });
+  pushV(1596, { pattern: "SPIRAL_RING", count: 19, design: "crackle_double", palette: "CRIMSON_GOLD", height: 26, spread: 8.8, scale: 1.02, weight: "light" });
+  pushV(1636, { pattern: "SALVO_BARRAGE", count: 14, designs: ["tricolor_finale", "crown_diadem"], palettes: ["MEXICO_TRICOLOR", "GOLD_BROCADE"], height: 33, spread: 9.2, scale: 1.30, weight: "heavy", withMine: true });
+
+  // ACTO VI — Cascada Imperial de Oro y Plata (120 tiros exactos: 24+7+20+7+22+7+19+14 = 120)
+  pushV(1660, { pattern: "Z_SWEEP_FAST", count: 24, design: "peony", palette: "GOLD_BROCADE", height: 22, spread: 8.8, scale: 0.94, weight: "light", withMine: true });
+  pushV(1712, { pattern: "FAN_7", design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 32, spread: 9.0, scale: 1.30, weight: "heavy" });
+  pushV(1756, { pattern: "DOUBLE_WAVE", count: 20, design: "willow", palette: "PLATINUM_SILVER", height: 28, spread: 9.0, scale: 1.06, weight: "light" });
+  pushV(1806, { pattern: "FAN_7", design: "horsetail_cascade", palette: "ROSE_GOLD_CHAMPAGNE", height: 32, spread: 9.0, scale: 1.28, weight: "heavy" });
+  pushV(1850, { pattern: "SPIRAL_RING", count: 22, design: "willow", palette: "COPPER_AMBER", height: 27, spread: 9.0, scale: 1.04, weight: "light" });
+  pushV(1898, { pattern: "FAN_7", design: "kamuro_curtain", palette: "PLATINUM_SILVER", height: 33, spread: 9.2, scale: 1.32, weight: "heavy" });
+  pushV(1940, { pattern: "Z_SWEEP_FAST", count: 19, design: "horsetail_cascade", palette: "GOLD_BROCADE", height: 25, spread: 9.0, scale: 1.00, weight: "light" });
+  pushV(1976, { pattern: "SALVO_BARRAGE", count: 14, design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 34, spread: 9.4, scale: 1.34, weight: "heavy", withMine: true });
+
+  // ACTO VII — Falso Final de Doble Ruptura + Pausa Dramática de 1.8s (36 ticks) (110 tiros exactos: 7+24+7+22+7+21+22 = 110)
+  pushV(2000, { pattern: "FAN_7", design: "double_break", palette: "FIRE_INFERNO", height: 30, spread: 8.8, scale: 1.26, weight: "heavy" });
+  pushV(2044, { pattern: "Z_SWEEP_FAST", count: 24, design: "strobe_cloud", palette: "PLATINUM_SILVER", height: 23, spread: 9.0, scale: 0.96, weight: "light" });
+  pushV(2094, { pattern: "FAN_7", design: "double_break", palette: "CYBER_MAGENTA_CYAN", height: 31, spread: 9.0, scale: 1.26, weight: "heavy" });
+  pushV(2138, { pattern: "DOUBLE_WAVE", count: 22, design: "strobe_cloud", palette: "FROST_DIAMOND", height: 25, spread: 9.0, scale: 0.98, weight: "light" });
+  pushV(2186, { pattern: "FAN_7", design: "double_break", palette: "GOLD_BROCADE", height: 32, spread: 9.2, scale: 1.28, weight: "heavy" });
+  pushV(2230, { pattern: "Z_SWEEP_FAST", count: 21, design: "crackle_double", palette: "PRISMATIC_RAINBOW_9", height: 25, spread: 9.2, scale: 0.98, weight: "light", rainbowAngle: true });
+  pushV(2274, { pattern: "SALVO_BARRAGE", count: 22, designs: ["double_break", "strobe_cloud", "crackle_double"], palettes: ["GOLD_BROCADE", "PLATINUM_SILVER", "CRIMSON_GOLD"], height: 33, spread: 9.4, scale: 1.30, weight: "heavy", withMine: true });
+  // Pausa dramática silenciosa de 36 ticks (1.8s) entre tick 2304 y 2340
+
+  // ACTO VIII — Gran Final Apoteósico (170 tiros exactos: 26+24+24+24+20+20+20+12 = 170)
+  pushV(2340, { pattern: "Z_SWEEP_FAST", count: 26, design: "peony", palette: "PRISMATIC_RAINBOW_9", height: 23, spread: 9.2, scale: 0.96, weight: "light", rainbowAngle: true, withMine: true });
+  pushV(2384, { pattern: "Z_SWEEP_FAST", count: 24, design: "crackle_double", palette: "MEXICO_TRICOLOR", height: 25, spread: 9.4, scale: 0.98, weight: "light", withMine: true });
+  pushV(2426, { pattern: "DOUBLE_WAVE", count: 24, design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 30, spread: 9.4, scale: 1.15, weight: "medium", withMine: true });
+  pushV(2466, { pattern: "SPIRAL_RING", count: 24, design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 31, spread: 9.6, scale: 1.18, weight: "medium", withMine: true });
+  pushV(2504, { pattern: "SALVO_BARRAGE", count: 20, design: "kamuro_curtain", palette: "GOLD_BROCADE", height: 33, spread: 9.6, scale: 1.32, weight: "heavy", withMine: true });
+  pushV(2536, { pattern: "SALVO_BARRAGE", count: 20, designs: ["tricolor_finale", "crackle_double"], palettes: ["PRISMATIC_RAINBOW_9", "GOLD_BROCADE"], height: 34, spread: 9.8, scale: 1.34, weight: "heavy", rainbowAngle: true, withMine: true });
+  pushV(2566, { pattern: "SALVO_BARRAGE", count: 20, designs: ["kamuro_curtain", "crown_diadem"], palettes: ["GOLD_BROCADE", "PLATINUM_SILVER"], height: 35, spread: 10.0, scale: 1.36, weight: "heavy", withMine: true });
+  // 12 mega_salute_flash apoteósicos retumbando en todo el cielo
+  pushV(2596, { pattern: "SALVO_BARRAGE", count: 12, design: "mega_salute_flash", palette: "PLATINUM_SILVER", height: 37, spread: 10.2, scale: 1.45, weight: "heavy", withMine: true });
+
   return {
-    title: "§6§l✦ Batería Suprema ✦",
-    totalShots: 80,
-    ttlMs: 62000,
-    event: "fcx:set_tier_3",
-    endTick: 880,
+    title: "§6§l★ BATERÍA IMPERIAL ★",
+    totalShots: 1000,
+    ttlMs: 155000,
+    event: "fcx:set_tier_4",
+    endTick: 2660,
     announceGlobal: true,
-    volleys: [
-      { tick: 0, pattern: "FAN_5", design: "peony", palettes: ["MEXICO_TRICOLOR", "GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "MEXICO_TRICOLOR"], height: 16, spread: 6.0, scale: 1.1, withMine: true },
-      { tick: 42, pattern: "Z_SWEEP", design: "chrysanthemum", palette: "RAINBOW_7", height: 17, spread: 6.4, scale: 1.12 },
-      { tick: 94, pattern: "W", design: "ring", palette: "ICE_CYAN", height: 17.5, spread: 5.8, scale: 1.12 },
-      { tick: 132, pattern: "CROSS_X", design: "double_ring", palettes: ["ROYAL_PURPLE_CYAN", "MAGENTA_GOLD"], height: 18, spread: 5.8, scale: 1.15 },
-      { tick: 182, pattern: "FAN_5", design: "heart", palette: "CANDY_CANE", height: 19, spread: 6.4, scale: 1.15 },
-      { tick: 230, pattern: "FAN_5", design: "star_5", palettes: ["GOLD_WHITE", "RED_GOLD", "GOLD_WHITE", "ICE_CYAN", "GOLD_WHITE"], height: 19.5, spread: 6.4, scale: 1.18 },
-      { tick: 278, pattern: "W", design: "snowflake", palette: "ICE_CYAN", height: 20, spread: 6.0, scale: 1.18 },
-      { tick: 322, pattern: "V", design: "creeper_face", palette: "EMERALD_LIME", height: 20.5, spread: 5.8, scale: 1.22 },
-      { tick: 366, pattern: "W", design: "pine_tree", palette: "EMERALD_LIME", height: 20, spread: 6.0, scale: 1.2 },
-      { tick: 418, pattern: "Z_SWEEP", design: "spiral_helix", palette: "RAINBOW_7", height: 18.5, spread: 6.6, scale: 1.15 },
-      { tick: 472, pattern: "Z_SWEEP", design: "palm", palettes: ["SUNSET_ORANGE", "GOLD_WHITE", "RED_GOLD", "MAGENTA_GOLD", "SUNSET_ORANGE"], height: 19, spread: 6.6, scale: 1.18 },
-      { tick: 526, pattern: "FAN_5", design: "strobe_cloud", palettes: ["ICE_CYAN", "ROYAL_PURPLE_CYAN", "GOLD_WHITE", "MAGENTA_GOLD", "ICE_CYAN"], height: 19.5, spread: 6.4, scale: 1.18 },
-      { tick: 580, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 20.5, spread: 6.8, scale: 1.22 },
-      { tick: 632, pattern: "FAN_5", design: "crackle_double", palettes: ["RED_GOLD", "MAGENTA_GOLD", "GOLD_WHITE", "ICE_CYAN", "SUNSET_ORANGE"], height: 20, spread: 6.6, scale: 1.2 },
-      { tick: 686, pattern: "FAN_5", design: "willow", palette: "GOLD_WHITE", height: 21, spread: 6.8, scale: 1.24, withMine: true },
-      { tick: 742, pattern: "Z_SWEEP", design: "tricolor_finale", palette: "MEXICO_TRICOLOR", height: 20.5, spread: 6.8, scale: 1.22, withMine: true },
-      { tick: 786, pattern: "CROSS_X", design: "star_5", palette: "GOLD_WHITE", height: 21.5, spread: 6.2, scale: 1.25 },
-      { tick: 806, pattern: "FAN_5", design: "tricolor_finale", palettes: ["MEXICO_TRICOLOR", "RAINBOW_7", "GOLD_WHITE", "RAINBOW_7", "MEXICO_TRICOLOR"], height: 22, spread: 7.0, scale: 1.28, withMine: true },
-      { tick: 826, pattern: "FAN_5", designs: ["crackle_double", "tricolor_finale", "willow", "tricolor_finale", "crackle_double"], palettes: ["GOLD_WHITE", "MEXICO_TRICOLOR", "GOLD_WHITE", "RAINBOW_7", "GOLD_WHITE"], height: 22.5, spread: 7.2, scale: 1.30, withMine: true },
-    ],
+    isImperial: true,
+    acts: impActs,
+    volleys,
   };
 }
 
-function playSupremeFanfare(dimension, center) {
-  const notes = [
-    { tick: 0, pitch: 1.0 },
-    { tick: 4, pitch: 1.189 },
-    { tick: 8, pitch: 1.498 },
-    { tick: 13, pitch: 1.782 },
-    { tick: 18, pitch: 2.0 },
-  ];
+function playSupremeFanfare(dimension, center, isImperial = false) {
+  const notes = isImperial
+    ? [
+        { tick: 0, pitch: 1.0 },
+        { tick: 4, pitch: 1.25 },
+        { tick: 8, pitch: 1.5 },
+        { tick: 12, pitch: 1.68 },
+        { tick: 16, pitch: 2.0 },
+        { tick: 22, pitch: 1.5 },
+        { tick: 28, pitch: 2.0 },
+      ]
+    : [
+        { tick: 0, pitch: 1.0 },
+        { tick: 4, pitch: 1.189 },
+        { tick: 8, pitch: 1.498 },
+        { tick: 13, pitch: 1.782 },
+        { tick: 18, pitch: 2.0 },
+      ];
+  const dist = isImperial ? 80 : 56;
   for (const n of notes) {
     system.runTimeout(() => {
-      playSoundAtLocation(dimension, "note.bell", center, { volume: 1.6, pitch: n.pitch, maxDistance: 48 });
-      playSoundAtLocation(dimension, "note.chime", center, { volume: 1.3, pitch: n.pitch, maxDistance: 48 });
+      playSoundAtLocation(dimension, "note.bell", center, { volume: 1.8, pitch: n.pitch, maxDistance: dist });
+      playSoundAtLocation(dimension, "note.chime", center, { volume: 1.5, pitch: n.pitch, maxDistance: dist });
     }, n.tick);
   }
 }
@@ -3164,24 +3768,55 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
   }
 
   const cakeId = `cake_${nextFireworkSeq++}`;
-  activeCakes.set(cakeId, { entityId: ent.id, startedAt: Date.now(), ttlMs: plan.ttlMs });
+  activeCakes.set(cakeId, {
+    entityId: ent.id,
+    startedAt: Date.now(),
+    ttlMs: plan.ttlMs,
+    isImperial: Boolean(plan.isImperial),
+  });
 
-  const baseLoc = { x: groundLoc.x, y: groundLoc.y + 0.85, z: groundLoc.z };
-  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 1.0, pitch: fwPitch(1.0), maxDistance: 24 });
+  const baseLoc = { x: groundLoc.x, y: groundLoc.y + (tier === 4 ? 1.15 : 0.85), z: groundLoc.z };
+  playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", groundLoc, { volume: 1.1, pitch: fwPitch(1.0), maxDistance: 28 });
 
   if (plan.announceGlobal) {
     try {
       const bx = Math.floor(groundLoc.x);
       const by = Math.floor(groundLoc.y);
       const bz = Math.floor(groundLoc.z);
-      world.sendMessage(
-        `${PREFIX} §6§l🎆 ¡GRAN ESPECTÁCULO PIROTÉCNICO! §f${ownerName || "Un jugador"} §eencendió una §6§lBatería Suprema (80 Tiros) §een §b(${bx}, ${by}, ${bz})§e. ¡Miren al cielo!`
-      );
+      if (plan.isImperial) {
+        world.sendMessage(
+          `${PREFIX} §6§l★ ¡ESPECTÁCULO IMPERIAL EXCLUSIVO (1,000 TIROS)! ★\n§e${ownerName || "Un jugador"} §fencendió la §4§lBatería Imperial de 1,000 Tiros §fen §b(${bx}, ${by}, ${bz})§f. §6¡8 actos épicos en el cielo!`
+        );
+        playSupremeFanfare(dimension, baseLoc, true);
+      } else {
+        world.sendMessage(
+          `${PREFIX} §6§l★ ¡GRAN ESPECTÁCULO PIROTÉCNICO! §f${ownerName || "Un jugador"} §eencendió una §6§lBatería Suprema (500 Tiros) §een §b(${bx}, ${by}, ${bz})§e. ¡Miren al cielo!`
+        );
+      }
     } catch (e) {}
   }
 
   let shotsFired = 0;
+  let currentActLabel = plan.acts?.[0]?.label || "";
+  let lastTagUpdateTick = -10;
   let cleaned = false;
+
+  const updateCakeTag = (force = false) => {
+    const ct = system.currentTick;
+    if (!force && ct - lastTagUpdateTick < 3) return;
+    lastTagUpdateTick = ct;
+    try {
+      if (!ent || !Boolean(ent.isValid)) return;
+      if (plan.isImperial) {
+        ent.nameTag = `${plan.title}\n§eTiros: §f${shotsFired}§7/§61000 §8• §b${currentActLabel}`;
+      } else if (currentActLabel) {
+        ent.nameTag = `${plan.title} §f[${shotsFired}/${plan.totalShots}] §8• §b${currentActLabel}`;
+      } else {
+        ent.nameTag = `${plan.title} §f[${shotsFired}/${plan.totalShots}]`;
+      }
+    } catch (e) {}
+  };
+
   const cleanupCake = () => {
     if (cleaned) return;
     cleaned = true;
@@ -3192,21 +3827,31 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
   };
 
   try { ent.nameTag = `${plan.title} §e[Mecha: 2s]`; } catch (e) {}
-  spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.82, 0.25]);
+  spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.84, 0.24]);
 
   system.runTimeout(() => {
     if (cleaned || !ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
     try { ent.nameTag = `${plan.title} §c[Mecha: 1s]`; } catch (e) {}
-    playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", baseLoc, { volume: 0.85, pitch: fwPitch(1.1), maxDistance: 24 });
-    spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.52, 0.16]);
+    playSoundAtLocation(dimension, "fcx.fw.fuse_sizzle", baseLoc, { volume: 0.95, pitch: fwPitch(1.1), maxDistance: 28 });
+    spawnColoredParticle(dimension, "fcx:fw_comet_trail", baseLoc, [1.0, 0.50, 0.14]);
   }, 20);
 
   system.runTimeout(() => {
     if (cleaned || !ent || !Boolean(ent.isValid)) { cleanupCake(); return; }
     try {
       ent.triggerEvent("fcx:start_firing");
-      ent.nameTag = `${plan.title} §f[0/${plan.totalShots}]`;
     } catch (e) {}
+    updateCakeTag(true);
+
+    if (Array.isArray(plan.acts)) {
+      for (const act of plan.acts) {
+        system.runTimeout(() => {
+          if (cleaned) return;
+          currentActLabel = act.label;
+          updateCakeTag(true);
+        }, act.tick);
+      }
+    }
 
     for (const volley of plan.volleys) {
       system.runTimeout(() => {
@@ -3215,36 +3860,32 @@ function runFireworkCakeSequence(dimension, groundLoc, tier, ownerName, facingYa
         let curOrigin = baseLoc;
         try {
           const el = ent.location;
-          curOrigin = { x: el.x, y: el.y + 0.85, z: el.z };
+          curOrigin = { x: el.x, y: el.y + (tier === 4 ? 1.15 : 0.85), z: el.z };
         } catch (e) {
           cleanupCake();
           return;
         }
         fireCakePattern(dimension, curOrigin, facingYaw, volley, (inc) => {
           shotsFired = Math.min(plan.totalShots, shotsFired + inc);
-          try {
-            if (ent && Boolean(ent.isValid)) {
-              ent.nameTag = `${plan.title} §f[${shotsFired}/${plan.totalShots}]`;
-            }
-          } catch (e) {}
+          updateCakeTag(shotsFired >= plan.totalShots);
         });
       }, volley.tick);
     }
 
-    if (tier === 3) {
+    if (tier === 3 || tier === 4) {
       system.runTimeout(() => {
-        if (!cleaned) playSupremeFanfare(dimension, baseLoc);
-      }, plan.endTick - 36);
+        if (!cleaned) playSupremeFanfare(dimension, baseLoc, tier === 4);
+      }, plan.endTick - 40);
     }
 
     system.runTimeout(() => {
       try {
         if (ent && Boolean(ent.isValid)) {
           ent.triggerEvent("fcx:stop_firing");
-          ent.nameTag = `${plan.title} §a[Completado]`;
+          ent.nameTag = `${plan.title} §a[Completado · ${plan.totalShots} Tiros]`;
         }
       } catch (e) {}
-      system.runTimeout(cleanupCake, 15);
+      system.runTimeout(cleanupCake, 18);
     }, plan.endTick);
   }, 40);
 
@@ -4571,6 +5212,12 @@ function handleFireworkItemUse(player, item) {
       player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Suprema.`);
       return;
     }
+  } else if (typeId === ITEM_BATERIA_IMPERIAL) {
+    if (now < (cdRec.cakeImp || 0)) {
+      const rem = Math.max(1, Math.ceil((cdRec.cakeImp - now) / 1000));
+      player.sendMessage(`${PREFIX} §eEspera §f${rem}s §eantes de encender otra Batería Imperial (1,000 Tiros).`);
+      return;
+    }
   } else {
     if (now < cdRec.normal) {
       const rem = Math.max(1, Math.ceil((cdRec.normal - now) / 1000));
@@ -4582,8 +5229,21 @@ function handleFireworkItemUse(player, item) {
   cleanupStaleFireworks();
   const isCastle = CASTLE_ITEM_IDS.has(typeId);
   const isCake = CAKE_ITEM_IDS.has(typeId);
+  const isImperial = typeId === ITEM_BATERIA_IMPERIAL;
+  let hasActiveImperial = false;
+  for (const entry of activeCakes.values()) {
+    if (entry.isImperial) { hasActiveImperial = true; break; }
+  }
   if (isCastle && activeCastles.size >= MAX_ACTIVE_CASTLES) {
     player.sendMessage(`${PREFIX} §eYa hay §f${MAX_ACTIVE_CASTLES} §ecastillos pirotécnicos activos. Espera a que termine uno.`);
+    return;
+  }
+  if (isCake && hasActiveImperial) {
+    player.sendMessage(`${PREFIX} §6★ Hay una §c§lBatería Imperial (1,000 Tiros) §6en curso. Espera a que concluya su espectáculo antes de encender otra batería.`);
+    return;
+  }
+  if (isImperial && activeCakes.size > 0) {
+    player.sendMessage(`${PREFIX} §eEspera a que terminen las baterías activas antes de encender la §6§lBatería Imperial (1,000 Tiros)§e.`);
     return;
   }
   if (isCake && activeCakes.size >= MAX_ACTIVE_CAKES) {
@@ -4649,6 +5309,9 @@ function handleFireworkItemUse(player, item) {
         } else if (typeId === ITEM_BATERIA_SUPREMA) {
           started = runFireworkCakeSequence(player.dimension, groundLoc, 3, player.name, facingYaw);
           if (started) cdRec.cakeSup = now + FW_COOLDOWN_CAKE_SUPREMA_MS;
+        } else if (typeId === ITEM_BATERIA_IMPERIAL) {
+          started = runFireworkCakeSequence(player.dimension, groundLoc, 4, player.name, facingYaw);
+          if (started) cdRec.cakeImp = now + FW_COOLDOWN_CAKE_IMPERIAL_MS;
         }
       }
     }
@@ -6828,7 +7491,7 @@ function openChristmasAdminMenu(player) {
     .button("§b§lInvocar Jefe Navideño aquí\n§7Elegir: Escarcha / Krampus / Coloso")
     .button("§2Kit Rápido Decoración Spawn\n§7Recibe los 9 bloques decorativos 3D")
     .button("§bKit Fase 8C (6 Bloques + 5 Ítems)\n§7Chimenea, Trineo, Buzón, Campana, Varita...")
-    .button("§6Kit 4 Baterías Pirotécnicas\n§7Chica (9), Mediana (25), Grande (49), Suprema (80)")
+    .button("§6Kit 5 Baterías Pirotécnicas\n§7Chica (100), Mediana (200), Grande (300), Suprema (500), Imperial (1,000)")
     .button("§c§lKit Gran Feria 9B (16 Pirotecnias)\n§7Arrojadizos, de Mano, Piso 3D y Torito de Feria")
     .button("§fEntregar Bastones o Ítems\n§7A un jugador conectado")
     .button("§dProbar Bienvenida + Música Navideña\n§7Previsualiza título, banner y canción")
@@ -6889,7 +7552,8 @@ function openChristmasAdminMenu(player) {
       giveItemSafe(player, ITEM_BATERIA_MEDIANA, 1);
       giveItemSafe(player, ITEM_BATERIA_GRANDE, 1);
       giveItemSafe(player, ITEM_BATERIA_SUPREMA, 1);
-      player.sendMessage(`${PREFIX} §aRecibiste el §6Kit 4 Baterías Pirotécnicas §a(Chica, Mediana, Grande y Suprema).`);
+      giveItemSafe(player, ITEM_BATERIA_IMPERIAL, 1);
+      player.sendMessage(`${PREFIX} §aRecibiste el §6Kit 5 Baterías Pirotécnicas §a(Chica 100, Mediana 200, Grande 300, Suprema 500 e §4§lImperial 1,000§a).`);
       playChristmasJingle(player, "gift");
     } else if (idx === 7) {
       giveItemSafe(player, ITEM_BRUJITA, 16);
@@ -7720,12 +8384,13 @@ const STALL_CATALOG = {
   },
   bigshows: {
     title: "§d§lBaterías y Castillos",
-    subtitle: "§7Baterías 3D (15 diseños) y Castillos monumentales:",
+    subtitle: "§7Baterías 3D (24 diseños · 100 a 1,000 tiros) y Castillos monumentales:",
     items: [
-      { id: ITEM_BATERIA_CHICA, name: "Batería Chica (9 Tiros)", desc: "Show ~12s • 3x3", bastones: 65, money: 280, maxStack: 8, icon: "textures/items/fcx_bateria_chica" },
-      { id: ITEM_BATERIA_MEDIANA, name: "Batería Mediana (25 Tiros)", desc: "Show ~22s • 5x5", bastones: 150, money: 680, maxStack: 4, icon: "textures/items/fcx_bateria_mediana" },
-      { id: ITEM_BATERIA_GRANDE, name: "Batería Grande (49 Tiros)", desc: "Show ~34s • abanico", bastones: 300, money: 1450, maxStack: 2, icon: "textures/items/fcx_bateria_grande" },
-      { id: ITEM_BATERIA_SUPREMA, name: "Batería Suprema (80 Tiros)", desc: "15 Diseños • ~46s", bastones: 550, money: 2800, maxStack: 1, icon: "textures/items/fcx_bateria_suprema" },
+      { id: ITEM_BATERIA_CHICA, name: "Batería Chica (100 Tiros)", desc: "Show ~32s • 3x3", bastones: 65, money: 280, maxStack: 8, icon: "textures/items/fcx_bateria_chica" },
+      { id: ITEM_BATERIA_MEDIANA, name: "Batería Mediana (200 Tiros)", desc: "Show ~48s • 5x5", bastones: 150, money: 680, maxStack: 4, icon: "textures/items/fcx_bateria_mediana" },
+      { id: ITEM_BATERIA_GRANDE, name: "Batería Grande (300 Tiros)", desc: "Show ~65s • 6 Actos", bastones: 300, money: 1450, maxStack: 2, icon: "textures/items/fcx_bateria_grande" },
+      { id: ITEM_BATERIA_SUPREMA, name: "Batería Suprema (500 Tiros)", desc: "22 Diseños • ~90s", bastones: 550, money: 2800, maxStack: 1, icon: "textures/items/fcx_bateria_suprema" },
+      { id: ITEM_BATERIA_IMPERIAL, name: "★ Batería Imperial (1,000 Tiros)", desc: "EXCLUSIVA • 8 Actos • 2m15s", bastones: 1800, money: 12500, maxStack: 1, icon: "textures/items/fcx_bateria_imperial_1000" },
       { id: ITEM_CASTILLO, name: "Castillo Chico", desc: "Torre 3D • 12s", bastones: 85, money: 350, maxStack: 8, icon: "textures/items/fcx_castillo_pirotecnico" },
       { id: ITEM_CASTILLO_MEDIANO, name: "Castillo Mediano", desc: "2 ruedas + 6 cohetes • 20s", bastones: 190, money: 850, maxStack: 4, icon: "textures/items/fcx_castillo_mediano" },
       { id: ITEM_CASTILLO_GRANDE, name: "Castillo Grande", desc: "Monumental 5b • 30s", bastones: 380, money: 1800, maxStack: 2, icon: "textures/items/fcx_castillo_grande" },
@@ -7976,7 +8641,7 @@ function openStallMainMenu(player) {
       "textures/items/fcx_torito_feria"
     )
     .button(
-      "§d§lBaterías y Castillos (Show Grande)\n§7Baterías 9 a 80 tiros y Castillos 3D",
+      "§d§lBaterías y Castillos (Show Grande)\n§7Baterías 100 a 1,000 tiros y Castillos 3D",
       "textures/items/fcx_castillo_grande"
     )
     .button("§7Cerrar");

@@ -13,7 +13,8 @@
         "small": "geometry.fcx_firework_cake_small",
         "medium": "geometry.fcx_firework_cake_medium",
         "large": "geometry.fcx_firework_cake_large",
-        "supreme": "geometry.fcx_firework_cake_supreme"
+        "supreme": "geometry.fcx_firework_cake_supreme",
+        "imperial": "geometry.fcx_firework_cake_imperial"
       },
       "animations": {
         "idle_fuse": "animation.fcx_firework_cake.idle_fuse",

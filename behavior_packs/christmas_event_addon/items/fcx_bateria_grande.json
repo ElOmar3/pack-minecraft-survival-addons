@@ -10,7 +10,7 @@
     "components": {
       "minecraft:icon": "fcx_bateria_grande",
       "minecraft:display_name": {
-        "value": "Batería Pirotécnica Grande · 49 Tiros"
+        "value": "Batería Pirotécnica Grande · 300 Tiros"
       },
       "minecraft:max_stack_size": 2,
       "minecraft:hand_equipped": false

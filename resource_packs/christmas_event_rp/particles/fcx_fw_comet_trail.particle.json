@@ -13,31 +13,31 @@
         "creation_expression": "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;variable.cr = variable.has_rgb ? variable.r : 1.0;variable.cg = variable.has_rgb ? variable.g : 0.85;variable.cb = variable.has_rgb ? variable.b : 0.25;"
       },
       "minecraft:emitter_rate_instant": {
-        "num_particles": 5
+        "num_particles": 7
       },
       "minecraft:emitter_lifetime_once": {
         "active_time": 0.1
       },
       "minecraft:emitter_shape_sphere": {
-        "radius": 0.09,
+        "radius": 0.16,
         "direction": "outwards"
       },
       "minecraft:particle_lifetime_expression": {
-        "max_lifetime": "math.random(0.28, 0.50)"
+        "max_lifetime": "math.random(0.42, 0.78)"
       },
-      "minecraft:particle_initial_speed": "math.random(0.35, 1.15)",
+      "minecraft:particle_initial_speed": "math.random(0.45, 1.45)",
       "minecraft:particle_motion_dynamic": {
         "linear_acceleration": [
           0,
-          -1.8,
+          -1.65,
           0
         ],
-        "linear_drag_coefficient": 2.2
+        "linear_drag_coefficient": 1.85
       },
       "minecraft:particle_appearance_billboard": {
         "size": [
-          "0.16 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
-          "0.16 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)"
+          "0.34 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)",
+          "0.34 * (1.0 - v.particle_age / v.particle_lifetime * 0.72)"
         ],
         "facing_camera_mode": "rotate_xyz",
         "uv": {
@@ -55,10 +55,10 @@
       },
       "minecraft:particle_appearance_tinting": {
         "color": [
-          "math.min(1.0, variable.cr + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-          "math.min(1.0, variable.cg + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-          "math.min(1.0, variable.cb + 0.30 * (1.0 - v.particle_age / v.particle_lifetime))",
-          "1.0 - v.particle_age / v.particle_lifetime"
+          "math.min(1.0, variable.cr + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+          "math.min(1.0, variable.cg + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+          "math.min(1.0, variable.cb + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+          "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.4)"
         ]
       }
     }

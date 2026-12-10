@@ -3,18 +3,18 @@
   "sound_definitions": {
     "fcx.fw.fuse_sizzle": {
       "category": "neutral",
-      "max_distance": 24,
+      "max_distance": 28,
       "sounds": [
         {
           "name": "sounds/fcx/fw/fuse_sizzle",
-          "volume": 0.9,
+          "volume": 0.95,
           "load_on_low_memory": true
         }
       ]
     },
     "fcx.fw.mortar_thump": {
       "category": "neutral",
-      "max_distance": 32,
+      "max_distance": 44,
       "sounds": [
         {
           "name": "sounds/fcx/fw/mortar_thump",
@@ -25,18 +25,18 @@
     },
     "fcx.fw.whistle_rise": {
       "category": "neutral",
-      "max_distance": 52,
+      "max_distance": 64,
       "sounds": [
         {
           "name": "sounds/fcx/fw/whistle_rise",
-          "volume": 0.85,
+          "volume": 0.92,
           "load_on_low_memory": true
         }
       ]
     },
     "fcx.fw.boom_deep": {
       "category": "neutral",
-      "max_distance": 64,
+      "max_distance": 86,
       "sounds": [
         {
           "name": "sounds/fcx/fw/boom_deep",
@@ -47,44 +47,44 @@
     },
     "fcx.fw.burst_crisp": {
       "category": "neutral",
-      "max_distance": 56,
+      "max_distance": 76,
       "sounds": [
         {
           "name": "sounds/fcx/fw/burst_crisp",
-          "volume": 0.95,
+          "volume": 1.0,
           "load_on_low_memory": true
         }
       ]
     },
     "fcx.fw.crackle_rain": {
       "category": "neutral",
-      "max_distance": 56,
+      "max_distance": 76,
       "sounds": [
         {
           "name": "sounds/fcx/fw/crackle_rain",
-          "volume": 0.95,
+          "volume": 1.0,
           "load_on_low_memory": true
         }
       ]
     },
     "fcx.fw.willow_shimmer": {
       "category": "neutral",
-      "max_distance": 52,
+      "max_distance": 72,
       "sounds": [
         {
           "name": "sounds/fcx/fw/willow_shimmer",
-          "volume": 0.9,
+          "volume": 0.95,
           "load_on_low_memory": true
         }
       ]
     },
     "fcx.fw.mine_whoosh": {
       "category": "neutral",
-      "max_distance": 32,
+      "max_distance": 44,
       "sounds": [
         {
           "name": "sounds/fcx/fw/mine_whoosh",
-          "volume": 0.95,
+          "volume": 1.0,
           "load_on_low_memory": true
         }
       ]
@@ -124,11 +124,99 @@
     },
     "fcx.fw.heavy_cannon": {
       "category": "neutral",
-      "max_distance": 64,
+      "max_distance": 88,
       "sounds": [
         {
           "name": "sounds/fcx/fw/heavy_cannon",
           "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.titanium_salute": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/titanium_salute",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.zipper_rapid": {
+      "category": "neutral",
+      "max_distance": 48,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/zipper_rapid",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.crossette_split": {
+      "category": "neutral",
+      "max_distance": 78,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/crossette_split",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.hummer_spin": {
+      "category": "neutral",
+      "max_distance": 64,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/hummer_spin",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.screech_serpent": {
+      "category": "neutral",
+      "max_distance": 68,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/screech_serpent",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.kamuro_cascade": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/kamuro_cascade",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.double_pop": {
+      "category": "neutral",
+      "max_distance": 82,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/double_pop",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.fw.distant_echo": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/fw/distant_echo",
+          "volume": 0.92,
           "load_on_low_memory": true
         }
       ]

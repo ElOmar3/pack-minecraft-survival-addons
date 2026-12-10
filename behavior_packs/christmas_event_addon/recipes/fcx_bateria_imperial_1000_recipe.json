@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:bateria_imperial_1000_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "SNS",
+      "FGF",
+      "DGD"
+    ],
+    "key": {
+      "S": {
+        "item": "fcx:bateria_suprema"
+      },
+      "N": {
+        "item": "minecraft:nether_star"
+      },
+      "F": {
+        "item": "fcx:christmas_firework"
+      },
+      "G": {
+        "item": "minecraft:gold_block"
+      },
+      "D": {
+        "item": "minecraft:diamond_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:bateria_suprema"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_imperial_1000",
+      "count": 1
+    }
+  }
+}

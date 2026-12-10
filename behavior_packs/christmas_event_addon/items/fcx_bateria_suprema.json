@@ -10,7 +10,7 @@
     "components": {
       "minecraft:icon": "fcx_bateria_suprema",
       "minecraft:display_name": {
-        "value": "Batería Pirotécnica Suprema · 80 Tiros"
+        "value": "Batería Pirotécnica Suprema · 500 Tiros"
       },
       "minecraft:max_stack_size": 1,
       "minecraft:hand_equipped": false,
