@@ -13,6 +13,7 @@ if (!globalThis.__sqlite_store_v2__) globalThis.__sqlite_store_v2__ = new Map();
 if (!globalThis.__sqlite_write_ts_v3__) globalThis.__sqlite_write_ts_v3__ = new Map();
 if (!globalThis.__sqlite_pending_v3__) globalThis.__sqlite_pending_v3__ = new Map();
 if (!globalThis.__sqlite_unflushed_v3__) globalThis.__sqlite_unflushed_v3__ = new Map();
+if (!globalThis.__sqlite_local_addons_v3__) globalThis.__sqlite_local_addons_v3__ = new Set();
 if (!globalThis.__sqlite_owner_key_v2__) {
   globalThis.__sqlite_owner_key_v2__ = function(owner) {
     if (typeof owner === "string") return owner;
@@ -42,6 +43,29 @@ if (!globalThis.__sqlite_read_json_v3__) {
     try { return JSON.parse(text); } catch (e) { return fb; }
   };
 }
+if (!globalThis.__sqlite_emit_save_v3__) {
+  globalThis.__sqlite_emit_save_v3__ = function(line) {
+    try {
+      const str = String(line || "");
+      if (str.length <= 1800 || !str.startsWith("[SQLITE_SAVE_V1] ")) {
+        console.warn(str);
+        return;
+      }
+      const rawJson = str.slice("[SQLITE_SAVE_V1] ".length);
+      let parsedAddon = "";
+      try { parsedAddon = String(JSON.parse(rawJson).addon || ""); } catch (e) {}
+      if (!parsedAddon) { console.warn(str); return; }
+      const CH = 1200;
+      const chunkId = "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      const count = Math.ceil(rawJson.length / CH);
+      for (let i = 0; i < count; i++) {
+        console.warn("[SQLITE_SAVE_CHUNK_V1] " + JSON.stringify({
+          chunkId: chunkId, addon: parsedAddon, chunkIndex: i, chunkCount: count, dataChunk: rawJson.slice(i * CH, (i + 1) * CH)
+        }));
+      }
+    } catch (e) {}
+  };
+}
 if (!globalThis.__sqlite_set_prop_v2__) {
   globalThis.__sqlite_set_prop_v2__ = function(addon, owner, key, value) {
     if (!addon || owner === undefined || owner === null || key === undefined) return;
@@ -59,7 +83,11 @@ if (!globalThis.__sqlite_set_prop_v2__) {
     try {
       const line = "[SQLITE_SAVE_V1] " + JSON.stringify(payload);
       // Gating: las escrituras previas a sync_complete se encolan y se emiten al confirmar el snapshot.
-      if (globalThis.__sqlite_is_ready_v3__(addonKey)) console.warn(line);
+      const ownStatus = globalThis.__sqlite_sync_status_v3__.get(addonKey);
+      const ready = ownStatus
+        ? Boolean(ownStatus.complete || ownStatus.degraded)
+        : globalThis.__sqlite_local_ready_v3__();
+      if (ready) globalThis.__sqlite_emit_save_v3__(line);
       else {
         let queue = globalThis.__sqlite_pending_v3__.get(addonKey);
         if (!queue) { queue = []; globalThis.__sqlite_pending_v3__.set(addonKey, queue); }
@@ -99,14 +127,41 @@ if (!globalThis.__sqlite_is_ready_v3__) {
     return Boolean(status && (status.complete || status.degraded));
   };
 }
+if (!globalThis.__sqlite_local_ready_v3__) {
+  globalThis.__sqlite_local_ready_v3__ = function() {
+    for (const localAddon of globalThis.__sqlite_local_addons_v3__) {
+      if (!globalThis.__sqlite_is_ready_v3__(localAddon)) return false;
+    }
+    return globalThis.__sqlite_local_addons_v3__.size > 0;
+  };
+}
 if (!globalThis.__sqlite_flush_pending_v3__) {
   globalThis.__sqlite_flush_pending_v3__ = function(addon) {
     const addonKey = String(addon);
-    const queue = globalThis.__sqlite_pending_v3__.get(addonKey);
-    if (!queue || queue.length === 0) return;
-    globalThis.__sqlite_pending_v3__.delete(addonKey);
-    globalThis.__sqlite_unflushed_v3__.delete(addonKey);
-    for (const line of queue) { try { console.warn(line); } catch (e) {} }
+    const flushOne = (targetKey) => {
+      const queue = globalThis.__sqlite_pending_v3__.get(targetKey);
+      if (!queue || queue.length === 0) return;
+      globalThis.__sqlite_pending_v3__.delete(targetKey);
+      globalThis.__sqlite_unflushed_v3__.delete(targetKey);
+      for (const line of queue) { globalThis.__sqlite_emit_save_v3__(line); }
+    };
+    flushOne(addonKey);
+    // Drenar también escrituras cross-addon pendientes una vez listo el runtime local.
+    if (globalThis.__sqlite_local_ready_v3__()) {
+      for (const pendingAddon of Array.from(globalThis.__sqlite_pending_v3__.keys())) {
+        if (!globalThis.__sqlite_sync_status_v3__.has(pendingAddon)) flushOne(pendingAddon);
+      }
+    }
+  };
+}
+if (!globalThis.__sqlite_record_rx_v3__) {
+  globalThis.__sqlite_record_rx_v3__ = function(addon, owner, key) {
+    const addonKey = String(addon || "");
+    const status = globalThis.__sqlite_sync_status_v3__.get(addonKey);
+    if (!status) return;
+    status.lastPacketAt = Date.now();
+    if (!status.receivedKeys) status.receivedKeys = new Set();
+    status.receivedKeys.add(globalThis.__sqlite_owner_key_v2__(owner) + "\u0000" + String(key));
   };
 }
 if (!globalThis.__sqlite_request_sync_v3__) {
@@ -123,6 +178,7 @@ if (!globalThis.__sqlite_request_sync_v3__) {
       complete: false,
       degraded: false,
       protocol: 0,
+      receivedKeys: keepWindow && previous.receivedKeys ? previous.receivedKeys : new Set(),
     });
     try { console.warn("[SQLITE_REQUEST_SYNC] " + JSON.stringify({ addon: addonKey, protocol: 3, attempt: Number(attempt || 0) })); } catch (e) {}
   };
@@ -140,14 +196,43 @@ try {
       if (event.id === "sqlite:sync_complete") {
         if (payload.addon) {
           const addonKey = String(payload.addon);
-          globalThis.__sqlite_sync_complete_v2__.set(addonKey, Date.now());
+          const expected = Number(payload.entryCount || 0);
           const previous = globalThis.__sqlite_sync_status_v3__.get(addonKey) || {};
+          let hasPendingChunks = false;
+          for (const [ck, st] of globalThis.__sqlite_chunk_store_v2__.entries()) {
+            if (st && st.addon === addonKey) {
+              hasPendingChunks = true;
+              globalThis.__sqlite_chunk_store_v2__.delete(ck);
+            }
+          }
+          const receivedCount = previous.receivedKeys ? previous.receivedKeys.size : 0;
+          if (hasPendingChunks || (expected > 0 && receivedCount < expected)) {
+            const retryCount = Number(previous.incompleteRetries || 0);
+            globalThis.__sqlite_sync_status_v3__.set(addonKey, {
+              ...previous,
+              complete: false,
+              protocol: 0,
+              incompleteRetries: retryCount + 1,
+            });
+            try { console.warn("[SQLITE_SYNC_INCOMPLETE] " + JSON.stringify({ addon: addonKey, expected, received: receivedCount, pendingChunks: hasPendingChunks })); } catch (e) {}
+            if (retryCount < 5 && typeof system.runTimeout === "function") {
+              system.runTimeout(() => {
+                try {
+                  const cur = globalThis.__sqlite_sync_status_v3__.get(addonKey);
+                  if (cur && !cur.complete && !cur.degraded) globalThis.__sqlite_request_sync_v3__(addonKey, Number(cur.attempt || 0) + 1);
+                } catch (e) {}
+              }, 25);
+            }
+            return;
+          }
+          globalThis.__sqlite_sync_complete_v2__.set(addonKey, Date.now());
           globalThis.__sqlite_sync_status_v3__.set(addonKey, {
             ...previous,
             complete: true,
+            degraded: false,
             completedAt: Date.now(),
             protocol: Number(payload.protocol || 0),
-            entryCount: Number(payload.entryCount || 0),
+            entryCount: expected,
           });
           globalThis.__sqlite_flush_pending_v3__(addonKey);
         }
@@ -160,19 +245,27 @@ try {
         const chunkKey = String(payload.chunkId);
         let state = globalThis.__sqlite_chunk_store_v2__.get(chunkKey);
         if (!state || state.count !== count) {
-          state = { count: count, chunks: new Array(count) };
+          state = { addon: String(payload.addon), count: count, chunks: new Array(count), ts: Date.now() };
           globalThis.__sqlite_chunk_store_v2__.set(chunkKey, state);
+          while (globalThis.__sqlite_chunk_store_v2__.size > 128) {
+            globalThis.__sqlite_chunk_store_v2__.delete(globalThis.__sqlite_chunk_store_v2__.keys().next().value);
+          }
         }
+        state.ts = Date.now();
         state.chunks[index] = String(payload.valueChunk || "");
+        const stAddon = globalThis.__sqlite_sync_status_v3__.get(String(payload.addon));
+        if (stAddon) stAddon.lastPacketAt = Date.now();
         for (let partIndex = 0; partIndex < state.count; partIndex++) {
           if (typeof state.chunks[partIndex] !== "string") return;
         }
         const value = JSON.parse(state.chunks.join(""));
+        globalThis.__sqlite_record_rx_v3__(payload.addon, payload.owner || "world", payload.key);
         globalThis.__sqlite_rehydrate_v2__(payload.addon, payload.owner || "world", payload.key, value, false);
         globalThis.__sqlite_chunk_store_v2__.delete(chunkKey);
         return;
       }
       if (payload.addon && payload.key !== undefined) {
+        globalThis.__sqlite_record_rx_v3__(payload.addon, payload.owner || "world", payload.key);
         globalThis.__sqlite_rehydrate_v2__(payload.addon, payload.owner || "world", payload.key, payload.value, payload.deleted === true);
       }
     } catch (e) {}
@@ -181,14 +274,24 @@ try {
     if (signal && typeof signal.subscribe === "function") signal.subscribe(callback);
   }
 } catch (e) {}
+globalThis.__sqlite_local_addons_v3__.add("protection_addon");
 globalThis.__sqlite_sync_complete_v2__.delete("protection_addon");
 globalThis.__sqlite_request_sync_v3__("protection_addon", 0);
+system.runTimeout(() => {
+  // Si BDS descartó los stdin emitidos durante el arranque inicial, se re-solicita en vivo en tick 20.
+  try {
+    const state = globalThis.__sqlite_sync_status_v3__.get("protection_addon");
+    if (state && !state.complete && !state.degraded && (!state.lastPacketAt || (Date.now() - state.lastPacketAt) >= 1500)) {
+      globalThis.__sqlite_request_sync_v3__("protection_addon", 1);
+    }
+  } catch (e) {}
+}, 20);
 system.runTimeout(() => {
   // Los relays V2 no entregaban una confirmación ordenada durante /reload.
   // Se solicita una sola reconciliación; con el relay V3 no hay segunda carga.
   try {
     const state = globalThis.__sqlite_sync_status_v3__.get("protection_addon");
-    if (!state || Number(state.protocol || 0) < 3) globalThis.__sqlite_request_sync_v3__("protection_addon", 1);
+    if (!state || (!state.complete && Number(state.protocol || 0) < 3)) globalThis.__sqlite_request_sync_v3__("protection_addon", 2);
   } catch (e) {}
 }, 120);
 system.runTimeout(() => {
@@ -253,26 +356,35 @@ const playerSelections = new Map();
 const ZONES_DB_KEY = "protecciones_db";
 let zonesCacheRaw;
 let zonesCache = [];
-// Después de /reload la memoria del script empieza vacía. Hasta que SQLite
-// rehidrate las zonas, se bloquea construcción para no dejar una ventana sin
-// protección ni permitir guardar una lista vacía sobre los datos persistidos.
-let zonesDataAvailable = true;
+// Después de /reload o reinicio la memoria del script empieza vacía. Hasta que
+// SQLite rehidrate las zonas, se bloquea guardar una lista vacía sobre datos
+// persistidos.
+let zonesDataAvailable = false;
 const privateEjectionDiagnostics = new Map();
+
+function isProtectionBridgeReady() {
+  return typeof globalThis.__sqlite_is_ready_v3__ !== "function" ||
+    Boolean(globalThis.__sqlite_is_ready_v3__("protection_addon"));
+}
 
 function loadZones() {
   try {
     const raw = globalThis.__sqlite_get_prop_v2__("protection_addon", "world", ZONES_DB_KEY);
+    if (raw === undefined || raw === null) {
+      if (!isProtectionBridgeReady()) {
+        zonesDataAvailable = false;
+        return [];
+      }
+      zonesDataAvailable = true;
+      zonesCacheRaw = raw;
+      zonesCache = [];
+      return zonesCache;
+    }
     // Caché activa: mientras el valor del puente no cambie (identidad estricta)
     // se devuelve la lista ya parseada. Cualquier mutación real (saveZones o
     // rehidratación del demonio) reemplaza el valor y la invalida sola.
     if (raw === zonesCacheRaw) {
       zonesDataAvailable = true;
-      return zonesCache;
-    }
-    if (raw === undefined || raw === null) {
-      zonesDataAvailable = true;
-      zonesCacheRaw = raw;
-      zonesCache = [];
       return zonesCache;
     }
     if (Array.isArray(raw)) {
@@ -342,9 +454,15 @@ function saveZones(zones) {
     console.warn("[Protección] Escritura rechazada: la base de zonas no está disponible o no es válida.");
     return false;
   }
+  if (!zonesDataAvailable) loadZones();
+  if (!zonesDataAvailable && !isProtectionBridgeReady()) {
+    console.warn("[Protección] Escritura rechazada: SQLite aún está sincronizando protecciones_db.");
+    return false;
+  }
   try {
     const raw = JSON.stringify(zones);
     globalThis.__sqlite_set_prop_v2__("protection_addon", "world", ZONES_DB_KEY, raw);
+    zonesDataAvailable = true;
     zonesCacheRaw = raw;
     zonesCache = zones;
     return String(globalThis.__sqlite_get_prop_v2__("protection_addon", "world", ZONES_DB_KEY) || "") === raw;
@@ -1572,12 +1690,24 @@ const FIRE_GUARD_SCAN_RADIUS_XZ = 12;
 const FIRE_GUARD_SCAN_RADIUS_Y = 10;
 const FIRE_GUARD_INTERVAL_TICKS = 10;
 
+function getDimensionYBounds(dimension) {
+  const hr = dimension?.heightRange;
+  if (hr && Number.isFinite(hr.min) && Number.isFinite(hr.max)) {
+    return { minY: Math.floor(hr.min), maxY: Math.floor(hr.max) - 1 };
+  }
+  const dimId = String(dimension?.id || "").toLowerCase();
+  if (dimId.includes("nether")) return { minY: 0, maxY: 127 };
+  if (dimId.includes("end")) return { minY: 0, maxY: 255 };
+  return { minY: -64, maxY: 319 };
+}
+
 function extinguishFireInVolume(dimension, minPos, maxPos) {
   if (!dimension || !minPos || !maxPos) return;
+  const bounds = getDimensionYBounds(dimension);
   const minX = Math.floor(Math.min(minPos.x, maxPos.x));
   const maxX = Math.floor(Math.max(minPos.x, maxPos.x));
-  const minY = Math.max(-64, Math.floor(Math.min(minPos.y, maxPos.y)));
-  const maxY = Math.min(320, Math.floor(Math.max(minPos.y, maxPos.y)));
+  const minY = Math.max(bounds.minY, Math.floor(Math.min(minPos.y, maxPos.y)));
+  const maxY = Math.min(bounds.maxY, Math.floor(Math.max(minPos.y, maxPos.y)));
   const minZ = Math.floor(Math.min(minPos.z, maxPos.z));
   const maxZ = Math.floor(Math.max(minPos.z, maxPos.z));
   if (minX > maxX || minY > maxY || minZ > maxZ) return;
@@ -1597,11 +1727,11 @@ function extinguishFireInVolume(dimension, minPos, maxPos) {
       if (!msg.includes("UnloadedChunks") && !msg.includes("LocationInUnloadedChunk")) {
         ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "extinguishFireInVolume", category: "runtime" });
       }
-      return;
+      if (volumeSize > 1024) return;
     }
   }
 
-  if (volumeSize <= 125 && typeof dimension.getBlock === "function") {
+  if (volumeSize <= 1024 && typeof dimension.getBlock === "function") {
     for (let x = minX; x <= maxX; x++) {
       for (let y = minY; y <= maxY; y++) {
         for (let z = minZ; z <= maxZ; z++) {
@@ -5042,11 +5172,16 @@ function openListAllZonesCommunity(player) {
   });
 }
 
-// Reparar de forma idempotente los solapamientos heredados al cargar/reload.
+// Reparar de forma idempotente los solapamientos heredados tras rehidratación SQLite.
 // Se deshabilitan registros conflictivos, pero nunca se borran ni se cobra nada.
-system.run(() => {
+function runReconcileOverlappingWhenReady(attempt = 0) {
   try {
+    if (!isProtectionBridgeReady() && attempt < 24) {
+      system.runTimeout(() => runReconcileOverlappingWhenReady(attempt + 1), 10);
+      return;
+    }
     const db = loadZonesForUpdate();
+    if (!zonesDataAvailable || db.length === 0) return;
     const quarantined = reconcileOverlappingZones(db);
     if (quarantined > 0 && saveZones(db)) {
       console.warn(`[Protección] ${quarantined} zona(s) solapada(s) fueron puestas en cuarentena; se conservó la zona principal.`);
@@ -5055,4 +5190,5 @@ system.run(() => {
     ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "reconcileOverlappingZones", category: "runtime" });
     console.warn(`[Protección] No se pudo reconciliar solapamientos: ${error}`);
   }
-});
+}
+system.run(() => runReconcileOverlappingWhenReady(0));

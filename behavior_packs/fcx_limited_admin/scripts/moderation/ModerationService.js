@@ -214,7 +214,13 @@ export class ModerationService {
             globalThis.__sqlite_set_prop_v2__("fcx_limited_admin", player, FREEZE_PROPERTY, undefined);
             try {
               player.removeTag("fcx_frozen");
-              player.runCommand("effect @s clear");
+              if (typeof player.getEffects === "function" && typeof player.removeEffect === "function") {
+                for (const ef of player.getEffects()) {
+                  if (ef?.typeId) player.removeEffect(ef.typeId);
+                }
+              } else {
+                player.runCommand("effect @s clear");
+              }
               player.sendMessage("§a§l[STAFF] §eHas sido descongelado. Gracias por tu cooperación.");
             } catch {}
           }

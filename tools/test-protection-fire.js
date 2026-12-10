@@ -59,14 +59,21 @@ function makeBlock(dim, loc, typeId) {
   };
 }
 function makeDimension(id) {
+  const heightRange = id === "minecraft:nether" ? { min: 0, max: 128 } : (id === "minecraft:the_end" ? { min: 0, max: 256 } : { min: -64, max: 320 });
   const dim = {
     id: id || "minecraft:overworld",
+    heightRange,
     runCommand(cmd) { world._commands.push(cmd); return { successCount: 1 }; },
     getBlock(loc) {
       if (!loc) return undefined;
       return makeBlock(dim, loc, globalThis.__blocks.get(blockKey(dim.id, loc)) || "minecraft:air");
     },
     fillBlocks(volume, replacement, options) {
+      const fromY = Math.min(volume.from.y, volume.to.y);
+      const toY = Math.max(volume.from.y, volume.to.y);
+      if (fromY < heightRange.min || toY >= heightRange.max) {
+        throw new Error("fillBlocks out of dimension heightRange: " + fromY + ".." + toY);
+      }
       if (globalThis.__fillCalls) globalThis.__fillCalls.push({ dimId: dim.id, volume, replacement, options });
       const include = options?.blockFilter?.includeTypes || [];
       const minX = Math.min(volume.from.x, volume.to.x), maxX = Math.max(volume.from.x, volume.to.x);
@@ -336,6 +343,19 @@ ok("fireballs (small_fireball / fireball) se eliminan en spawn e impacto dentro 
   });
   assert.strictEqual(hitRemoved, true, "fireball eliminada al impactar");
   assert.strictEqual(globalThis.__blocks.get("minecraft:overworld:8:65:8"), "minecraft:air", "fuego de fireball apagado");
+});
+
+ok("safezones con maxY > 319 respetan heightRange.max - 1 (319) sin fallar fillBlocks", () => {
+  seedZones([{ ...safezone(), minY: -64, maxY: 320 }]);
+  globalThis.__blocks.clear();
+  globalThis.__fillCalls = [];
+  const admin = mockPlayer("AdminOP", { x: 10, y: 64, z: 10 }, true);
+  world._players = [admin];
+  globalThis.__blocks.set("minecraft:overworld:10:65:10", "minecraft:fire");
+  runIntervals();
+  assert.ok(globalThis.__fillCalls.length > 0, "fillBlocks ejecutado en rango valido");
+  assert.ok(globalThis.__fillCalls.every(c => Math.max(c.volume.from.y, c.volume.to.y) <= 319), "to.y clampeado a 319");
+  assert.strictEqual(globalThis.__blocks.get("minecraft:overworld:10:65:10"), "minecraft:air", "fuego extinguido");
 });
 
 console.log("\\n" + n + "/" + n + " escenarios de Suite A en verde.");

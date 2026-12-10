@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
+const { spawn } = require('child_process');
 const { AddonDatabase } = require('./database.js');
 
 const TEST_DIR = path.join(__dirname, 'test_sandbox');
@@ -140,11 +141,68 @@ async function runTests() {
 
   dbReopened.close();
 
+  // --- PRUEBA 8: Demonio --pipe con christmas_event_addon y [SQLITE_SAVE_CHUNK_V1] ---
+  console.log("-> [Prueba 8] Probando sqlite-daemon --pipe (christmas_event_addon + SAVE_CHUNK_V1)...");
+  const pipeDb = path.join(TEST_DIR, 'pipe_test.db');
+  const daemon = spawn(process.execPath, [path.join(__dirname, 'sqlite-daemon.js'), '--pipe', '--db-path', pipeDb], {
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  let daemonOut = '';
+  let daemonErr = '';
+  daemon.stdout.on('data', (d) => { daemonOut += d.toString(); });
+  daemon.stderr.on('data', (d) => { daemonErr += d.toString(); });
+
+  await new Promise((resolve) => {
+    const t = setInterval(() => {
+      if (daemonOut.includes('Base de datos conectada')) { clearInterval(t); resolve(); }
+    }, 20);
+    setTimeout(() => { clearInterval(t); resolve(); }, 1500);
+  });
+
+  // 1) Guardar en christmas_event_addon (antes no estaba en KNOWN_ADDONS)
+  daemon.stdin.write('[Scripting] [SQLITE_SAVE_V1] ' + JSON.stringify({ addon: 'christmas_event_addon', owner: 'steve', key: 'advent', deleted: false, value: { claimed: [1, 2] } }) + '\n');
+
+  // 2) Guardar payload grande fragmentado vía [SQLITE_SAVE_CHUNK_V1] en protection_addon
+  const bigZones = [{ id: 'z99', name: 'Ciudadela', owner: 'Admin', isAdmin: true, min: { x: 0, y: -64, z: 0 }, max: { x: 50, y: 319, z: 50 }, pad: 'x'.repeat(2400) }];
+  const saveJson = JSON.stringify({ addon: 'protection_addon', owner: 'world', key: 'protecciones_db', deleted: false, value: bigZones });
+  const CH_SAVE = 1000;
+  const totalSaveChunks = Math.ceil(saveJson.length / CH_SAVE);
+  for (let i = 0; i < totalSaveChunks; i++) {
+    daemon.stdin.write('[Scripting] [SQLITE_SAVE_CHUNK_V1] ' + JSON.stringify({
+      chunkId: 'pipe_s1', addon: 'protection_addon', chunkIndex: i, chunkCount: totalSaveChunks, dataChunk: saveJson.slice(i * CH_SAVE, (i + 1) * CH_SAVE)
+    }) + '\n');
+  }
+
+  // Solicitar sync de ambos addons (deja tiempo para el flush en lote de 50ms)
+  await new Promise((r) => setTimeout(r, 150));
+  daemonOut = '';
+  daemon.stdin.write('[Scripting] [SQLITE_REQUEST_SYNC] {"addon":"christmas_event_addon","protocol":3,"attempt":0}\n');
+  daemon.stdin.write('[Scripting] [SQLITE_REQUEST_SYNC] {"addon":"protection_addon","protocol":3,"attempt":0}\n');
+
+  await new Promise((resolve) => {
+    const t = setInterval(() => {
+      if (daemonOut.includes('"addon":"christmas_event_addon"') && daemonOut.includes('sqlite:sync_complete') && daemonOut.includes('"addon":"protection_addon"')) {
+        const protComplete = daemonOut.includes('sqlite:sync_complete {"addon":"protection_addon"');
+        const xmasComplete = daemonOut.includes('sqlite:sync_complete {"addon":"christmas_event_addon"');
+        if (protComplete && xmasComplete) { clearInterval(t); resolve(); }
+      }
+    }, 25);
+    setTimeout(() => { clearInterval(t); resolve(); }, 3000);
+  });
+
+  daemon.kill('SIGTERM');
+  await new Promise((r) => daemon.once('close', r));
+
+  assert.ok(daemonOut.includes('scriptevent sqlite:sync {"addon":"christmas_event_addon"') && daemonOut.includes('"advent"'), `christmas_event_addon debe rehidratarse. Out=${daemonOut} Err=${daemonErr}`);
+  assert.ok(daemonOut.includes('scriptevent sqlite:load_chunk') && daemonOut.includes('"protecciones_db"'), 'protection_addon SAVE_CHUNK_V1 debe reensamblarse y rehidratarse');
+  assert.ok(daemonOut.includes('sqlite:sync_complete {"addon":"protection_addon","protocol":3,"entryCount":1}'), 'protection_addon debe emitir sync_complete con entryCount=1');
+  console.log("   ✅ Demonio --pipe validado: christmas_event_addon activo y SAVE_CHUNK_V1 reensamblado.");
+
   // Limpiar sandbox
   fs.rmSync(TEST_DIR, { recursive: true, force: true });
 
   console.log("\n=================================================");
-  console.log("   ¡TODAS LAS PRUEBAS PASARON EXITOSAMENTE! (7/7)");
+  console.log("   ¡TODAS LAS PRUEBAS PASARON EXITOSAMENTE! (8/8)");
   console.log("   El sistema SQLite es 100% estable y seguro.   ");
   console.log("=================================================");
 }

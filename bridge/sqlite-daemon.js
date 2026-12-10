@@ -41,18 +41,23 @@ console.log("=================================================================")
 // Lista blanca de namespaces válidos: bloquea escrituras/inyecciones hacia addons inexistentes.
 const KNOWN_ADDONS = new Set([
   'anticheat_addon', 'antidupe_addon', 'auction_house_addon', 'block_audit_addon',
-  'blood_moon_addon', 'camera_follower_addon', 'casino_addon', 'clans_addon',
-  'core_commands_addon', 'crates_addon', 'currency_addon', 'fcx_limited_admin',
-  'home_spawn_addon', 'horde_event_addon', 'jobs_addon', 'lag_cleaner_addon',
-  'mining_fever_addon', 'newbie_addon', 'protection_addon', 'quests_addon',
-  'ranks_addon', 'rewards_addon', 'server_boosters_addon', 'shop_addon',
-  'trade_addon', 'warps_addon'
+  'blood_moon_addon', 'camera_follower_addon', 'casino_addon', 'christmas_event_addon',
+  'clans_addon', 'core_commands_addon', 'crates_addon', 'currency_addon',
+  'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'jobs_addon',
+  'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon', 'protection_addon',
+  'quests_addon', 'ranks_addon', 'rewards_addon', 'server_boosters_addon',
+  'shop_addon', 'trade_addon', 'warps_addon'
 ]);
 
 // El slice debe dejar margen para el escapado JSON y la cabecera del comando:
 // un slice de 800 caracteres puede superar los 2000 del buffer scriptevent.
 const CHUNK_SIZE = 600;
 const DIRECT_SEND_LIMIT = 600;
+const COMMANDS_PER_BATCH = 12;
+const BATCH_INTERVAL_MS = 10;
+const COMPLETE_SETTLE_MS = 25;
+const MAX_SAVE_CHUNK_COUNT = 4096;
+const SAVE_CHUNK_TTL_MS = 30000;
 
 // La instancia se recrea en cada arranque de BDS: con --auto-restart reutilizar
 // una BD cerrada (closed=true) descartaba todas las escrituras en silencio.
@@ -70,13 +75,64 @@ const stats = {
   startTime: Date.now()
 };
 
+// Reensamblado de guardados grandes emitidos vía [SQLITE_SAVE_CHUNK_V1].
+const pendingSaveChunks = new Map();
+
+function pruneSaveChunks(now = Date.now()) {
+  for (const [id, entry] of pendingSaveChunks.entries()) {
+    if (now - entry.updatedAt > SAVE_CHUNK_TTL_MS) pendingSaveChunks.delete(id);
+  }
+  while (pendingSaveChunks.size > 512) {
+    pendingSaveChunks.delete(pendingSaveChunks.keys().next().value);
+  }
+}
+
+function handleSaveChunk(chunkPayload) {
+  if (!chunkPayload || typeof chunkPayload !== 'object') return;
+  const addon = String(chunkPayload.addon || '');
+  const chunkId = String(chunkPayload.chunkId || '');
+  const count = Number(chunkPayload.chunkCount);
+  const index = Number(chunkPayload.chunkIndex);
+  if (!KNOWN_ADDONS.has(addon) || !chunkId || !Number.isInteger(count) || count < 1 || count > MAX_SAVE_CHUNK_COUNT || !Number.isInteger(index) || index < 0 || index >= count) {
+    return;
+  }
+
+  pruneSaveChunks();
+  let state = pendingSaveChunks.get(chunkId);
+  if (!state || state.addon !== addon || state.count !== count) {
+    state = { addon, count, chunks: new Array(count), updatedAt: Date.now() };
+    pendingSaveChunks.set(chunkId, state);
+  }
+  state.chunks[index] = String(chunkPayload.dataChunk || '');
+  state.updatedAt = Date.now();
+
+  for (let i = 0; i < state.count; i++) {
+    if (typeof state.chunks[i] !== 'string') return;
+  }
+
+  pendingSaveChunks.delete(chunkId);
+  try {
+    const save = JSON.parse(state.chunks.join(''));
+    if (save && save.addon === addon && save.key !== undefined) {
+      db.queueWrite(save.addon, save.owner, save.key, save.value, save.deleted === true);
+      stats.savesProcessed++;
+    }
+  } catch (err) {
+    console.warn(`[SQLite Bridge] Error reensamblando chunked save '${chunkId}':`, err.message);
+  }
+}
+
 /**
  * Responde a la solicitud [SQLITE_REQUEST_SYNC] enviando los datos a BDS
  */
 // Evita que dos REQUEST_SYNC concurrentes del mismo addon intercalen chunks.
 const syncingAddons = new Set();
 
-function handleSyncRequest(addon, sendCommand) {
+function handleSyncRequest(addon, sendCommand, opts = {}) {
+  if (opts.canSync && !opts.canSync()) {
+    if (opts.deferAddon) opts.deferAddon(addon);
+    return;
+  }
   if (syncingAddons.has(addon)) return;
   syncingAddons.add(addon);
   stats.syncsHandled++;
@@ -95,47 +151,51 @@ function handleSyncRequest(addon, sendCommand) {
     return;
   }
 
-  let index = 0;
+  const commands = [];
+  for (let i = 0; i < total; i++) {
+    const row = rows[i];
+    let parsedValue = row.value;
 
-  function sendNextBatch() {
-    const batchLimit = Math.min(index + 20, total);
-
-    for (; index < batchLimit; index++) {
-      const row = rows[index];
-      let parsedValue = row.value;
-
-      try {
-        parsedValue = JSON.parse(row.value);
-      } catch (e) {
-        parsedValue = row.value;
-      }
-
-      const serializedValue = JSON.stringify(parsedValue);
-
-      if (serializedValue.length <= DIRECT_SEND_LIMIT) {
-        const payload = { addon, owner: row.owner, key: row.key, value: parsedValue, deleted: false };
-        sendCommand(`scriptevent sqlite:sync ${JSON.stringify(payload)}`);
-      } else {
-        const chunkId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const totalChunks = Math.ceil(serializedValue.length / CHUNK_SIZE);
-
-        for (let c = 0; c < totalChunks; c++) {
-          const slice = serializedValue.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
-          const chunkPayload = {
-            chunkId, addon, owner: row.owner, key: row.key,
-            chunkIndex: c, chunkCount: totalChunks, valueChunk: slice
-          };
-          sendCommand(`scriptevent sqlite:load_chunk ${JSON.stringify(chunkPayload)}`);
-          stats.chunksSent++;
-        }
-      }
+    try {
+      parsedValue = JSON.parse(row.value);
+    } catch (e) {
+      parsedValue = row.value;
     }
 
-    if (index < total) {
-      setTimeout(sendNextBatch, 5);
+    const serializedValue = JSON.stringify(parsedValue);
+
+    if (serializedValue.length <= DIRECT_SEND_LIMIT) {
+      const payload = { addon, owner: row.owner, key: row.key, value: parsedValue, deleted: false };
+      commands.push(`scriptevent sqlite:sync ${JSON.stringify(payload)}`);
     } else {
-      finish(total);
-      console.log(`[SQLite Bridge] ✅ '${addon}' sincronizado exitosamente (${total} registros).`);
+      const chunkId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const totalChunks = Math.ceil(serializedValue.length / CHUNK_SIZE);
+
+      for (let c = 0; c < totalChunks; c++) {
+        const slice = serializedValue.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
+        const chunkPayload = {
+          chunkId, addon, owner: row.owner, key: row.key,
+          chunkIndex: c, chunkCount: totalChunks, valueChunk: slice
+        };
+        commands.push(`scriptevent sqlite:load_chunk ${JSON.stringify(chunkPayload)}`);
+        stats.chunksSent++;
+      }
+    }
+  }
+
+  let cmdIndex = 0;
+  function sendNextBatch() {
+    const limit = Math.min(cmdIndex + COMMANDS_PER_BATCH, commands.length);
+    for (; cmdIndex < limit; cmdIndex++) {
+      sendCommand(commands[cmdIndex]);
+    }
+    if (cmdIndex < commands.length) {
+      setTimeout(sendNextBatch, BATCH_INTERVAL_MS);
+    } else {
+      setTimeout(() => {
+        finish(total);
+        console.log(`[SQLite Bridge] ✅ '${addon}' sincronizado exitosamente (${total} registros).`);
+      }, COMPLETE_SETTLE_MS);
     }
   }
 
@@ -226,7 +286,13 @@ function handleBanRelay(request, sendCommand) {
 /**
  * Procesa cada línea emitida por Bedrock (stdout o stderr).
  */
-function processLine(line, sendCommand) {
+function processLine(line, sendCommand, syncOpts = {}) {
+  const saveChunk = extractPayload(line, '[SQLITE_SAVE_CHUNK_V1]');
+  if (saveChunk) {
+    handleSaveChunk(saveChunk);
+    return;
+  }
+
   const save = extractPayload(line, '[SQLITE_SAVE_V1]');
   if (save) {
     if (KNOWN_ADDONS.has(save.addon) && save.key !== undefined) {
@@ -238,7 +304,7 @@ function processLine(line, sendCommand) {
 
   const sync = extractPayload(line, '[SQLITE_REQUEST_SYNC]');
   if (sync) {
-    if (KNOWN_ADDONS.has(sync.addon)) handleSyncRequest(sync.addon, sendCommand);
+    if (KNOWN_ADDONS.has(sync.addon)) handleSyncRequest(sync.addon, sendCommand, syncOpts);
     return;
   }
 
@@ -252,6 +318,8 @@ function processLine(line, sendCommand) {
 // === MODO ENVOLTORIO (SUPERVISOR DE BDS) ===
 function runBdsSupervisor() {
   openDatabase();
+  syncingAddons.clear();
+  pendingSaveChunks.clear();
 
   const isWindows = process.platform === 'win32';
   const executableName = isWindows ? 'bedrock_server.exe' : 'bedrock_server';
@@ -284,9 +352,47 @@ function runBdsSupervisor() {
     stdio: ['pipe', 'pipe', 'pipe']
   });
 
+  let bdsReady = false;
+  let isShuttingDown = false;
+  let forceTimeout = null;
+  let readyFallbackTimer = null;
+  const deferredSyncAddons = new Set();
+
   const sendCommand = (cmd) => {
     if (!bdsProcess.stdin.destroyed) {
       bdsProcess.stdin.write(cmd + '\n');
+    }
+  };
+
+  const syncOpts = {
+    canSync: () => bdsReady && !isShuttingDown,
+    deferAddon: (addon) => deferredSyncAddons.add(addon)
+  };
+
+  const markBdsReady = (source) => {
+    if (bdsReady || isShuttingDown) return;
+    bdsReady = true;
+    if (readyFallbackTimer) { clearTimeout(readyFallbackTimer); readyFallbackTimer = null; }
+    const pending = Array.from(deferredSyncAddons);
+    deferredSyncAddons.clear();
+    if (pending.length > 0) {
+      console.log(`[SQLite Bridge] 🚀 BDS listo (${source}). Drenando ${pending.length} sincronizaciones diferidas...`);
+      pending.forEach((addon, idx) => {
+        setTimeout(() => {
+          if (!isShuttingDown && bdsProcess.exitCode === null) {
+            handleSyncRequest(addon, sendCommand, syncOpts);
+          }
+        }, idx * 20);
+      });
+    }
+  };
+
+  readyFallbackTimer = setTimeout(() => markBdsReady('fallback_timeout'), 10000);
+
+  const checkBdsReadyLine = (line) => {
+    if (bdsReady) return;
+    if (/Server started\.|IPv[46] supported|Player connected:/i.test(line)) {
+      markBdsReady('stdout');
     }
   };
 
@@ -300,14 +406,16 @@ function runBdsSupervisor() {
   const stdoutRl = readline.createInterface({ input: bdsProcess.stdout });
   stdoutRl.on('line', (line) => {
     process.stdout.write(line + '\n');
-    processLine(line, sendCommand);
+    checkBdsReadyLine(line);
+    processLine(line, sendCommand, syncOpts);
   });
 
   // BDS puede volcar console.warn del Script API por stderr; se parsea igual.
   const stderrRl = readline.createInterface({ input: bdsProcess.stderr });
   stderrRl.on('line', (line) => {
     process.stderr.write(line + '\n');
-    processLine(line, sendCommand);
+    checkBdsReadyLine(line);
+    processLine(line, sendCommand, syncOpts);
   });
 
   // Tarea de respaldo automático cada hora (3600s)
@@ -315,15 +423,13 @@ function runBdsSupervisor() {
     db.createBackup(backupDir);
   }, 3600 * 1000);
 
-  let isShuttingDown = false;
-  let forceTimeout = null;
-
   const shutdown = (signal) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.log(`\n[SQLite Bridge] Recibida señal ${signal}. Cerrando ordenadamente...`);
     clearInterval(backupInterval);
-    stdinRl.close();
+    if (readyFallbackTimer) { clearTimeout(readyFallbackTimer); readyFallbackTimer = null; }
+    try { stdinRl.close(); } catch (e) {}
     try { sendCommand('stop'); } catch (e) {}
     forceTimeout = setTimeout(() => {
       console.warn("[SQLite Bridge] BDS tardó demasiado en salir. Forzando cierre.");
@@ -331,12 +437,26 @@ function runBdsSupervisor() {
     }, 8000);
   };
 
-  process.on('SIGINT', () => shutdown('SIGINT'));
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  const onSigInt = () => shutdown('SIGINT');
+  const onSigTerm = () => shutdown('SIGTERM');
+  process.on('SIGINT', onSigInt);
+  process.on('SIGTERM', onSigTerm);
+
+  const cleanupHooks = () => {
+    clearInterval(backupInterval);
+    if (forceTimeout) { clearTimeout(forceTimeout); forceTimeout = null; }
+    if (readyFallbackTimer) { clearTimeout(readyFallbackTimer); readyFallbackTimer = null; }
+    process.off('SIGINT', onSigInt);
+    process.off('SIGTERM', onSigTerm);
+    try { stdinRl.close(); } catch (e) {}
+    try { stdoutRl.close(); } catch (e) {}
+    try { stderrRl.close(); } catch (e) {}
+    deferredSyncAddons.clear();
+  };
 
   bdsProcess.on('error', (err) => {
     console.error("[SQLite Bridge] Error del proceso BDS:", err.message);
-    clearInterval(backupInterval);
+    cleanupHooks();
     try { db.close(); } catch (e) {}
     process.exit(1);
   });
@@ -346,10 +466,8 @@ function runBdsSupervisor() {
   // 'close' (no 'exit') garantiza que stdout/stderr se drenaron antes de cerrar
   // la BD, evitando perder los últimos [SQLITE_SAVE_V1] del apagado.
   bdsProcess.on('close', (code) => {
-    clearInterval(backupInterval);
-    if (forceTimeout) clearTimeout(forceTimeout);
-    stdoutRl.close();
-    stderrRl.close();
+    cleanupHooks();
+    syncingAddons.clear();
     console.log(`[SQLite Bridge] El proceso BDS finalizó con código: ${code}`);
     try { db.close(); } catch (e) {}
 

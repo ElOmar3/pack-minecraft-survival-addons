@@ -140,4 +140,38 @@ g2.__sqlite_set_prop_v2__(PACK, "world", "solo2", 7);
 assert.ok(env2.emitted.some(l => l.includes("solo2")), "directo tras degradado");
 console.log("OK 8: modo degradado sin demonio");
 
-console.log("\n=== 8/8 ESCENARIOS DEL PUENTE COMPARTIDO PASARON ===");
+// === Escenario 9: sync_complete incompleto (chunks perdidos / entryCount mayor) ===
+const env3 = makeEnv();
+env3.load();
+const g3 = env3.g;
+env3.fire("sqlite:load_chunk", { chunkId: "c_lost", addon: PACK, owner: "world", key: "z", chunkIndex: 0, chunkCount: 2, valueChunk: '{"ok":' });
+env3.fire("sqlite:sync_complete", { addon: PACK, protocol: 3, entryCount: 2 });
+assert.ok(!g3.__sqlite_is_ready_v3__(PACK), "NO debe marcar ready cuando faltan chunks/entradas");
+assert.ok(env3.emitted.some(l => l.includes("[SQLITE_SYNC_INCOMPLETE]")), "debe advertir sync incompleto");
+env3.tick(25);
+assert.ok(env3.emitted.filter(l => l.includes("[SQLITE_REQUEST_SYNC]")).length >= 2, "debe re-solicitar sync tras incompleto");
+env3.fire("sqlite:sync", { addon: PACK, owner: "world", key: "z1", value: 1 });
+env3.fire("sqlite:sync", { addon: PACK, owner: "world", key: "z2", value: 2 });
+env3.fire("sqlite:sync_complete", { addon: PACK, protocol: 3, entryCount: 2 });
+assert.ok(g3.__sqlite_is_ready_v3__(PACK), "ready una vez completadas todas las entradas");
+console.log("OK 9: rechazo de sync_complete incompleto + reintento automatico");
+
+// === Escenario 10: fragmentacion de escrituras grandes [SQLITE_SAVE_CHUNK_V1] ===
+g3.__sqlite_set_prop_v2__(PACK, "world", "mega", { payload: "y".repeat(2500) });
+const saveChunks = env3.emitted.filter(l => l.includes("[SQLITE_SAVE_CHUNK_V1]"));
+assert.ok(saveChunks.length >= 2, "payload >1800 chars debe emitirse en [SQLITE_SAVE_CHUNK_V1]");
+const reassembled = saveChunks.map(l => JSON.parse(l.slice("[SQLITE_SAVE_CHUNK_V1] ".length)).dataChunk).join("");
+assert.strictEqual(JSON.parse(reassembled).value.payload.length, 2500, "save chunks reensamblan intactos");
+console.log("OK 10: [SQLITE_SAVE_CHUNK_V1] para payloads grandes");
+
+// === Escenario 11: drenado de escrituras cross-addon ===
+const env4 = makeEnv();
+env4.load();
+const g4 = env4.g;
+g4.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", 900);
+assert.ok(!env4.emitted.some(l => l.includes('"currency_addon"') && l.includes("[SQLITE_SAVE_V1]")), "cross-addon encolado previo a ready");
+env4.fire("sqlite:sync_complete", { addon: PACK, protocol: 3, entryCount: 0 });
+assert.ok(env4.emitted.some(l => l.includes('"currency_addon"') && l.includes('"bank_vault_funds"')), "cross-addon drenado al completar addon local");
+console.log("OK 11: drenado de escrituras cross-addon al quedar listo el addon local");
+
+console.log("\n=== 11/11 ESCENARIOS DEL PUENTE COMPARTIDO PASARON ===");

@@ -240,6 +240,50 @@ console.log("\\n" + n + "/" + n + " escenarios de protection en verde.");
     process.stdout.write(output);
     const match = output.match(/(\d+)\/(\d+) escenarios de protection/);
     if (match) passed += Number(match[1]);
+
+    // Suite fail-closed con el puente SQLite V3 real montado: antes de sqlite:sync_complete,
+    // /s:proteger no puede sobrescribir protecciones_db con un array vacío.
+    fs.writeFileSync(path.join(sandbox, "test-failclosed.mjs"), `
+import assert from "node:assert";
+import { world, system } from "@minecraft/server";
+
+await import("./scripts/main.js");
+const commands = {};
+system.beforeEvents.startup.emit({ customCommandRegistry: { registerCommand: (def, cb) => { commands[def.name] = cb; } } });
+
+const op = {
+  isValid: true, name: "OwnerOP", xuid: "XO", id: "id-op", typeId: "minecraft:player",
+  playerPermissionLevel: 2, location: { x: 10, y: 64, z: 10 },
+  dimension: world.getDimension("minecraft:overworld"),
+  _messages: [], sendMessage(m) { this._messages.push(String(m)); },
+  hasTag() { return false; }, playSound() {}, onScreenDisplay: { setActionBar() {} },
+  getComponent() { return undefined; }, addEffect() {}, removeEffect() {}
+};
+world._players = [op];
+
+// Marcar pos1 y pos2 antes de que sqlite:sync_complete llegue
+commands["s:pos1"]({ sourceEntity: op });
+op.location = { x: 20, y: 70, z: 20 };
+commands["s:pos2"]({ sourceEntity: op });
+commands["s:adminproteger"]({ sourceEntity: op }, "SafePreSync");
+assert.ok(op._messages.some((m) => m.includes("no está disponible")), "rechaza crear/sobrescribir zonas antes de sync_complete");
+assert.strictEqual(globalThis.__sqlite_get_prop_v2__("protection_addon", "world", "protecciones_db"), undefined, "no escribe lista vacía sobre SQLite");
+
+// Simular llegada de zona persistida + sync_complete
+const persisted = [{ id: "old1", name: "SpawnPrevio", owner: "Administración", isAdmin: true, isCommunity: false, zoneType: "safezone", dimension: "minecraft:overworld", min: { x: 100, y: -64, z: 100 }, max: { x: 120, y: 319, z: 120 }, trusted: [], flags: { pvp: false, explosions: false, visitor_doors: false } }];
+system.afterEvents.scriptEventReceive.emit({ id: "sqlite:sync", message: JSON.stringify({ addon: "protection_addon", owner: "world", key: "protecciones_db", value: JSON.stringify(persisted) }) });
+system.afterEvents.scriptEventReceive.emit({ id: "sqlite:sync_complete", message: JSON.stringify({ addon: "protection_addon", protocol: 3, entryCount: 1 }) });
+
+commands["s:adminproteger"]({ sourceEntity: op }, "SafePostSync");
+const stored = JSON.parse(globalThis.__sqlite_get_prop_v2__("protection_addon", "world", "protecciones_db"));
+assert.strictEqual(stored.length, 2, "conserva SpawnPrevio y añade SafePostSync tras sync_complete");
+console.log("  OK fail-closed SQLite protege protecciones_db antes de sync_complete");
+console.log("\\n1/1 escenarios failclosed en verde.");
+`);
+    const out2 = execFileSync(process.execPath, ["test-failclosed.mjs"], { cwd: sandbox, encoding: "utf8", stdio: "pipe" });
+    process.stdout.write(out2);
+    const m2 = out2.match(/(\d+)\/(\d+) escenarios failclosed/);
+    if (m2) passed += Number(m2[1]);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }

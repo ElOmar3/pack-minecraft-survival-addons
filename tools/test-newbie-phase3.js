@@ -53,6 +53,7 @@ const ownerKey = (o) => typeof o === "string" ? o : (!o ? "world" : (o.name ? St
 const k = (a, o, key) => a + "\\u0000" + ownerKey(o) + "\\u0000" + key;
 globalThis.__sqlite_get_prop_v2__ = (a, o, key) => store.get(k(a, o, key));
 globalThis.__sqlite_set_prop_v2__ = (a, o, key, value) => { if (value === undefined) store.delete(k(a, o, key)); else store.set(k(a, o, key), value); };
+globalThis.__sqlite_is_ready_v3__ = () => true;
 globalThis.__sqlite_read_json_v3__ = (raw, fallback) => {
   const fb = fallback === undefined ? null : fallback;
   if (raw === undefined || raw === null) return fb;
@@ -195,6 +196,92 @@ console.log("\\n" + n + "/" + n + " escenarios de newbie en verde.");
     process.stdout.write(output);
     const match = output.match(/(\d+)\/(\d+) escenarios de newbie/);
     if (match) passed += Number(match[1]);
+
+    // Segunda suite con el puente SQLite V3 real (sin mockear get/set_prop_v2):
+    // verifica que tras un reinicio de BDS un jugador veterano NO vuelve a recibir
+    // la bienvenida ni reinicia su inmunidad si spawnea antes de sync_complete.
+    fs.writeFileSync(path.join(sandbox, "test-rehydrate.mjs"), `
+import assert from "node:assert";
+import { world, system } from "@minecraft/server";
+
+const timers = new Map();
+let tid = 1;
+const runQueue = [];
+system.run = (fn) => { runQueue.push(fn); return tid++; };
+system.runTimeout = (fn, ticks = 0) => { const id = tid++; timers.set(id, { fn, tick: system.currentTick + ticks, interval: 0 }); return id; };
+system.runInterval = (fn, ticks = 1) => { const id = tid++; timers.set(id, { fn, tick: system.currentTick + ticks, interval: ticks }); return id; };
+system.clearRun = (id) => { timers.delete(id); };
+
+function advanceTicks(count) {
+  for (let i = 0; i < count; i++) {
+    system.currentTick++;
+    while (runQueue.length) { const fn = runQueue.shift(); fn(); }
+    for (const [id, t] of Array.from(timers.entries())) {
+      if (!timers.has(id)) continue;
+      if (t.tick <= system.currentTick) {
+        if (t.interval > 0) t.tick = system.currentTick + t.interval;
+        else timers.delete(id);
+        t.fn();
+      }
+    }
+  }
+}
+
+await import("./scripts/main.js");
+
+function mockPlayer(name) {
+  const tags = new Set();
+  return {
+    isValid: true, name, id: "pid-" + name, typeId: "minecraft:player",
+    location: { x: 0, y: 64, z: 0 }, dimension: world.getDimension(),
+    _messages: [],
+    sendMessage(m) { this._messages.push(String(m)); },
+    hasTag(t) { return tags.has(t); },
+    addTag(t) { tags.add(t); },
+    removeTag(t) { tags.delete(t); },
+    playSound() {}, onScreenDisplay: { setActionBar() {} }
+  };
+}
+
+let n = 0;
+console.log("Newbie - rehidratación tras reinicio con puente V3:");
+
+// Caso 1: veterano spawnea en tick 5 (antes de sqlite:sync_complete)
+const vet = mockPlayer("Veterano");
+world._players.push(vet);
+world.afterEvents.playerSpawn.emit({ player: vet, initialSpawn: true });
+advanceTicks(15);
+assert.strictEqual(vet._messages.length, 0, "no envía bienvenida antes de sync_complete");
+assert.strictEqual(globalThis.__sqlite_get_prop_v2__("newbie_addon", vet, "npe_welcome_seen"), undefined, "no sobreescribe antes de sync_complete");
+
+// Ahora llega SQLite desde el demonio (en tick 25)
+system.afterEvents.scriptEventReceive.emit({ id: "sqlite:sync", message: JSON.stringify({ addon: "newbie_addon", owner: "veterano", key: "npe_welcome_seen", value: true }) });
+system.afterEvents.scriptEventReceive.emit({ id: "sqlite:sync", message: JSON.stringify({ addon: "newbie_addon", owner: "veterano", key: "pvp_immune_until", value: 0 }) });
+system.afterEvents.scriptEventReceive.emit({ id: "sqlite:sync_complete", message: JSON.stringify({ addon: "newbie_addon", protocol: 3, entryCount: 2 }) });
+advanceTicks(700);
+assert.strictEqual(vet._messages.length, 0, "veterano rehidratado NO recibe guía ni bienvenida");
+assert.strictEqual(Number(globalThis.__sqlite_get_prop_v2__("newbie_addon", vet, "pvp_immune_until")), 0, "inmunidad histórica intacta");
+assert.ok(vet.hasTag("npe_welcome_seen"), "tag de respaldo sincronizado");
+n++;
+console.log("  OK jugador veterano tras reinicio espera a SQLite y no repite la guía");
+
+// Caso 2: jugador realmente nuevo spawnea después de sync_complete (en sesión ya hidratada)
+const nuevo = mockPlayer("NuevoReal");
+world._players.push(nuevo);
+world.afterEvents.playerSpawn.emit({ player: nuevo, initialSpawn: true });
+advanceTicks(650);
+assert.ok(nuevo._messages.some((m) => m.includes("¡Bienvenido a Pacífico Comunitario!")), "nuevo recibe bienvenida");
+assert.ok(nuevo._messages.some((m) => m.includes("Guía (5/5)")), "nuevo recibe las 5 guías");
+assert.strictEqual(globalThis.__sqlite_get_prop_v2__("newbie_addon", nuevo, "npe_welcome_seen"), true, "queda marcado para futuros reinicios");
+n++;
+console.log("  OK jugador nuevo de primera vez sí recibe la bienvenida y guía");
+
+console.log("\\n" + n + "/" + n + " escenarios de rehidratación newbie en verde.");
+`);
+    const out2 = execFileSync(process.execPath, ["test-rehydrate.mjs"], { cwd: sandbox, encoding: "utf8", stdio: "pipe" });
+    process.stdout.write(out2);
+    const m2 = out2.match(/(\d+)\/(\d+) escenarios de rehidratación newbie/);
+    if (m2) passed += Number(m2[1]);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });
   }

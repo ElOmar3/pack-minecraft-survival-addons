@@ -95,6 +95,7 @@ const ownerKey = (o) => typeof o === "string" ? o : (!o ? "world" : (o.name ? St
 const k = (a, o, key) => a + "\\u0000" + ownerKey(o) + "\\u0000" + key;
 globalThis.__sqlite_get_prop_v2__ = (a, o, key) => store.get(k(a, o, key));
 globalThis.__sqlite_set_prop_v2__ = (a, o, key, value) => { if (value === undefined) store.delete(k(a, o, key)); else store.set(k(a, o, key), value); };
+globalThis.__sqlite_is_ready_v3__ = () => true;
 globalThis.__sqlite_read_json_v3__ = (raw, fallback) => {
   const fb = fallback === undefined ? null : fallback;
   if (raw === undefined || raw === null) return fb;
