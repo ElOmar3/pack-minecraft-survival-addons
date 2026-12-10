@@ -1,4 +1,5 @@
 import { ErrorReporter } from "./ErrorReporter.js";
+import * as MinecraftServer from "@minecraft/server";
 import { BlockPermutation, CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, ItemStack, PlayerPermissionLevel, world, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 
@@ -1527,6 +1528,153 @@ function isRestrictedLiquidZoneAt(pos, dimId) {
   }
 }
 
+function isFireStarterItem(itemId) {
+  const normalized = String(itemId || "").toLowerCase();
+  return normalized === "minecraft:flint_and_steel" || normalized === "minecraft:fire_charge";
+}
+
+function isFireBlockType(typeId) {
+  const normalized = String(typeId || "").toLowerCase();
+  return normalized === "minecraft:fire" || normalized === "minecraft:soul_fire";
+}
+
+function isSafezoneOrCommunityZone(zone) {
+  return Boolean(zone) && zone.disabled !== true && !isColiseumZone(zone) && (
+    zone.isAdmin === true || zone.isCommunity === true || zone.zoneType === "community"
+  );
+}
+
+function isFireProtectedZoneAt(pos, dimId) {
+  if (!pos || !dimId) return false;
+  try {
+    return getZonesAt(pos, dimId).some(isSafezoneOrCommunityZone);
+  } catch (error) {
+    ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "isFireProtectedZoneAt", category: "runtime" });
+    return true;
+  }
+}
+
+function isCommunityZoneAt(pos, dimId) {
+  if (!pos || !dimId) return false;
+  try {
+    const zones = getZonesAt(pos, dimId);
+    return zones.length > 0 && zones.some((zone) =>
+      zone.disabled !== true && !isColiseumZone(zone) && (zone.isCommunity === true || zone.zoneType === "community")
+    );
+  } catch (error) {
+    ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "isCommunityZoneAt", category: "runtime" });
+    return true;
+  }
+}
+
+const FIRE_BLOCK_TYPES = ["minecraft:fire", "minecraft:soul_fire"];
+const FIRE_GUARD_SCAN_RADIUS_XZ = 12;
+const FIRE_GUARD_SCAN_RADIUS_Y = 10;
+const FIRE_GUARD_INTERVAL_TICKS = 10;
+
+function extinguishFireInVolume(dimension, minPos, maxPos) {
+  if (!dimension || !minPos || !maxPos) return;
+  const minX = Math.floor(Math.min(minPos.x, maxPos.x));
+  const maxX = Math.floor(Math.max(minPos.x, maxPos.x));
+  const minY = Math.max(-64, Math.floor(Math.min(minPos.y, maxPos.y)));
+  const maxY = Math.min(320, Math.floor(Math.max(minPos.y, maxPos.y)));
+  const minZ = Math.floor(Math.min(minPos.z, maxPos.z));
+  const maxZ = Math.floor(Math.max(minPos.z, maxPos.z));
+  if (minX > maxX || minY > maxY || minZ > maxZ) return;
+
+  const volumeSize = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+  const BlockVolumeCtor = MinecraftServer.BlockVolume;
+  if (typeof BlockVolumeCtor === "function" && typeof dimension.fillBlocks === "function" && volumeSize <= 32768) {
+    try {
+      const volume = new BlockVolumeCtor({ x: minX, y: minY, z: minZ }, { x: maxX, y: maxY, z: maxZ });
+      dimension.fillBlocks(volume, "minecraft:air", {
+        blockFilter: { includeTypes: FIRE_BLOCK_TYPES },
+        ignoreChunkBoundErrors: true,
+      });
+      return;
+    } catch (error) {
+      const msg = String(error?.message || error || "");
+      if (!msg.includes("UnloadedChunks") && !msg.includes("LocationInUnloadedChunk")) {
+        ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "extinguishFireInVolume", category: "runtime" });
+      }
+      return;
+    }
+  }
+
+  if (volumeSize <= 125 && typeof dimension.getBlock === "function") {
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          try {
+            const blk = dimension.getBlock({ x, y, z });
+            if (blk && isFireBlockType(blk.typeId)) {
+              blk.setType("minecraft:air");
+            }
+          } catch (e) {}
+        }
+      }
+    }
+  }
+}
+
+function extinguishFireAtLocationIfProtected(dimension, loc) {
+  if (!dimension || !loc) return;
+  const dimId = dimension.id;
+  try {
+    const block = dimension.getBlock?.(loc);
+    if (block && isFireBlockType(block.typeId) && isProtectedZoneAt(loc, dimId)) {
+      const zones = getZonesAt(loc, dimId);
+      if (zones.some((z) => !z.disabled && !isColiseumZone(z))) {
+        block.setType("minecraft:air");
+      }
+    }
+  } catch (e) {}
+}
+
+function sweepProtectedZoneFires() {
+  const zones = loadZones().filter(isSafezoneOrCommunityZone);
+  if (!zones.length) return;
+  const players = world.getAllPlayers();
+  if (!players.length) return;
+
+  const scannedCells = new Set();
+  for (const player of players) {
+    if (!player || player.isValid === false || !player.location || !player.dimension) continue;
+    const dimId = player.dimension.id;
+    const px = Math.floor(player.location.x);
+    const py = Math.floor(player.location.y);
+    const pz = Math.floor(player.location.z);
+
+    for (const zone of zones) {
+      if (!matchDimension(dimId, zone.dimension)) continue;
+      const zMinX = Math.floor(Number(zone.min?.x));
+      const zMaxX = Math.floor(Number(zone.max?.x));
+      const zMinZ = Math.floor(Number(zone.min?.z));
+      const zMaxZ = Math.floor(Number(zone.max?.z));
+      if (![zMinX, zMaxX, zMinZ, zMaxZ].every(Number.isFinite)) continue;
+
+      const minX = Math.max(zMinX, px - FIRE_GUARD_SCAN_RADIUS_XZ);
+      const maxX = Math.min(zMaxX, px + FIRE_GUARD_SCAN_RADIUS_XZ);
+      const minZ = Math.max(zMinZ, pz - FIRE_GUARD_SCAN_RADIUS_XZ);
+      const maxZ = Math.min(zMaxZ, pz + FIRE_GUARD_SCAN_RADIUS_XZ);
+      if (minX > maxX || minZ > maxZ) continue;
+
+      const zMinY = zoneCoversFullHeight(zone) ? -64 : Math.floor(Number(zone.min?.y));
+      const zMaxY = zoneCoversFullHeight(zone) ? 320 : Math.floor(Number(zone.max?.y));
+      if (!Number.isFinite(zMinY) || !Number.isFinite(zMaxY)) continue;
+      const minY = Math.max(zMinY, py - FIRE_GUARD_SCAN_RADIUS_Y);
+      const maxY = Math.min(zMaxY, py + FIRE_GUARD_SCAN_RADIUS_Y);
+      if (minY > maxY) continue;
+
+      const cellKey = `${dimId}|${zone.id}|${Math.floor(px / 8)}|${Math.floor(py / 8)}|${Math.floor(pz / 8)}`;
+      if (scannedCells.has(cellKey)) continue;
+      scannedCells.add(cellKey);
+
+      extinguishFireInVolume(player.dimension, { x: minX, y: minY, z: minZ }, { x: maxX, y: maxY, z: maxZ });
+    }
+  }
+}
+
 function removeWitherInProtectedZone(entity, source) {
   try {
     if (!entity || entity.typeId !== "minecraft:wither" || entity.isValid === false) return false;
@@ -2094,6 +2242,12 @@ try {
           return;
         }
 
+        if (isFireBlockType(placedTypeId) && isFireProtectedZoneAt(loc, block.dimension.id)) {
+          event.cancel = true;
+          maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cEl fuego está desactivado en esta zona protegida.");
+          return;
+        }
+
         if (placedTypeId === "minecraft:hopper" && isAdjacentToCommunitySupply(loc, block.dimension.id)) {
           event.cancel = true;
           maybeWarnProtection(player, "§b§l[§3Suministros§b§l]§r §cNo puedes conectar un embudo nuevo a un cofre de suministro bloqueado.");
@@ -2140,6 +2294,24 @@ try {
         return;
       }
       if (matchId) return;
+      if (isRestrictedLiquidBlock(block?.typeId) && isRestrictedLiquidZoneAt(block.location, block.dimension.id)) {
+        try {
+          block.setType("minecraft:air");
+        } catch (err) {
+          ErrorReporter.report(err, { addonId: "protection_addon", moduleId: "main.js", operation: "revertRestrictedLiquid", category: "runtime" });
+        }
+        maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cEl agua y la lava están prohibidas en zonas comunitarias y admin.");
+        return;
+      }
+      if (isFireBlockType(block?.typeId) && isFireProtectedZoneAt(block.location, block.dimension.id)) {
+        try {
+          block.setType("minecraft:air");
+        } catch (err) {
+          ErrorReporter.report(err, { addonId: "protection_addon", moduleId: "main.js", operation: "revertProtectedFire", category: "runtime" });
+        }
+        maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cEl fuego está desactivado en esta zona protegida.");
+        return;
+      }
       if (canPlantTreeInCommunityZone(block.location, block.dimension.id, block.typeId)) return;
       if (canPlaceShulkerInCommunityZone(block.location, block.dimension.id, block.typeId)) return;
       if (!checkPermission(player, block.location, block.dimension.id, "place")) {
@@ -2226,77 +2398,127 @@ try {
 }
 
 const faceOffsets = {
-  North: { x: 0, y: 0, z: -1 },
-  South: { x: 0, y: 0, z: 1 },
-  East: { x: 1, y: 0, z: 0 },
-  West: { x: -1, y: 0, z: 0 },
-  Up: { x: 0, y: 1, z: 0 },
-  Down: { x: 0, y: -1, z: 0 }
+  north: { x: 0, y: 0, z: -1 },
+  south: { x: 0, y: 0, z: 1 },
+  east: { x: 1, y: 0, z: 0 },
+  west: { x: -1, y: 0, z: 0 },
+  up: { x: 0, y: 1, z: 0 },
+  down: { x: 0, y: -1, z: 0 }
 };
 
-// 3.1. Bloquear uso de cubetas y colocación de agua/lava en zonas protegidas
+function getBlockFaceOffset(blockFace) {
+  if (typeof blockFace === "string") {
+    return faceOffsets[blockFace.trim().toLowerCase()] || { x: 0, y: 0, z: 0 };
+  }
+  return { x: 0, y: 0, z: 0 };
+}
+
+// 3.1. Bloquear uso de cubetas, líquidos y encendido de fuego en zonas protegidas
 try {
   const interactItemEvent =
-    world.beforeEvents?.itemUseOn ||
-    world.beforeEvents?.playerInteractWithBlock;
+    world.beforeEvents?.playerInteractWithBlock ||
+    world.beforeEvents?.itemUseOn;
 
   if (interactItemEvent && typeof interactItemEvent.subscribe === "function") {
     interactItemEvent.subscribe((event) => {
-      const player = event.source || event.player;
-      const block = event.block;
-      const itemStack = event.itemStack || event.item;
+      try {
+        const player = event.player || event.source;
+        const block = event.block;
+        const itemStack = event.itemStack || event.item;
 
-      if (!player || !block || !itemStack) return;
+        if (!player || !block || !itemStack) return;
 
-      const itemId = String(itemStack.typeId || "").toLowerCase();
-      const isLiquidBucket =
-        itemId === "minecraft:water_bucket" ||
-        itemId === "minecraft:lava_bucket" ||
-        itemId === "minecraft:powder_snow_bucket" ||
-        itemId === "minecraft:cod_bucket" ||
-        itemId === "minecraft:salmon_bucket" ||
-        itemId === "minecraft:tropical_fish_bucket" ||
-        itemId === "minecraft:pufferfish_bucket" ||
-        itemId === "minecraft:axolotl_bucket" ||
-        itemId === "minecraft:tadpole_bucket";
+        const itemId = String(itemStack.typeId || "").toLowerCase();
+        const isLiquidBucket =
+          itemId === "minecraft:water_bucket" ||
+          itemId === "minecraft:lava_bucket" ||
+          itemId === "minecraft:powder_snow_bucket" ||
+          itemId === "minecraft:cod_bucket" ||
+          itemId === "minecraft:salmon_bucket" ||
+          itemId === "minecraft:tropical_fish_bucket" ||
+          itemId === "minecraft:pufferfish_bucket" ||
+          itemId === "minecraft:axolotl_bucket" ||
+          itemId === "minecraft:tadpole_bucket";
 
-      const dimId = block.dimension.id;
-      const loc = { x: block.x, y: block.y, z: block.z };
-      const offset = faceOffsets[event.blockFace] || { x: 0, y: 0, z: 0 };
-      const targetLoc = { x: block.x + offset.x, y: block.y + offset.y, z: block.z + offset.z };
+        const isFireStarter = isFireStarterItem(itemId);
+        if (!isLiquidBucket && !isFireStarter) return;
 
-      if (isRestrictedLiquidBucket(itemId) && (
-        isRestrictedLiquidZoneAt(loc, dimId) || isRestrictedLiquidZoneAt(targetLoc, dimId)
-      )) {
-        event.cancel = true;
-        maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cEl agua y la lava están prohibidas en zonas comunitarias y admin.");
-        return;
-      }
+        const dimId = block.dimension.id;
+        const loc = { x: block.x, y: block.y, z: block.z };
+        const offset = getBlockFaceOffset(event.blockFace);
+        const targetLoc = { x: block.x + offset.x, y: block.y + offset.y, z: block.z + offset.z };
 
-      const isFireStarter = 
-        itemId === "minecraft:flint_and_steel" ||
-        itemId === "minecraft:fire_charge";
+        if (isRestrictedLiquidBucket(itemId) && (
+          isRestrictedLiquidZoneAt(loc, dimId) || isRestrictedLiquidZoneAt(targetLoc, dimId)
+        )) {
+          event.cancel = true;
+          maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cEl agua y la lava están prohibidas en zonas comunitarias y admin.");
+          return;
+        }
 
-      if (!isLiquidBucket && !isFireStarter) return;
-      if (getActiveColiseumMatchForPlayer(player)) return;
+        if (getActiveColiseumMatchForPlayer(player)) return;
 
-      if (isFireStarter && getZonesAt(block.location, dimId).every((zone) => zone.isCommunity === true || zone.zoneType === "community")) {
-        event.cancel = true;
-        maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cNo puedes iniciar incendios en una zona comunitaria.");
-        return;
-      }
+        if (isFireStarter && (isFireProtectedZoneAt(loc, dimId) || isFireProtectedZoneAt(targetLoc, dimId))) {
+          event.cancel = true;
+          const inCommunity = isCommunityZoneAt(loc, dimId) || isCommunityZoneAt(targetLoc, dimId);
+          maybeWarnProtection(
+            player,
+            inCommunity
+              ? "§b§l[§3Protección§b§l]§r §cNo puedes iniciar incendios en una zona comunitaria."
+              : "§b§l[§3Protección§b§l]§r §cEl fuego está desactivado en esta safezone administrativa."
+          );
+          return;
+        }
 
-      const hasSourcePerm = checkPermission(player, loc, dimId, "use");
-      const hasTargetPerm = checkPermission(player, targetLoc, dimId, "use");
+        const hasSourcePerm = checkPermission(player, loc, dimId, "use");
+        const hasTargetPerm = checkPermission(player, targetLoc, dimId, "use");
 
-      if (!hasSourcePerm || !hasTargetPerm) {
-        event.cancel = true;
-        maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cNo puedes usar cubetas ni iniciar incendios en esta zona protegida.");
+        if (!hasSourcePerm || !hasTargetPerm) {
+          event.cancel = true;
+          maybeWarnProtection(
+            player,
+            isFireStarter
+              ? "§b§l[§3Protección§b§l]§r §cNo puedes iniciar incendios en esta zona protegida."
+              : "§b§l[§3Protección§b§l]§r §cNo puedes usar cubetas en esta zona protegida."
+          );
+        }
+      } catch (innerErr) {
+        ErrorReporter.report(innerErr, { addonId: "protection_addon", moduleId: "main.js", operation: "interactItemFireLiquid", category: "runtime" });
       }
     });
   }
 } catch (e) { ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
-  console.warn("Error suscribiendo ItemUseOn para cubetas: " + e);
+  console.warn("Error suscribiendo playerInteractWithBlock para cubetas y fuego: " + e);
+}
+
+// Respaldo post-interacción: si algún encendedor llega a colocar fuego en zona protegida, se apaga al instante.
+try {
+  const afterInteractBlock = world.afterEvents?.playerInteractWithBlock;
+  if (afterInteractBlock && typeof afterInteractBlock.subscribe === "function") {
+    afterInteractBlock.subscribe((event) => {
+      try {
+        const player = event.player || event.source;
+        const block = event.block;
+        const itemId = String((event.itemStack || event.item)?.typeId || "").toLowerCase();
+        if (!player || !block || !isFireStarterItem(itemId)) return;
+        if (getActiveColiseumMatchForPlayer(player)) return;
+        const dim = block.dimension;
+        const dimId = dim.id;
+        const loc = { x: block.x, y: block.y, z: block.z };
+        const offset = getBlockFaceOffset(event.blockFace);
+        const targetLoc = { x: block.x + offset.x, y: block.y + offset.y, z: block.z + offset.z };
+        const blockedBySafezone = isFireProtectedZoneAt(loc, dimId) || isFireProtectedZoneAt(targetLoc, dimId);
+        const blockedByPerm = !checkPermission(player, loc, dimId, "use") || !checkPermission(player, targetLoc, dimId, "use");
+        if (!blockedBySafezone && !blockedByPerm) return;
+        extinguishFireAtLocationIfProtected(dim, targetLoc);
+        extinguishFireAtLocationIfProtected(dim, loc);
+      } catch (innerErr) {
+        ErrorReporter.report(innerErr, { addonId: "protection_addon", moduleId: "main.js", operation: "afterInteractFireCleanup", category: "runtime" });
+      }
+    });
+  }
+} catch (e) {
+  ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "afterInteractFireSubscribe", category: "runtime" });
 }
 
 const lastPearlThrowOrigin = new Map();
@@ -2382,9 +2604,43 @@ function handleEnderPearlImpact(event) {
   }
 }
 
+function handleProtectedProjectileImpact(event) {
+  try {
+    const projectile = event?.projectile;
+    if (!projectile) return;
+    if (projectile.typeId === "minecraft:small_fireball" || projectile.typeId === "minecraft:fireball") {
+      const hitLoc = event.location || event.getBlockHit?.()?.block?.location || event.getEntityHit?.()?.entity?.location;
+      const dimension = event.dimension || projectile.dimension;
+      const dimId = dimension?.id;
+      if (!hitLoc || !dimId) return;
+      const zones = getZonesAt(hitLoc, dimId);
+      if (zones.some((z) => !z.disabled && !isColiseumZone(z))) {
+        try { if (projectile.isValid) projectile.remove(); } catch (e) {}
+        system.run(() => {
+          for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) {
+              for (let dz = -2; dz <= 2; dz++) {
+                extinguishFireAtLocationIfProtected(dimension, {
+                  x: Math.floor(hitLoc.x) + dx,
+                  y: Math.floor(hitLoc.y) + dy,
+                  z: Math.floor(hitLoc.z) + dz,
+                });
+              }
+            }
+          }
+        });
+      }
+      return;
+    }
+    handleEnderPearlImpact(event);
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "protectedProjectileImpact", category: "runtime" });
+  }
+}
+
 try {
-  world.afterEvents?.projectileHitBlock?.subscribe(handleEnderPearlImpact);
-  world.afterEvents?.projectileHitEntity?.subscribe(handleEnderPearlImpact);
+  world.afterEvents?.projectileHitBlock?.subscribe(handleProtectedProjectileImpact);
+  world.afterEvents?.projectileHitEntity?.subscribe(handleProtectedProjectileImpact);
 } catch (e) {
   ErrorReporter.report(e, { addonId: "protection_addon", moduleId: "main.js", operation: "enderPearlSubscribe", category: "runtime" });
 }
@@ -2400,6 +2656,15 @@ try {
       const player = event.player;
       const target = event.target;
       if (!player || !target) return;
+      const itemId = String((event.itemStack || event.item)?.typeId || "").toLowerCase();
+      if (isFireStarterItem(itemId)) {
+        if (getActiveColiseumMatchForPlayer(player)) return;
+        if (isFireProtectedZoneAt(target.location, target.dimension.id) || !checkPermission(player, target.location, target.dimension.id, "use")) {
+          event.cancel = true;
+          maybeWarnProtection(player, "§b§l[§3Protección§b§l]§r §cNo puedes usar fuego sobre entidades en esta zona protegida.");
+          return;
+        }
+      }
       if (!isProtectedEntityInteraction(target)) return;
       if (checkPermission(player, target.location, target.dimension.id, "interact")) return;
 
@@ -4074,6 +4339,18 @@ if (entitySpawnEvent) {
         return;
       }
 
+      if (entity.typeId === "minecraft:small_fireball" || entity.typeId === "minecraft:fireball") {
+        try {
+          const zones = getZonesAt(entity.location, entity.dimension.id);
+          if (zones.length > 0 && zones.some((zone) => !zone.disabled && !isColiseumZone(zone))) {
+            entity.remove();
+          }
+        } catch (err) {
+          ErrorReporter.report(err, { addonId: "protection_addon", moduleId: "main.js", operation: "protectedFireballGuard", category: "runtime" });
+        }
+        return;
+      }
+
       system.run(() => {
         try {
           if (!entity.isValid) return;
@@ -4097,6 +4374,14 @@ if (entitySpawnEvent) {
     console.warn("Error al registrar entitySpawn: " + e);
   }
 }
+
+system.runInterval(() => {
+  try {
+    sweepProtectedZoneFires();
+  } catch (error) {
+    ErrorReporter.report(error, { addonId: "protection_addon", moduleId: "main.js", operation: "sweepProtectedZoneFires", category: "runtime" });
+  }
+}, FIRE_GUARD_INTERVAL_TICKS);
 
 // El Wither puede destruir bloques sin pasar por eventos de jugador. El barrido
 // cubre Withers que crucen hacia una protección después de haber aparecido.
