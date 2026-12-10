@@ -1,0 +1,195 @@
+name: Auto Release
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release-master
+  cancel-in-progress: false
+
+jobs:
+  validate-and-release:
+    name: Validate, Package & Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Security check — verify OwnerProvisioning.js is not tracked
+        run: |
+          if git ls-files | grep -qE '(^|/)OwnerProvisioning\.js$'; then
+            echo "ERROR: OwnerProvisioning.js no debe estar rastreado en Git."
+            exit 1
+          fi
+          echo "OK: OwnerProvisioning.js excluido del árbol Git."
+
+      - name: Validate JSON files (behavior_packs, resource_packs, world_config)
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          errors = []
+          checked = 0
+          for base in ("behavior_packs", "resource_packs", "world_config"):
+              root = pathlib.Path(base)
+              if not root.exists():
+                  continue
+              for path in sorted(root.rglob("*.json")):
+                  checked += 1
+                  try:
+                      json.loads(path.read_text(encoding="utf-8"))
+                  except Exception as exc:
+                      errors.append(f"{path}: {exc}")
+
+          print(f"JSON validados: {checked}, errores: {len(errors)}")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Validate ESM syntax of behavior pack scripts
+        run: |
+          checked=0
+          while IFS= read -r -d '' file; do
+            if [ "$(basename "$file")" = "OwnerProvisioning.js" ]; then
+              continue
+            fi
+            node --input-type=module --check < "$file"
+            checked=$((checked + 1))
+          done < <(find behavior_packs/*/scripts -type f -name '*.js' -print0 | sort -z)
+          echo "Scripts ESM validados: $checked (0 errores)"
+
+      - name: Run repository structural, bridge, and security validators
+        run: |
+          node tools/validate-christmas-pack.mjs
+          node tools/test-shared-block.js
+          node tools/audit_security.js
+
+      - name: Detect release version and check existing tags
+        id: version
+        run: |
+          VERSION=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("resource_packs/christmas_event_rp/manifest.json").read_text(encoding="utf-8"))
+          ver = manifest["header"]["version"]
+          print(".".join(str(x) for x in ver))
+          PY
+          )
+          TAG="v${VERSION}"
+          echo "Versión detectada: ${VERSION} (tag: ${TAG})"
+
+          TAG_EXISTS=false
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TAG_EXISTS=true
+          elif [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+            TAG_EXISTS=true
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [ "$TAG_EXISTS" = "true" ]; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "Aviso: Tag ${TAG} ya existe; omitiendo publicación."
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} no existe aún; se generará y publicará el release."
+          fi
+
+      - name: Package release artifacts & run security audit
+        if: steps.version.outputs.should_release == 'true'
+        run: |
+          python3 tools/build-release.py --version "${{ steps.version.outputs.version }}"
+
+      - name: Verify release artifacts and exclude secrets
+        if: steps.version.outputs.should_release == 'true'
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          DIST_DIR="dist/v${VERSION}"
+
+          EXPECTED_FILES=(
+            "${DIST_DIR}/pack-minecraft-survival-addons-v${VERSION}-bds-complete.zip"
+            "${DIST_DIR}/pack-minecraft-survival-addons-v${VERSION}-all-addons.mcaddon"
+            "${DIST_DIR}/christmas-event-pirotecnia-v${VERSION}.mcaddon"
+            "${DIST_DIR}/SHA256SUMS.txt"
+          )
+
+          for f in "${EXPECTED_FILES[@]}"; do
+            if [ ! -s "$f" ]; then
+              echo "ERROR: Falta artefacto o está vacío: $f"
+              exit 1
+            fi
+          done
+
+          (cd "$DIST_DIR" && sha256sum -c SHA256SUMS.txt)
+
+          python3 - <<'PY'
+          import os
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          dist_dir = Path(f"dist/v{version}")
+          archives = [
+              dist_dir / f"pack-minecraft-survival-addons-v{version}-bds-complete.zip",
+              dist_dir / f"pack-minecraft-survival-addons-v{version}-all-addons.mcaddon",
+              dist_dir / f"christmas-event-pirotecnia-v{version}.mcaddon",
+          ]
+
+          for arc in archives:
+              with zipfile.ZipFile(arc, "r") as zf:
+                  bad = [
+                      name for name in zf.namelist()
+                      if name.rstrip("/").split("/")[-1] == "OwnerProvisioning.js"
+                  ]
+                  if bad:
+                      print(f"ERROR CRÍTICO: OwnerProvisioning.js encontrado en {arc}: {bad}", file=sys.stderr)
+                      sys.exit(1)
+                  print(f"Auditado OK ({len(zf.namelist())} entradas): {arc.name}")
+          PY
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (27 BP + 1 RP + SQLite V3)"
+          generate_release_notes: true
+          make_latest: true
+          files: dist/v${{ steps.version.outputs.version }}/*
+          body: |
+            ### Descargas disponibles
+
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **27 Behavior Packs**, **1 Resource Pack**, puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los Behavior Packs y Resource Pack listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
+            - **`christmas-event-pirotecnia-v${{ steps.version.outputs.version }}.mcaddon`**: Paquete independiente del **Evento Navideño + Pirotecnia Mexicana** (`christmas_event_addon` + `christmas_event_rp`).
+            - **`SHA256SUMS.txt`**: Sumas de verificación SHA-256 para validar la integridad de cada descarga (`sha256sum -c SHA256SUMS.txt`).
+
+            > **Nota de seguridad:** Los archivos de aprovisionamiento privado (`OwnerProvisioning.js`) están excluidos de todos los artefactos publicados; utiliza `OwnerProvisioning.example.js` o `./install.sh` en tu servidor BDS.

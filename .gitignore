@@ -10,8 +10,17 @@ data/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
 backups/
 test_sandbox/
+
+# Release artifacts & QA/temp outputs
+dist/
+.tmp/
+docs/qa_audit/
+__pycache__/
+*.pyc
 
 # BDS Runtime Logs & Worlds
 *.log
