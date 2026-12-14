@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bomba_sismica_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "BIB",
+      "GTG",
+      "PIP"
+    ],
+    "key": {
+      "B": {
+        "item": "minecraft:basalt"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "P": {
+        "item": "minecraft:piston"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:piston"
+      }
+    ],
+    "result": {
+      "item": "fcx:bomba_sismica",
+      "count": 2
+    }
+  }
+}

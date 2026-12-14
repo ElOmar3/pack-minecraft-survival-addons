@@ -1421,7 +1421,17 @@ CATEGORIES.push({
     { name: "Detonador Remoto", id: "fcx:detonador_remoto", buyPrice: 950, sellPrice: 0, searchAliases: "pirotecnia clandestina detonador remoto control c4 barril" },
     { name: "Torito Infernal 3D", id: "fcx:torito_infernal", buyPrice: 1800, sellPrice: 0, searchAliases: "pirotecnia clandestina torito infernal perseguidor fuego 3d" },
     { name: "Bengala de Bombardeo Aéreo", id: "fcx:lluvia_cohetes", buyPrice: 2400, sellPrice: 0, searchAliases: "pirotecnia clandestina bengala bombardeo aereo lluvia misiles" },
-    { name: "Batería Apocalipsis · 150 Bombas 3D", id: "fcx:bateria_apocalipsis_150", buyPrice: 14000, sellPrice: 0, searchAliases: "pirotecnia clandestina bateria apocalipsis 150 bombas termobarica" }
+    { name: "Batería Apocalipsis · 150 Bombas 3D", id: "fcx:bateria_apocalipsis_150", buyPrice: 14000, sellPrice: 0, searchAliases: "pirotecnia clandestina bateria apocalipsis 150 bombas termobarica" },
+    { name: "Esfera de Plasma Rebotante 3D", id: "fcx:esfera_plasma", buyPrice: 750, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido esfera plasma rebotante 3d" },
+    { name: "Bomba Antigravedad 3D", id: "fcx:bomba_antigravedad", buyPrice: 750, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bomba antigravedad levitacion 3d" },
+    { name: "Bomba Sísmica Tectónica 3D", id: "fcx:bomba_sismica", buyPrice: 950, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bomba sismica fisura terremoto 3d" },
+    { name: "Géiser de Magma Volcánico 3D", id: "fcx:geiser_magma", buyPrice: 950, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido geiser magma volcan lava 3d" },
+    { name: "Cápsula Enjambre de Cohetes 3D", id: "fcx:enjambre_cohetes", buyPrice: 1250, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido enjambre cohetes misiles 3d" },
+    { name: "Cohete Tormenta Tesla 3D", id: "fcx:cohete_tormenta", buyPrice: 1600, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido cohete tormenta tesla rayos 3d" },
+    { name: "Tornado de Fuego 3D", id: "fcx:tornado_fuego", buyPrice: 2200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido tornado fuego vortice igneo 3d" },
+    { name: "Bomba de Singularidad 3D", id: "fcx:bomba_singularidad", buyPrice: 3200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bomba singularidad agujero negro succion 3d" },
+    { name: "Baliza de Rayo Orbital 3D", id: "fcx:rayo_orbital", buyPrice: 3200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido rayo orbital laser solar 3d" },
+    { name: "Batería Supernova · 300 Tiros 3D", id: "fcx:bateria_supernova_300", buyPrice: 24000, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bateria supernova 300 tiros exoticos 3d" }
   ]
 });
 

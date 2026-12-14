@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bateria_supernova_300_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "DND",
+      "ETE",
+      "ONO"
+    ],
+    "key": {
+      "D": {
+        "item": "minecraft:diamond_block"
+      },
+      "N": {
+        "item": "minecraft:nether_star"
+      },
+      "E": {
+        "item": "minecraft:ender_eye"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "O": {
+        "item": "minecraft:crying_obsidian"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:nether_star"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_supernova_300",
+      "count": 1
+    }
+  }
+}

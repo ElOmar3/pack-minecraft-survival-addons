@@ -515,6 +515,233 @@ def synth_airstrike_siren() -> list[float]:
     return normalize_peak(fade_edges(buf, 0.008, 0.18))
 
 
+# --- FASE 3 SFX ---
+
+def synth_void_implode() -> list[float]:
+    """15. void_implode (~2.2s): succion grave en reversa -> corte seco -> implosion subgrave brutal."""
+    rng = random.Random(1515)
+    dur = 2.20
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_suc = Biquad("lp", 320.0, 0.9)
+    bp_vort = Biquad("bp", 420.0, 1.4)
+    # 0.00..1.05s: succion ascendente grave y turbulencia en reversa
+    suc_end = int(1.05 * SR)
+    ph = 0.0
+    for i in range(suc_end):
+        t = i / SR
+        u = t / 1.05
+        if i % 64 == 0:
+            lp_suc.set_params("lp", 180.0 + 1600.0 * (u ** 2.2), 0.9)
+            bp_vort.set_params("bp", 220.0 + 950.0 * (u ** 1.8), 1.5)
+        f_rev = 38.0 + 160.0 * (u ** 2.4)
+        ph += 2.0 * math.pi * f_rev / SR
+        w = rng.uniform(-1.0, 1.0)
+        env = (u ** 1.6) * (1.0 if u < 0.94 else max(0.0, (1.0 - u) / 0.06))
+        suction = (math.sin(ph) * 0.65 + lp_suc.step(w) * 1.1 + bp_vort.step(w) * 0.85) * env
+        buf[i] = soft_clip(suction, 1.35)
+    # 1.05..1.14s: silencio tenso (vacio de corte seco)
+    # 1.14..2.20s: implosion subgrave brutal con barrido inverso + choque
+    imp_idx = int(1.14 * SR)
+    lp_boom = Biquad("lp", 160.0, 0.95)
+    bp_tear = Biquad("bp", 1300.0, 1.1)
+    ph1 = 0.0
+    ph2 = 0.0
+    for j in range(n - imp_idx):
+        tj = j / SR
+        w = rng.uniform(-1.0, 1.0)
+        f_sub = 24.0 + 145.0 * math.exp(-tj / 0.048)
+        ph1 += 2.0 * math.pi * f_sub / SR
+        ph2 += 2.0 * math.pi * (f_sub * 0.5) / SR
+        sub = (math.sin(ph1) * 0.95 + math.sin(ph2) * 0.55) * math.exp(-tj / 0.44) * (1.0 - math.exp(-tj / 0.002))
+        tear = bp_tear.step(w) * math.exp(-tj / 0.045) * 1.35
+        rumble = lp_boom.step(w) * math.exp(-tj / 0.58) * 1.25
+        buf[imp_idx + j] += soft_clip(sub + tear + rumble, 1.55)
+    buf = apply_echo(buf, [(0.17, 0.24, 620.0), (0.36, 0.12, 380.0)])
+    return normalize_peak(fade_edges(buf, 0.004, 0.15))
+
+
+def synth_tesla_zap() -> list[float]:
+    """16. tesla_zap (~1.4s): descarga electrica chispeante + trueno seco."""
+    rng = random.Random(1616)
+    dur = 1.40
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_z1 = Biquad("bp", 2600.0, 2.2)
+    bp_z2 = Biquad("bp", 4400.0, 2.6)
+    lp_thun = Biquad("lp", 320.0, 0.85)
+    # Arco electrico inicial rasposo (saw-like + bursts de chispa)
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        # Zumbido 120Hz + armonicos impares tipico de arco Tesla
+        f_arc = 115.0 + 42.0 * math.sin(2.0 * math.pi * 28.0 * t)
+        ph += 2.0 * math.pi * f_arc / SR
+        buzz = (math.sin(ph) + 0.55 * math.sin(ph * 3.0) + 0.35 * math.sin(ph * 5.0)) * 0.42
+        arc_env = math.exp(-t / 0.22) * (0.7 + 0.3 * math.sin(2.0 * math.pi * 45.0 * t))
+        sparks = (bp_z1.step(w) * 1.2 + bp_z2.step(w) * 1.1) * math.exp(-t / 0.14)
+        # Trueno seco tras 0.04s
+        t_th = max(0.0, t - 0.035)
+        th_env = (1.0 - math.exp(-t_th / 0.008)) * math.exp(-t_th / 0.42) if t >= 0.035 else 0.0
+        thunder = lp_thun.step(w) * th_env * 1.45
+        buf[i] = soft_clip((buzz * arc_env + sparks) * 0.95 + thunder, 1.45)
+    # Crepitaciones electricas finas
+    for _ in range(18):
+        t0 = rng.uniform(0.01, 0.55)
+        idx = int(t0 * SR)
+        flt = Biquad("bp", rng.uniform(3000.0, 6500.0), 2.5)
+        length = int(rng.uniform(0.004, 0.014) * SR)
+        amp = rng.uniform(0.25, 0.65) * math.exp(-t0 / 0.35)
+        for j in range(length):
+            if idx + j >= n:
+                break
+            buf[idx + j] += flt.step(rng.uniform(-1.0, 1.0)) * amp * math.exp(-j / (length * 0.3))
+    buf = apply_echo(buf, [(0.12, 0.22, 1600.0), (0.28, 0.11, 900.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.12))
+
+
+def synth_seismic_quake() -> list[float]:
+    """17. seismic_quake (~1.9s): retumbo tectonico profundo con roca fracturandose."""
+    rng = random.Random(1717)
+    dur = 1.90
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_sub = Biquad("lp", 135.0, 0.9)
+    lp_rock = Biquad("lp", 480.0, 0.75)
+    ph1 = 0.0
+    ph2 = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        f1 = 29.0 + 48.0 * math.exp(-t / 0.08) + 5.0 * math.sin(2.0 * math.pi * 7.5 * t)
+        ph1 += 2.0 * math.pi * f1 / SR
+        ph2 += 2.0 * math.pi * (f1 * 0.58) / SR
+        pulse = 0.65 + 0.35 * math.sin(2.0 * math.pi * 5.2 * t)
+        env = (1.0 - math.exp(-t / 0.012)) * math.exp(-max(0.0, t - 0.15) / 0.72)
+        sub = (math.sin(ph1) * 0.7 + math.sin(ph2) * 0.5) * env * pulse
+        rumble = (lp_sub.step(w) * 1.4 + lp_rock.step(w) * 0.85) * env * pulse
+        buf[i] = soft_clip(sub + rumble, 1.45)
+    # 24 fracturas secas de roca y grava cayendo
+    for _ in range(26):
+        t0 = rng.uniform(0.04, 1.45)
+        idx = int(t0 * SR)
+        flt = Biquad("bp", rng.uniform(280.0, 1650.0), 1.3)
+        length = int(rng.uniform(0.015, 0.055) * SR)
+        amp = rng.uniform(0.18, 0.52) * math.exp(-t0 / 0.85)
+        for j in range(length):
+            if idx + j >= n:
+                break
+            buf[idx + j] += flt.step(rng.uniform(-1.0, 1.0)) * amp * math.exp(-j / (length * 0.32))
+    buf = apply_echo(buf, [(0.15, 0.24, 520.0), (0.33, 0.12, 340.0)])
+    return normalize_peak(fade_edges(buf, 0.002, 0.16))
+
+
+def synth_orbital_charge() -> list[float]:
+    """18. orbital_charge (~2.5s): carga energetica ascendente -> descarga colosal."""
+    rng = random.Random(1818)
+    dur = 2.50
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_hum = Biquad("bp", 420.0, 1.4)
+    # 0.00..1.35s: turbina/rayo orbital cargando hacia arriba
+    chg_end = int(1.35 * SR)
+    ph_a = 0.0
+    ph_b = 0.0
+    for i in range(chg_end):
+        t = i / SR
+        u = t / 1.35
+        f_a = 180.0 * (2.0 ** (u * 2.85))  # 180Hz -> ~1300Hz
+        f_b = f_a * 1.5
+        ph_a += 2.0 * math.pi * f_a / SR
+        ph_b += 2.0 * math.pi * f_b / SR
+        if i % 64 == 0:
+            bp_hum.set_params("bp", 350.0 + 2600.0 * (u ** 1.5), 1.5)
+        env = (0.15 + 0.85 * (u ** 1.5)) * (1.0 if u < 0.96 else max(0.0, (1.0 - u) / 0.04))
+        shimmer = math.sin(ph_a) * 0.55 + math.sin(ph_b) * 0.35 + bp_hum.step(rng.uniform(-1.0, 1.0)) * 0.65
+        buf[i] = soft_clip(shimmer * env * 0.85, 1.25)
+    # 1.35..2.50s: descarga laser solar colosal + impacto subgrave
+    boom_idx = int(1.35 * SR)
+    lp_beam = Biquad("lp", 340.0, 0.9)
+    bp_laser = Biquad("bp", 1450.0, 1.2)
+    ph1 = 0.0
+    ph2 = 0.0
+    for j in range(n - boom_idx):
+        tj = j / SR
+        w = rng.uniform(-1.0, 1.0)
+        f_sub = 28.0 + 180.0 * math.exp(-tj / 0.042)
+        f_zap = 1900.0 * math.exp(-tj / 0.18) + 140.0
+        ph1 += 2.0 * math.pi * f_sub / SR
+        ph2 += 2.0 * math.pi * f_zap / SR
+        sub = math.sin(ph1) * math.exp(-tj / 0.45) * (1.0 - math.exp(-tj / 0.002))
+        zap = math.sin(ph2) * math.exp(-tj / 0.16) * 0.65
+        noise = lp_beam.step(w) * math.exp(-tj / 0.52) * 1.3 + bp_laser.step(w) * math.exp(-tj / 0.22) * 1.15
+        buf[boom_idx + j] += soft_clip(sub + zap + noise, 1.5)
+    buf = apply_echo(buf, [(0.14, 0.24, 1400.0), (0.31, 0.13, 820.0)])
+    return normalize_peak(fade_edges(buf, 0.004, 0.16))
+
+
+def synth_plasma_bounce() -> list[float]:
+    """19. plasma_bounce (~0.8s): rebote energetico resonante + chispazo de plasma."""
+    rng = random.Random(1919)
+    dur = 0.80
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_zap = Biquad("bp", 2600.0, 1.6)
+    ph = 0.0
+    ph_fm = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        # Barrido elastico descendente-rebote ("bwoing-ZAP")
+        f_car = 185.0 + 620.0 * math.exp(-t / 0.06) + 140.0 * math.sin(2.0 * math.pi * 16.0 * t) * math.exp(-t / 0.25)
+        ph += 2.0 * math.pi * f_car / SR
+        ph_fm += 2.0 * math.pi * (f_car * 2.4) / SR
+        boing = math.sin(ph + 0.85 * math.sin(ph_fm) * math.exp(-t / 0.12)) * math.exp(-t / 0.22)
+        spark = bp_zap.step(w) * math.exp(-t / 0.045) * 1.3
+        buf[i] = soft_clip(boing * 0.95 + spark, 1.4)
+    buf = apply_echo(buf, [(0.09, 0.24, 1900.0), (0.21, 0.11, 1200.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.08))
+
+
+def synth_swarm_whine() -> list[float]:
+    """20. swarm_whine (~1.5s): coro agudo de multiples micro-cohetes silbando."""
+    rng = random.Random(2020)
+    dur = 1.50
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_air = Biquad("bp", 2400.0, 1.1)
+    # 6 voces desfasadas de micro-misiles acelerando en enjambre
+    voices = [
+        (0.00, 1.15, 1180.0, 2650.0, 0.42, 19.0),
+        (0.05, 1.25, 1340.0, 2950.0, 0.40, 23.0),
+        (0.11, 1.20, 1520.0, 2400.0, 0.38, 17.0),
+        (0.16, 1.25, 1080.0, 2820.0, 0.40, 26.0),
+        (0.22, 1.18, 1680.0, 3150.0, 0.36, 21.0),
+        (0.28, 1.15, 1420.0, 2520.0, 0.36, 29.0),
+    ]
+    for t0, vlen, f0, f1, amp, wob in voices:
+        i0 = int(t0 * SR)
+        cnt = int(vlen * SR)
+        ph = 0.0
+        for j in range(cnt):
+            if i0 + j >= n:
+                break
+            tj = j / SR
+            u = tj / vlen
+            f_cur = f0 + (f1 - f0) * (1.0 - math.exp(-u * 2.5)) + 160.0 * math.sin(2.0 * math.pi * wob * tj)
+            ph += 2.0 * math.pi * f_cur / SR
+            env = math.sin(min(1.0, tj / 0.04) * math.pi * 0.5) * math.exp(-max(0.0, tj - 0.15) / 0.48)
+            buf[i0 + j] += (math.sin(ph) * 0.72 + math.sin(ph * 2.0) * 0.18) * env * amp
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        rush = bp_air.step(w) * (1.0 - math.exp(-t / 0.05)) * math.exp(-t / 0.55) * 0.65
+        buf[i] = soft_clip(buf[i] + rush, 1.3)
+    buf = apply_echo(buf, [(0.10, 0.18, 2200.0)])
+    return normalize_peak(fade_edges(buf, 0.002, 0.12))
+
+
 SFX_SPECS = [
     ("combat_nuke", "fcx.pc.combat_nuke", 96, 1.0, synth_combat_nuke),
     ("cluster_crack", "fcx.pc.cluster_crack", 80, 0.96, synth_cluster_crack),
@@ -530,8 +757,15 @@ SFX_SPECS = [
     ("torpedo_detonate", "fcx.pc.torpedo_detonate", 88, 1.0, synth_torpedo_detonate),
     ("c4_click_arm", "fcx.pc.c4_click_arm", 48, 0.92, synth_c4_click_arm),
     ("airstrike_siren", "fcx.pc.airstrike_siren", 96, 0.98, synth_airstrike_siren),
+    ("void_implode", "fcx.pc.void_implode", 96, 1.0, synth_void_implode),
+    ("tesla_zap", "fcx.pc.tesla_zap", 84, 0.98, synth_tesla_zap),
+    ("seismic_quake", "fcx.pc.seismic_quake", 96, 1.0, synth_seismic_quake),
+    ("orbital_charge", "fcx.pc.orbital_charge", 104, 1.0, synth_orbital_charge),
+    ("plasma_bounce", "fcx.pc.plasma_bounce", 68, 0.94, synth_plasma_bounce),
+    ("swarm_whine", "fcx.pc.swarm_whine", 84, 0.95, synth_swarm_whine),
 ]
 PHASE2_SFX = {"flashbang_ring", "cryo_shatter", "shockwave_boom", "torpedo_detonate", "c4_click_arm", "airstrike_siren"}
+PHASE3_SFX = {"void_implode", "tesla_zap", "seismic_quake", "orbital_charge", "plasma_bounce", "swarm_whine"}
 
 
 def write_wav(path: Path, samples: list[float]) -> None:
@@ -579,6 +813,7 @@ def main() -> int:
     sound_defs: dict = {}
     total_bytes = 0
     phase2_bytes = 0
+    phase3_bytes = 0
 
     try:
         for fname, snd_id, max_dist, vol, synth_fn in SFX_SPECS:
@@ -595,9 +830,12 @@ def main() -> int:
             total_bytes += sz
             if fname in PHASE2_SFX:
                 phase2_bytes += sz
+            if fname in PHASE3_SFX:
+                phase3_bytes += sz
             assert stream["codec_name"] == "vorbis", f"Codec invalido: {stream}"
             assert int(stream["channels"]) == 1, f"No mono: {stream}"
             assert int(stream["sample_rate"]) == 22050, f"Sample rate invalido: {stream}"
+            assert sz > 0, f"Tamano vacio: {fname}"
             print(f"  [OGG OK] {fname}.ogg | {dur:.2f}s | {sz / 1024:.2f} KB | {stream['codec_name']} {stream['sample_rate']}Hz mono")
 
             sound_defs[snd_id] = {
@@ -617,8 +855,9 @@ def main() -> int:
             json.dumps({"format_version": "1.14.0", "sound_definitions": sound_defs}, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-        assert phase2_bytes < 95 * 1024, f"Los 6 nuevos SFX exceden 95 KB: {phase2_bytes / 1024:.2f} KB"
-        print(f"[OK] {len(SFX_SPECS)} SFX generados | Fase 2 (6 nuevos): {phase2_bytes / 1024:.2f} KB (< 95 KB) | Total: {total_bytes / 1024:.2f} KB")
+        assert phase2_bytes < 95 * 1024, f"Los 6 SFX Fase 2 exceden 95 KB: {phase2_bytes / 1024:.2f} KB"
+        assert phase3_bytes < 100 * 1024, f"Los 6 SFX Fase 3 exceden 100 KB: {phase3_bytes / 1024:.2f} KB"
+        print(f"[OK] {len(SFX_SPECS)} SFX generados | Fase 3 (6 nuevos): {phase3_bytes / 1024:.2f} KB (< 100 KB) | Total (20 .ogg): {total_bytes / 1024:.2f} KB")
     finally:
         shutil.rmtree(TMP_DIR, ignore_errors=True)
         tmp_root = ROOT / ".tmp"

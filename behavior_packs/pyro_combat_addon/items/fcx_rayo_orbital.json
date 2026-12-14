@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:rayo_orbital",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_rayo_orbital",
+      "minecraft:display_name": {
+        "value": "Baliza de Rayo Orbital 3D"
+      },
+      "minecraft:max_stack_size": 2,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

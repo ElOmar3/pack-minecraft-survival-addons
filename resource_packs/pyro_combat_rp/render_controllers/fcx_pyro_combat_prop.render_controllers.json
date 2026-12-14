@@ -20,7 +20,17 @@
             "Geometry.carga_c4",
             "Geometry.bengala_bombardeo",
             "Geometry.torito_infernal",
-            "Geometry.bateria_apocalipsis"
+            "Geometry.bateria_apocalipsis",
+            "Geometry.bomba_singularidad",
+            "Geometry.cohete_tormenta",
+            "Geometry.bomba_sismica",
+            "Geometry.tornado_fuego",
+            "Geometry.rayo_orbital",
+            "Geometry.bomba_antigravedad",
+            "Geometry.geiser_magma",
+            "Geometry.esfera_plasma",
+            "Geometry.enjambre_cohetes",
+            "Geometry.bateria_supernova"
           ]
         }
       },

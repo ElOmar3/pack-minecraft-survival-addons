@@ -31,6 +31,10 @@ const MAX_ACTIVE_C4_PER_PLAYER = 6;
 const MAX_ACTIVE_C4_GLOBAL = 24;
 const MAX_ACTIVE_INFERNAL_TORITOS = 1;
 const MAX_ACTIVE_AIRSTRIKES = 1;
+const MAX_ACTIVE_SINGULARITIES = 1;
+const MAX_ACTIVE_STORMS = 1;
+const MAX_ACTIVE_TORNADOES = 1;
+const MAX_ACTIVE_ORBITALS = 1;
 const COMBAT_PARTICLE_BUDGET = 80;
 const MINE_BARREL_TTL_MS = 10 * 60 * 1000;
 const C4_TTL_MS = 10 * 60 * 1000;
@@ -68,7 +72,19 @@ const ITEM_TORITO_INFERNAL = "fcx:torito_infernal";
 const ITEM_LLUVIA_COHETES = "fcx:lluvia_cohetes";
 const ITEM_BATERIA_APOCALIPSIS = "fcx:bateria_apocalipsis_150";
 
-const ALL_PYRO_ITEMS = [
+// Fase 3 (10 nuevos items Arsenal Prohibido)
+const ITEM_BOMBA_SINGULARIDAD = "fcx:bomba_singularidad";
+const ITEM_COHETE_TORMENTA = "fcx:cohete_tormenta";
+const ITEM_BOMBA_SISMICA = "fcx:bomba_sismica";
+const ITEM_TORNADO_FUEGO = "fcx:tornado_fuego";
+const ITEM_RAYO_ORBITAL = "fcx:rayo_orbital";
+const ITEM_BOMBA_ANTIGRAVEDAD = "fcx:bomba_antigravedad";
+const ITEM_GEISER_MAGMA = "fcx:geiser_magma";
+const ITEM_ESFERA_PLASMA = "fcx:esfera_plasma";
+const ITEM_ENJAMBRE_COHETES = "fcx:enjambre_cohetes";
+const ITEM_BATERIA_SUPERNOVA = "fcx:bateria_supernova_300";
+
+const PHASE12_PYRO_ITEMS = [
   ITEM_CARA_DIABLO,
   ITEM_GARRA_TIGRE,
   ITEM_BOMBA_NAPALM,
@@ -91,6 +107,24 @@ const ALL_PYRO_ITEMS = [
   ITEM_TORITO_INFERNAL,
   ITEM_LLUVIA_COHETES,
   ITEM_BATERIA_APOCALIPSIS,
+];
+
+const PHASE3_PYRO_ITEMS = [
+  ITEM_BOMBA_SINGULARIDAD,
+  ITEM_COHETE_TORMENTA,
+  ITEM_BOMBA_SISMICA,
+  ITEM_TORNADO_FUEGO,
+  ITEM_RAYO_ORBITAL,
+  ITEM_BOMBA_ANTIGRAVEDAD,
+  ITEM_GEISER_MAGMA,
+  ITEM_ESFERA_PLASMA,
+  ITEM_ENJAMBRE_COHETES,
+  ITEM_BATERIA_SUPERNOVA,
+];
+
+const ALL_PYRO_ITEMS = [
+  ...PHASE12_PYRO_ITEMS,
+  ...PHASE3_PYRO_ITEMS,
 ];
 
 const ALL_PYRO_ITEM_SET = new Set(ALL_PYRO_ITEMS);
@@ -118,6 +152,16 @@ const COOLDOWNS_MS = {
   [ITEM_TORITO_INFERNAL]: 25000,
   [ITEM_LLUVIA_COHETES]: 15000,
   [ITEM_BATERIA_APOCALIPSIS]: 150000,
+  [ITEM_BOMBA_SINGULARIDAD]: 12000,
+  [ITEM_COHETE_TORMENTA]: 10000,
+  [ITEM_BOMBA_SISMICA]: 5000,
+  [ITEM_TORNADO_FUEGO]: 20000,
+  [ITEM_RAYO_ORBITAL]: 25000,
+  [ITEM_BOMBA_ANTIGRAVEDAD]: 6000,
+  [ITEM_GEISER_MAGMA]: 5000,
+  [ITEM_ESFERA_PLASMA]: 4000,
+  [ITEM_ENJAMBRE_COHETES]: 7000,
+  [ITEM_BATERIA_SUPERNOVA]: 210000,
 };
 
 // === ESTADO EN MEMORIA ===
@@ -128,6 +172,10 @@ const activeC4 = new Map(); // entityId -> state
 const activeChaosCakes = new Map(); // entityId -> { entityId, startedAt, expiresAt }
 const activeInfernalToritos = new Map(); // entityId -> { entityId, startedAt }
 const activeAirstrikes = new Map(); // id -> { entityId, startedAt }
+const activeSingularities = new Map(); // id -> { entityId, startedAt, cancelled }
+const activeStorms = new Map(); // id -> { entityId, startedAt, cancelled }
+const activeTornadoes = new Map(); // id -> { entityId, startedAt, cancelled }
+const activeOrbitals = new Map(); // id -> { entityId, startedAt, cancelled }
 const playerCooldowns = new Map(); // `${playerId}:${itemId}` -> expiresAtMs
 const actionBarThrottle = new Map(); // playerId -> lastTick
 const useLocks = new Set();
@@ -422,6 +470,94 @@ function applySafeKnockback(entity, origin, horiz, vert) {
   } catch (e) {}
 }
 
+// === GUARDIA CENTRAL ANTI-TROLL PARA EFECTOS EXÓTICOS Y CANDADO DE RAYOS ===
+
+function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
+  if (!dim || !pos) return { allowed: false, reason: "invalid" };
+  const radius = Math.max(0, Number(opts.radius ?? 0));
+  const kind = opts.kind ?? "entity"; // "entity" | "terrain" | "lightning"
+
+  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, radius);
+  if (zoneCheck.blocked) {
+    return { allowed: false, reason: zoneCheck.reason };
+  }
+
+  if ((kind === "terrain" || kind === "lightning") && !isBlockBreakEnabled()) {
+    return { allowed: false, reason: "block_break_off" };
+  }
+  if (kind === "lightning" && !isPlayerDamageEnabled()) {
+    return { allowed: false, reason: "player_damage_off" };
+  }
+
+  if (target) {
+    if (!isValidEntity(target)) return { allowed: false, reason: "invalid_target" };
+    if (target.typeId === PROP_ENTITY_ID || target.typeId === "minecraft:armor_stand" || target.typeId === "minecraft:xp_orb") {
+      return { allowed: false, reason: "protected_prop" };
+    }
+    if (isTamedPet(target)) {
+      return { allowed: false, reason: "pet" };
+    }
+    const targetZone = isAreaBlockedByZoneOrSpawn(target.dimension.id, target.location, 0);
+    if (targetZone.blocked) {
+      return { allowed: false, reason: targetZone.reason };
+    }
+    if (target.typeId === "minecraft:player") {
+      try {
+        const gm = target.getGameMode();
+        if (gm === GameMode.Creative || gm === GameMode.Spectator) {
+          return { allowed: false, reason: "gamemode" };
+        }
+      } catch (e) {
+        return { allowed: false, reason: "gamemode" };
+      }
+      if (!isPlayerDamageEnabled()) {
+        return { allowed: false, reason: "player_damage_off" };
+      }
+      if (hasNewbieImmunity(target)) {
+        return { allowed: false, reason: "newbie" };
+      }
+      if (actor && isValidPlayer(actor) && actor.id !== target.id && hasNewbieImmunity(actor)) {
+        return { allowed: false, reason: "newbie_actor" };
+      }
+      if (opts.excludeActor && actor && target.id === actor.id) {
+        return { allowed: false, reason: "self" };
+      }
+    } else if (target.typeId === "minecraft:item" && !opts.allowItems) {
+      return { allowed: false, reason: "item" };
+    }
+  } else if (kind === "entity" && !isPlayerDamageEnabled() && !isBlockBreakEnabled()) {
+    return { allowed: false, reason: "toggles_off" };
+  }
+
+  return { allowed: true, reason: "wilderness" };
+}
+
+function spawnProtectedLightningBolt(dim, pos, actor = null) {
+  if (!dim || !pos) return false;
+  const guard = canApplyExoticEffect(dim, pos, actor, null, { radius: 2.5, kind: "lightning" });
+  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, 2.5);
+  const togglesOk = isBlockBreakEnabled() && isPlayerDamageEnabled();
+
+  for (let i = 0; i < 3; i++) {
+    spawnCombatParticle(dim, "fcx:pc_tesla_arc", { x: pos.x, y: pos.y + 0.5 + i * 1.4, z: pos.z }, [0.42, 0.96, 1.0]);
+  }
+  playCombatSound(dim, "fcx.pc.tesla_zap", pos, { volume: 1.0, pitch: 0.94 + Math.random() * 0.14, maxDistance: 92 });
+
+  if (!guard.allowed || zoneCheck.blocked || !togglesOk) {
+    if (zoneCheck.blocked && isValidPlayer(actor)) {
+      showBlockedActionBar(actor, "§cZona protegida: rayo neutralizado");
+    }
+    return false;
+  }
+
+  try {
+    dim.spawnEntity("minecraft:lightning_bolt", pos);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 // === PROTECCIÓN CONTRA DAÑO DE EXPLOSIONES COSMÉTICAS / CONTROLADAS ===
 try {
   const dmgBefore = world.beforeEvents.entityDamage || world.beforeEvents.entityHurt;
@@ -550,6 +686,22 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
   if (opts.cryoCount) {
     for (let i = 0; i < opts.cryoCount; i++) {
       spawnCombatParticle(dim, "fcx:pc_cryo_shards", { x: pos.x, y: pos.y + 0.45, z: pos.z }, [0.36, 0.92, 1.0]);
+    }
+  }
+  if (opts.teslaArcCount) {
+    for (let i = 0; i < opts.teslaArcCount; i++) {
+      spawnCombatParticle(dim, "fcx:pc_tesla_arc", { x: pos.x, y: pos.y + 0.45, z: pos.z }, [0.42, 0.95, 1.0]);
+    }
+  }
+  if (opts.plasmaOrbCount) {
+    const pRgb = opts.plasmaRgb || [0.52, 1.0, 0.32];
+    for (let i = 0; i < opts.plasmaOrbCount; i++) {
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: pos.x, y: pos.y + 0.45, z: pos.z }, pRgb);
+    }
+  }
+  if (opts.orbitalBeamCount) {
+    for (let i = 0; i < opts.orbitalBeamCount; i++) {
+      spawnCombatParticle(dim, "fcx:pc_orbital_beam", { x: pos.x, y: pos.y + 0.35 + i * 3.5, z: pos.z }, [0.75, 0.96, 1.0]);
     }
   }
   playCombatSound(dim, soundId, pos, { volume: opts.soundVolume ?? 1.0, pitch: soundPitch, maxDistance: 92 });
@@ -3014,7 +3166,1348 @@ function launchBateriaApocalipsis(player) {
   return true;
 }
 
-// === DISPATCHER DE USO DE LOS 22 ÍTEMS ===
+// =========================================================================
+// FASE 3: ARSENAL PROHIBIDO — 10 PIROTECNIAS EXÓTICAS DESTRUCTIVAS (v1.2.0)
+// =========================================================================
+
+// 23. Bomba de Singularidad (variant 16) — MAX 1 activa, levita 1.5b, 3.5s succionando en r=11, implosion r=4.5 dmg=18
+function launchBombaSingularidad(player) {
+  if (activeSingularities.size >= MAX_ACTIVE_SINGULARITIES) {
+    player.onScreenDisplay.setActionBar("§5Ya hay una Bomba de Singularidad activa en el servidor.");
+    return false;
+  }
+  const { origin, dir } = getLaunchOriginAndDir(player, 0.8);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, origin, 16, "fcx:mode_thrown", "fcx:state_lit", player.getRotation().y);
+  if (!ent) return false;
+
+  const sid = `sing_${nextSeqId++}`;
+  const state = { id: sid, entityId: ent.id, startedAt: Date.now(), cancelled: false };
+  activeSingularities.set(sid, state);
+
+  try {
+    ent.applyImpulse({ x: dir.x * 0.88, y: Math.max(-0.15, dir.y * 0.82 + 0.24), z: dir.z * 0.88 });
+  } catch (e) {}
+  playCombatSound(dim, "random.bow", origin, { volume: 0.9, pitch: 0.72 });
+
+  let phase = "flight";
+  let ticks = 0;
+  let vortexTicks = 0;
+  let corePos = { ...origin };
+
+  const iv = system.runInterval(() => {
+    ticks++;
+    if (state.cancelled || !isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeSingularities.delete(sid);
+      return;
+    }
+
+    if (phase === "flight") {
+      const pos = ent.location;
+      if (ticks % 2 === 0) {
+        spawnCombatParticle(dim, "fcx:pc_plasma_orb", pos, [0.78, 0.20, 0.98]);
+      }
+      if ((ticks >= 6 && ent.isOnGround) || ticks >= 24) {
+        phase = "vortex";
+        corePos = { x: pos.x, y: pos.y + 1.5, z: pos.z };
+        try {
+          ent.triggerEvent("fcx:mode_projectile");
+          ent.triggerEvent("fcx:state_alarm");
+          ent.teleport(corePos);
+        } catch (e) {}
+        playCombatSound(dim, "fcx.pc.void_implode", corePos, { volume: 0.95, pitch: 1.0, maxDistance: 96 });
+      }
+      return;
+    }
+
+    vortexTicks++;
+    const rem = Math.max(0.0, (70 - vortexTicks) / 20).toFixed(1);
+    try {
+      ent.nameTag = `§5§l✦ SINGULARIDAD §d${rem}s`;
+      ent.teleport(corePos);
+    } catch (e) {}
+
+    if (vortexTicks % 4 === 1) {
+      spawnCombatParticle(dim, "fcx:pc_void_vortex", corePos, [0.82, 0.18, 0.98]);
+    }
+
+    // Succionar cada 3 ticks hacia el nucleo a jugadores validos, mobs e items sueltos en radio 11
+    if (vortexTicks % 3 === 0) {
+      try {
+        const candidates = dim.getEntities({
+          location: corePos,
+          maxDistance: 11,
+          excludeTypes: ["minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+        });
+        for (const t of candidates) {
+          if (!isValidEntity(t)) continue;
+          const guard = canApplyExoticEffect(dim, corePos, player, t, { allowItems: true, excludeActor: false });
+          if (!guard.allowed) continue;
+          const dx = corePos.x - t.location.x;
+          const dy = corePos.y - t.location.y;
+          const dz = corePos.z - t.location.z;
+          const dist = Math.hypot(dx, dy, dz);
+          if (dist < 0.65 || dist > 11.2) continue;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const uz = dz / dist;
+          try {
+            if (t.typeId === "minecraft:player") {
+              applySafeKnockback(t, { x: t.location.x - ux, y: t.location.y, z: t.location.z - uz }, 0.48, Math.max(0.06, uy * 0.35 + 0.10));
+            } else {
+              t.applyImpulse({ x: ux * 0.42, y: uy * 0.34 + 0.08, z: uz * 0.42 });
+            }
+          } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    if (vortexTicks >= 70) { // 3.5s
+      system.clearRun(iv);
+      activeSingularities.delete(sid);
+      try { ent.remove(); } catch (e) {}
+      safeDestructiveExplosion(dim, corePos, {
+        radius: 4.5,
+        damage: 18,
+        causesFire: false,
+        knockback: 2.25,
+        knockbackY: 0.78,
+        attacker: player,
+        sound: "fcx.pc.void_implode",
+        soundPitch: 0.92,
+        flashCount: 2,
+        flashRgb: [0.85, 0.25, 1.0],
+        shockRingCount: 2,
+        shockRgb: [0.95, 0.28, 0.98],
+        sparkCount: 3,
+        smokeCount: 3,
+      });
+    }
+  }, 1);
+  return true;
+}
+
+// 24. Cohete Tormenta Tesla (variant 17) — MAX 1 activo, sube 12b, nube 6s, 5 descargas cada 22 ticks en r=9 con rayo protegido
+function launchCoheteTormenta(player) {
+  if (activeStorms.size >= MAX_ACTIVE_STORMS) {
+    player.onScreenDisplay.setActionBar("§bYa hay una Nube Tormenta Tesla activa en el servidor.");
+    return false;
+  }
+  const place = getPlacementPosInFront(player, 1.4);
+  const dim = player.dimension;
+  const startPos = { x: place.x, y: place.y + 0.3, z: place.z };
+  const ent = spawnPropEntity(dim, startPos, 17, "fcx:mode_projectile", "fcx:state_lit", place.yaw);
+  if (!ent) return false;
+
+  const stId = `storm_${nextSeqId++}`;
+  const state = { id: stId, entityId: ent.id, startedAt: Date.now(), cancelled: false };
+  activeStorms.set(stId, state);
+
+  playCombatSound(dim, "fcx.pc.rocket_whoosh", startPos, { volume: 0.95, pitch: 1.25 });
+
+  let riseStep = 0;
+  let stormTicks = 0;
+  let strikes = 0;
+  let phase = "rising";
+  const cloudPos = { x: startPos.x, y: startPos.y + 12.0, z: startPos.z };
+  let curPos = { ...startPos };
+
+  const iv = system.runInterval(() => {
+    if (state.cancelled || !isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeStorms.delete(stId);
+      return;
+    }
+
+    if (phase === "rising") {
+      riseStep++;
+      curPos = { x: startPos.x, y: startPos.y + Math.min(12.0, riseStep * 0.75), z: startPos.z };
+      try { ent.teleport(curPos); } catch (e) {}
+      spawnCombatParticle(dim, "fcx:pc_tesla_arc", curPos, [0.42, 0.96, 1.0]);
+      if (curPos.y >= cloudPos.y - 0.1 || riseStep >= 16) {
+        phase = "storm";
+        curPos = { ...cloudPos };
+        try { ent.triggerEvent("fcx:state_fire"); } catch (e) {}
+      }
+      return;
+    }
+
+    stormTicks++;
+    const rem = Math.max(0.0, (120 - stormTicks) / 20).toFixed(1);
+    try { ent.nameTag = `§b§l⚡ TORMENTA TESLA §f${rem}s`; } catch (e) {}
+
+    if (stormTicks % 4 === 1) {
+      spawnCombatParticle(dim, "fcx:pc_thick_smoke", {
+        x: cloudPos.x + (Math.random() - 0.5) * 3.5,
+        y: cloudPos.y + 0.4,
+        z: cloudPos.z + (Math.random() - 0.5) * 3.5,
+      }, [0.16, 0.22, 0.30]);
+      spawnCombatParticle(dim, "fcx:pc_tesla_arc", {
+        x: cloudPos.x + (Math.random() - 0.5) * 3.2,
+        y: cloudPos.y - 0.2,
+        z: cloudPos.z + (Math.random() - 0.5) * 3.2,
+      }, [0.45, 0.96, 1.0]);
+    }
+
+    // Cada 22 ticks (5 descargas: ticks 22, 44, 66, 88, 110)
+    if (strikes < 5 && stormTicks % 22 === 0) {
+      strikes++;
+      let strikePos = { x: cloudPos.x + (Math.random() - 0.5) * 6, y: startPos.y, z: cloudPos.z + (Math.random() - 0.5) * 6 };
+      let chosen = null;
+      try {
+        const top = dim.getTopmostBlock({ x: Math.floor(strikePos.x), z: Math.floor(strikePos.z) });
+        if (top) strikePos.y = top.y + 1.0;
+      } catch (e) {}
+
+      try {
+        const near = dim.getEntities({
+          location: { x: cloudPos.x, y: startPos.y + 2, z: cloudPos.z },
+          maxDistance: 12,
+          excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+        });
+        const valid = [];
+        for (const c of near) {
+          if (!isValidEntity(c)) continue;
+          if (Math.hypot(c.location.x - cloudPos.x, c.location.z - cloudPos.z) > 9.0) continue;
+          const g = canApplyExoticEffect(dim, c.location, player, c, { excludeActor: true });
+          if (g.allowed) valid.push(c);
+        }
+        if (valid.length > 0) {
+          chosen = valid[Math.floor(Math.random() * valid.length)];
+          strikePos = { ...chosen.location };
+        }
+      } catch (e) {}
+
+      // Arco vertical de chispas desde nube hasta objetivo
+      for (let k = 1; k <= 5; k++) {
+        const u = k / 5;
+        spawnCombatParticle(dim, "fcx:pc_tesla_arc", {
+          x: cloudPos.x + (strikePos.x - cloudPos.x) * u + (Math.random() - 0.5) * 0.4,
+          y: cloudPos.y + (strikePos.y - cloudPos.y) * u,
+          z: cloudPos.z + (strikePos.z - cloudPos.z) * u + (Math.random() - 0.5) * 0.4,
+        }, [0.42, 0.96, 1.0]);
+      }
+
+      spawnProtectedLightningBolt(dim, strikePos, player);
+      safeDestructiveExplosion(dim, strikePos, {
+        radius: 2.0,
+        damage: 10,
+        causesFire: false,
+        knockback: 1.05,
+        knockbackY: 0.48,
+        attacker: player,
+        sound: "fcx.pc.tesla_zap",
+        soundVolume: 0.75,
+        flashCount: 1,
+        flashRgb: [0.45, 0.96, 1.0],
+        teslaArcCount: 2,
+        smokeCount: 1,
+      });
+    }
+
+    if (stormTicks >= 120) { // 6.0s
+      system.clearRun(iv);
+      activeStorms.delete(stId);
+      try { ent.remove(); } catch (e) {}
+    }
+  }, 1);
+  return true;
+}
+
+// 25. Bomba Sísmica Tectónica (variant 18) — 3 fisuras tectonicas (0, +/-35 deg), 10b de largo, cada 3 ticks avanza 2b, se detiene en bedrock/claim
+function launchBombaSismica(player) {
+  if (activeProjectiles.size >= MAX_ACTIVE_COMBAT_PROJECTILES) {
+    player.onScreenDisplay.setActionBar("§eDemasiados proyectiles activos en el mundo.");
+    return false;
+  }
+  const { origin, dir } = getLaunchOriginAndDir(player, 0.75);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, origin, 18, "fcx:mode_thrown", "fcx:state_lit", player.getRotation().y);
+  if (!ent) return false;
+
+  const pid = `proj_${nextSeqId++}`;
+  activeProjectiles.set(pid, { entityId: ent.id, startedAt: Date.now() });
+  try {
+    ent.applyImpulse({ x: dir.x * 0.86, y: Math.max(-0.15, dir.y * 0.80 + 0.20), z: dir.z * 0.86 });
+  } catch (e) {}
+  playCombatSound(dim, "random.bow", origin, { volume: 0.9, pitch: 0.78 });
+
+  const baseYaw = Math.atan2(dir.z, dir.x);
+  let ticks = 0;
+
+  const triggerFissures = (impactPos) => {
+    playCombatSound(dim, "fcx.pc.seismic_quake", impactPos, { volume: 1.0, pitch: 0.95, maxDistance: 96 });
+    const branchOffsets = [0, (35 * Math.PI) / 180, (-35 * Math.PI) / 180];
+    const branches = branchOffsets.map((off) => ({
+      dx: Math.cos(baseYaw + off),
+      dz: Math.sin(baseYaw + off),
+      lastY: impactPos.y,
+      alive: true,
+    }));
+
+    let step = 0;
+    const fIv = system.runInterval(() => {
+      step++; // 1..5 -> 2, 4, 6, 8, 10 bloques
+      const dist = step * 2.0;
+      let anyAlive = false;
+
+      for (const br of branches) {
+        if (!br.alive) continue;
+        const bx = impactPos.x + br.dx * dist;
+        const bz = impactPos.z + br.dz * dist;
+        let by = br.lastY;
+        try {
+          const top = dim.getTopmostBlock({ x: Math.floor(bx), z: Math.floor(bz) });
+          if (top && Math.abs(top.y + 1.0 - br.lastY) <= 4.5) {
+            by = top.y + 1.0;
+          }
+        } catch (e) {}
+        br.lastY = by;
+
+        const fPos = { x: bx, y: by, z: bz };
+        if (isIndestructibleAt(dim, { x: bx, y: by - 1, z: bz }) || isIndestructibleAt(dim, fPos)) {
+          br.alive = false;
+          continue;
+        }
+        const guard = canApplyExoticEffect(dim, fPos, player, null, { radius: 1.8, kind: "entity" });
+        if (!guard.allowed) {
+          br.alive = false;
+          showBlockedActionBar(player, "§cZona protegida: fisura sísmica detenida");
+          continue;
+        }
+
+        const res = safeDestructiveExplosion(dim, fPos, {
+          radius: 1.8,
+          damage: 9,
+          causesFire: false,
+          knockback: 1.05,
+          knockbackY: 0.86,
+          attacker: player,
+          sound: "fcx.pc.seismic_quake",
+          soundVolume: 0.72,
+          soundPitch: 1.02 + step * 0.06,
+          flashCount: 1,
+          flashRgb: [1.0, 0.52, 0.14],
+          sparkCount: 2,
+          smokeCount: 2,
+        });
+        if (res.protected) {
+          br.alive = false;
+        } else {
+          anyAlive = true;
+        }
+      }
+
+      if (!anyAlive || step >= 5) {
+        system.clearRun(fIv);
+      }
+    }, 3);
+  };
+
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      return;
+    }
+    const pos = ent.location;
+    spawnCombatParticle(dim, "fcx:pc_shrapnel_spark", { x: pos.x, y: pos.y + 0.65, z: pos.z }, [1.0, 0.45, 0.12]);
+
+    if ((ticks >= 6 && ent.isOnGround) || ticks >= 56) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      try { ent.remove(); } catch (e) {}
+      triggerFissures(pos);
+    }
+  }, 2);
+  return true;
+}
+
+// 26. Tornado de Fuego 3D (variant 19) — MAX 1 activo, mecha 1.5s, 8s vortice 8b altura persiguiendo en r=15 sin invadir claims
+function launchTornadoFuego(player) {
+  if (activeTornadoes.size >= MAX_ACTIVE_TORNADOES) {
+    player.onScreenDisplay.setActionBar("§cYa hay un Tornado de Fuego activo en el servidor.");
+    return false;
+  }
+  const place = getPlacementPosInFront(player, 1.8);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, { x: place.x, y: place.y, z: place.z }, 19, "fcx:mode_static", "fcx:state_lit", place.yaw);
+  if (!ent) return false;
+
+  const torId = `tor_${nextSeqId++}`;
+  const state = { id: torId, entityId: ent.id, startedAt: Date.now(), cancelled: false };
+  activeTornadoes.set(torId, state);
+  playCombatSound(dim, "fcx.pc.barrel_fuse", place, { volume: 0.95, pitch: 1.05 });
+
+  let ticks = 0;
+  let bursts = 0;
+  const forward = player.getViewDirection();
+  let curPos = { x: place.x, y: place.y, z: place.z };
+  let moveDir = { x: forward.x, z: forward.z };
+
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (state.cancelled || !isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeTornadoes.delete(torId);
+      return;
+    }
+
+    if (ticks < 30) { // Mecha 1.5s
+      const rem = ((30 - ticks) / 20).toFixed(1);
+      try { ent.nameTag = `§6§l🌪 TORNADO EN ${rem}s`; } catch (e) {}
+      spawnCombatParticle(dim, "fcx:pc_fire_rain", { x: curPos.x, y: curPos.y + 0.85, z: curPos.z }, [1.0, 0.42, 0.10]);
+      return;
+    }
+
+    if (ticks === 30) {
+      try { ent.triggerEvent("fcx:state_fire"); } catch (e) {}
+      playCombatSound(dim, "fcx.pc.napalm_ignite", curPos, { volume: 1.0, pitch: 0.9, maxDistance: 96 });
+    }
+
+    const activeTicks = ticks - 30; // 0..160 (8.0s)
+    const remActive = Math.max(0.0, (160 - activeTicks) / 20).toFixed(1);
+    try { ent.nameTag = `§c§l🌪 TORNADO ÍGNEO §e${remActive}s`; } catch (e) {}
+
+    // Buscar objetivo valido mas cercano en radio 15
+    let best = null;
+    let bestDist = 15.5;
+    try {
+      const candidates = dim.getEntities({
+        location: curPos,
+        maxDistance: 15,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+      });
+      for (const c of candidates) {
+        if (!isValidEntity(c)) continue;
+        const g = canApplyExoticEffect(dim, c.location, player, c, { excludeActor: true });
+        if (!g.allowed) continue;
+        const d = Math.hypot(c.location.x - curPos.x, c.location.y - curPos.y, c.location.z - curPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = c;
+        }
+      }
+    } catch (e) {}
+
+    if (best) {
+      moveDir = { x: best.location.x - curPos.x, z: best.location.z - curPos.z };
+    }
+    const dLen = Math.max(0.05, Math.hypot(moveDir.x, moveDir.z));
+    const stepSpeed = best ? 0.34 : 0.22;
+    const candNext = {
+      x: curPos.x + (moveDir.x / dLen) * stepSpeed,
+      y: curPos.y,
+      z: curPos.z + (moveDir.z / dLen) * stepSpeed,
+    };
+    try {
+      const top = dim.getTopmostBlock({ x: Math.floor(candNext.x), z: Math.floor(candNext.z) });
+      if (top && Math.abs(top.y + 1.0 - curPos.y) <= 3.5) {
+        candNext.y = top.y + 1.0;
+      }
+    } catch (e) {}
+
+    // Bloquear avance hacia Spawn o claims protegidos
+    if (canApplyExoticEffect(dim, candNext, player, null, { radius: 2.2, kind: "entity" }).allowed) {
+      curPos = candNext;
+      try {
+        ent.teleport(curPos, { rotation: { x: 0, y: (ticks * 28) % 360 } });
+      } catch (e) {}
+    } else {
+      // Rebota en borde protegido en lugar de invadir
+      moveDir = { x: -moveDir.x, z: -moveDir.z };
+    }
+
+    // Anillos helicoidales de fuego de 8 bloques de altura
+    for (let h = 0; h <= 8; h += 2) {
+      const ang = ticks * 0.45 + h * 0.9;
+      const r = 0.65 + (h / 8) * 1.85;
+      const fxPos = { x: curPos.x + Math.cos(ang) * r, y: curPos.y + h, z: curPos.z + Math.sin(ang) * r };
+      spawnCombatParticle(dim, "fcx:pc_fire_rain", fxPos, [1.0, 0.38, 0.08]);
+      if (h === 2 || h === 6) {
+        spawnCombatParticle(dim, "fcx:pc_blast_flash", fxPos, [1.0, 0.56, 0.14]);
+      }
+    }
+
+    // Levantar en espiral y quemar enemigos < 3.5 bloques
+    try {
+      const nearEnemies = dim.getEntities({
+        location: { x: curPos.x, y: curPos.y + 2.0, z: curPos.z },
+        maxDistance: 4.5,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+      });
+      for (const e of nearEnemies) {
+        if (!isValidEntity(e)) continue;
+        if (Math.hypot(e.location.x - curPos.x, e.location.z - curPos.z) > 3.5) continue;
+        const g = canApplyExoticEffect(dim, curPos, player, e, { excludeActor: true });
+        if (!g.allowed) continue;
+        try {
+          const rx = e.location.x - curPos.x;
+          const rz = e.location.z - curPos.z;
+          const rLen = Math.max(0.2, Math.hypot(rx, rz));
+          // Tangencial + levantamiento en espiral
+          const tx = -rz / rLen;
+          const tz = rx / rLen;
+          applySafeKnockback(e, { x: e.location.x - tx, y: e.location.y, z: e.location.z - tz }, 0.52, 0.56);
+          e.setOnFire(4, true);
+        } catch (err) {}
+      }
+    } catch (e) {}
+
+    // 6 detonaciones incendiarias repartidas durante 8s
+    if (bursts < 6 && activeTicks >= (bursts + 1) * 25) {
+      bursts++;
+      playCombatSound(dim, "fcx.pc.napalm_ignite", curPos, { volume: 0.78, pitch: 1.05 + Math.random() * 0.2 });
+      safeDestructiveExplosion(dim, { x: curPos.x, y: curPos.y + 0.5, z: curPos.z }, {
+        radius: 1.8,
+        damage: 6,
+        causesFire: true,
+        fireDuration: 4,
+        knockback: 1.0,
+        knockbackY: 0.62,
+        attacker: player,
+        sound: "fcx.pc.napalm_ignite",
+        soundVolume: 0.8,
+        flashCount: 1,
+        fireRainCount: 3,
+      });
+    }
+
+    if (ticks >= 190) { // 1.5s + 8.0s
+      system.clearRun(iv);
+      activeTornadoes.delete(torId);
+      try { ent.remove(); } catch (e) {}
+    }
+  }, 2);
+  return true;
+}
+
+// 27. Rayo Orbital Solar (variant 20) — MAX 1 activo, aviso r=64, haz desde +45b por 3.0s, explosion r=5.2 dmg=20 + segunda 6 ticks despues 3b abajo r=3.6 dmg=12
+function launchRayoOrbital(player) {
+  if (activeOrbitals.size >= MAX_ACTIVE_ORBITALS) {
+    player.onScreenDisplay.setActionBar("§bYa hay un Rayo Orbital fijando objetivo en el servidor.");
+    return false;
+  }
+  const place = getPlacementPosInFront(player, 2.0);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, { x: place.x, y: place.y, z: place.z }, 20, "fcx:mode_static", "fcx:state_lit", place.yaw);
+  if (!ent) return false;
+
+  const orbId = `orb_${nextSeqId++}`;
+  const state = { id: orbId, entityId: ent.id, startedAt: Date.now(), cancelled: false };
+  activeOrbitals.set(orbId, state);
+
+  try {
+    const nearby = dim.getPlayers({ location: place, maxDistance: 64 });
+    for (const p of nearby) {
+      if (isValidPlayer(p)) p.sendMessage("§b§l☀ ¡RAYO ORBITAL FIJADO! §e¡Salgan de la zona!");
+    }
+  } catch (e) {}
+
+  playCombatSound(dim, "fcx.pc.orbital_charge", place, { volume: 1.0, pitch: 1.0, maxDistance: 104 });
+
+  let ticks = 0;
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (state.cancelled || !isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeOrbitals.delete(orbId);
+      return;
+    }
+    const base = ent.location;
+    const rem = Math.max(0.0, (60 - ticks) / 20).toFixed(1);
+    try { ent.nameTag = `§b§l☀ RAYO ORBITAL §e${rem}s`; } catch (e) {}
+
+    // Haz guia vertical desde +45 bloques hasta el suelo
+    if (ticks % 4 === 2) {
+      for (let h = 2; h <= 45; h += 9) {
+        spawnCombatParticle(dim, "fcx:pc_orbital_beam", { x: base.x, y: base.y + h, z: base.z }, [0.75, 0.96, 1.0]);
+      }
+      spawnCombatParticle(dim, "fcx:pc_shockwave_ring", { x: base.x, y: base.y + 0.35, z: base.z }, [0.45, 0.95, 1.0]);
+    }
+
+    if (ticks >= 60) { // 3.0s
+      system.clearRun(iv);
+      activeOrbitals.delete(orbId);
+      try { ent.remove(); } catch (e) {}
+
+      // Columna solar densa
+      for (let h = 0; h <= 40; h += 5) {
+        spawnCombatParticle(dim, "fcx:pc_orbital_beam", { x: base.x, y: base.y + h, z: base.z }, [1.0, 0.92, 0.45]);
+      }
+
+      safeDestructiveExplosion(dim, base, {
+        radius: 5.2,
+        damage: 20,
+        causesFire: true,
+        fireDuration: 5,
+        knockback: 2.0,
+        knockbackY: 0.85,
+        attacker: player,
+        sound: "fcx.pc.combat_nuke",
+        flashCount: 3,
+        flashRgb: [0.95, 0.98, 1.0],
+        shockRingCount: 2,
+        shockRgb: [0.55, 0.95, 1.0],
+        orbitalBeamCount: 4,
+        sparkCount: 3,
+        smokeCount: 3,
+      });
+
+      // Segunda explosion perforante 6 ticks despues 3 bloques mas abajo
+      system.runTimeout(() => {
+        const deepPos = { x: base.x, y: Math.max(-62, base.y - 3.0), z: base.z };
+        safeDestructiveExplosion(dim, deepPos, {
+          radius: 3.6,
+          damage: 12,
+          causesFire: true,
+          fireDuration: 4,
+          knockback: 1.4,
+          knockbackY: 0.55,
+          attacker: isValidPlayer(player) ? player : undefined,
+          sound: "fcx.pc.seismic_quake",
+          flashCount: 2,
+          flashRgb: [1.0, 0.85, 0.35],
+          orbitalBeamCount: 2,
+          smokeCount: 2,
+        });
+      }, 6);
+    }
+  }, 2);
+  return true;
+}
+
+// 28. Bomba Antigravedad (variant 21) — cupula esmeralda/cian r=6, levitation ~12b (55t amp 4), pulso seco 2.8s despues (r=2.2, dmg=6)
+function launchBombaAntigravedad(player) {
+  if (activeProjectiles.size >= MAX_ACTIVE_COMBAT_PROJECTILES) {
+    player.onScreenDisplay.setActionBar("§eDemasiados proyectiles activos en el mundo.");
+    return false;
+  }
+  const { origin, dir } = getLaunchOriginAndDir(player, 0.75);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, origin, 21, "fcx:mode_thrown", "fcx:state_lit", player.getRotation().y);
+  if (!ent) return false;
+
+  const pid = `proj_${nextSeqId++}`;
+  activeProjectiles.set(pid, { entityId: ent.id, startedAt: Date.now() });
+  try {
+    ent.applyImpulse({ x: dir.x * 0.98, y: Math.max(-0.15, dir.y * 0.90 + 0.24), z: dir.z * 0.98 });
+  } catch (e) {}
+  playCombatSound(dim, "random.bow", origin, { volume: 0.85, pitch: 1.28 });
+
+  let ticks = 0;
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      return;
+    }
+    const pos = ent.location;
+    spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: pos.x, y: pos.y + 0.45, z: pos.z }, [0.22, 0.95, 0.72]);
+
+    let hitEntity = false;
+    if (ticks >= 4) {
+      try {
+        const near = dim.getEntities({
+          location: pos,
+          maxDistance: 1.2,
+          excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID],
+        });
+        hitEntity = near.some((e) => e.id !== player.id);
+      } catch (e) {}
+    }
+
+    if ((ticks >= 6 && ent.isOnGround) || hitEntity || ticks >= 60) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      try { ent.remove(); } catch (e) {}
+
+      playCombatSound(dim, "fcx.pc.plasma_bounce", pos, { volume: 1.0, pitch: 0.85, maxDistance: 80 });
+      spawnCombatParticle(dim, "fcx:pc_shockwave_ring", { x: pos.x, y: pos.y + 0.35, z: pos.z }, [0.22, 0.95, 0.72]);
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: pos.x, y: pos.y + 0.8, z: pos.z }, [0.28, 0.98, 0.82]);
+
+      const zoneBlocked = isAreaBlockedByZoneOrSpawn(dim.id, pos, 6.0).blocked;
+      if (zoneBlocked) {
+        showBlockedActionBar(player, "§cZona protegida: explosión neutralizada");
+      } else {
+        try {
+          const targets = dim.getEntities({
+            location: pos,
+            maxDistance: 6.0,
+            excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+          });
+          for (const t of targets) {
+            const g = canApplyExoticEffect(dim, pos, player, t, { excludeActor: false });
+            if (!g.allowed) continue;
+            try {
+              t.addEffect("levitation", 55, { amplifier: 4, showParticles: true });
+            } catch (e) {}
+          }
+        } catch (e) {}
+      }
+
+      // 2.8s (56 ticks) despues: pulso seco con impulso descendente
+      system.runTimeout(() => {
+        safeDestructiveExplosion(dim, pos, {
+          radius: 2.2,
+          damage: 6,
+          damageRadius: 6.5,
+          causesFire: false,
+          knockback: 1.15,
+          knockbackY: -0.92,
+          attacker: isValidPlayer(player) ? player : undefined,
+          skipBlockExplosion: true,
+          sound: "fcx.pc.shockwave_boom",
+          shockRingCount: 2,
+          shockRgb: [0.22, 0.96, 0.72],
+          plasmaOrbCount: 2,
+          plasmaRgb: [0.22, 0.96, 0.72],
+          smokeCount: 0,
+        });
+      }, 56);
+    }
+  }, 2);
+  return true;
+}
+
+// 29. Géiser de Magma Volcánico (variant 22) — tiembla 2.2s, columna volcanica 14b (dmg 12), 6 bombas magma en r=4..11, convierte magma solo fuera de claims
+const MAGMA_CONVERTIBLE = new Set([
+  "minecraft:stone",
+  "minecraft:cobblestone",
+  "minecraft:dirt",
+  "minecraft:grass_block",
+  "minecraft:andesite",
+  "minecraft:deepslate",
+]);
+
+function placeSafeMagmaPatch(dim, center, actor) {
+  if (!canApplyExoticEffect(dim, center, actor, null, { radius: 2.0, kind: "terrain" }).allowed) return;
+  let placed = 0;
+  const offsets = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const [ox, oz] of offsets) {
+    if (placed >= 2) break;
+    const bx = Math.floor(center.x) + ox;
+    const bz = Math.floor(center.z) + oz;
+    const baseY = Math.floor(center.y);
+    for (let dy = 0; dy >= -2; dy--) {
+      const bPos = { x: bx, y: baseY + dy, z: bz };
+      if (!canApplyExoticEffect(dim, bPos, actor, null, { radius: 0, kind: "terrain" }).allowed) break;
+      try {
+        const blk = dim.getBlock(bPos);
+        if (blk && MAGMA_CONVERTIBLE.has(blk.typeId)) {
+          blk.setType("minecraft:magma");
+          placed++;
+          break;
+        }
+      } catch (e) {}
+    }
+  }
+}
+
+function launchGeiserMagma(player) {
+  const place = getPlacementPosInFront(player, 1.75);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, { x: place.x, y: place.y, z: place.z }, 22, "fcx:mode_static", "fcx:state_lit", place.yaw);
+  if (!ent) return false;
+
+  playCombatSound(dim, "fcx.pc.seismic_quake", place, { volume: 1.0, pitch: 0.92, maxDistance: 92 });
+
+  let ticks = 0;
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      return;
+    }
+    const base = ent.location;
+
+    if (ticks < 44) { // 2.2s temblando
+      const rem = ((44 - ticks) / 20).toFixed(1);
+      try { ent.nameTag = `§6§l🌋 GÉISER EN ${rem}s`; } catch (e) {}
+      spawnCombatParticle(dim, "fcx:pc_fire_rain", { x: base.x, y: base.y + 0.95, z: base.z }, [1.0, 0.42, 0.08]);
+      return;
+    }
+
+    system.clearRun(iv);
+    try { ent.remove(); } catch (e) {}
+
+    // Columna volcanica de 14 bloques
+    for (let h = 0; h <= 14; h += 2) {
+      spawnCombatParticle(dim, "fcx:pc_fire_rain", { x: base.x, y: base.y + h, z: base.z }, [1.0, 0.36, 0.06]);
+      if (h % 4 === 0) {
+        spawnCombatParticle(dim, "fcx:pc_blast_flash", { x: base.x, y: base.y + h, z: base.z }, [1.0, 0.56, 0.12]);
+      }
+    }
+
+    safeDestructiveExplosion(dim, base, {
+      radius: 2.6,
+      damage: 12,
+      damageRadius: 4.0,
+      causesFire: true,
+      fireDuration: 5,
+      knockback: 0.95,
+      knockbackY: 1.25,
+      attacker: player,
+      sound: "fcx.pc.napalm_ignite",
+      flashCount: 2,
+      fireRainCount: 4,
+      smokeCount: 2,
+    });
+
+    // Lanzamiento vertical extra a quien este sobre la columna (verificado)
+    try {
+      const colEntities = dim.getEntities({
+        location: { x: base.x, y: base.y + 6.0, z: base.z },
+        maxDistance: 7.5,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+      });
+      for (const t of colEntities) {
+        if (!isValidEntity(t)) continue;
+        if (Math.hypot(t.location.x - base.x, t.location.z - base.z) > 2.8) continue;
+        const g = canApplyExoticEffect(dim, base, player, t, { excludeActor: false });
+        if (!g.allowed) continue;
+        applySafeKnockback(t, base, 0.45, 1.35);
+      }
+    } catch (e) {}
+
+    // 1-2 bloques de magma centrales solo fuera de zonas protegidas
+    placeSafeMagmaPatch(dim, base, player);
+
+    // 6 bombas de magma parabolicas en radio 4..11 bloques
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const dist = 4 + Math.random() * 7;
+      const targetPos = { x: base.x + Math.cos(ang) * dist, y: base.y, z: base.z + Math.sin(ang) * dist };
+      try {
+        const top = dim.getTopmostBlock({ x: Math.floor(targetPos.x), z: Math.floor(targetPos.z) });
+        if (top) targetPos.y = top.y + 1.0;
+      } catch (e) {}
+      spawnArtilleryShell(dim, { x: base.x, y: base.y + 2.5, z: base.z }, targetPos, player, 2.2, 9, true, true, {
+        totalTicks: 22 + i * 2,
+        arcPeak: 8.5,
+        sound: "fcx.pc.napalm_ignite",
+      });
+    }
+  }, 2);
+  return true;
+}
+
+// 30. Esfera de Plasma Rebotante (variant 23) — 5 rebotes fisicos con eje invertido y aceleracion 1.08x cada rebote
+function launchEsferaPlasma(player) {
+  if (activeProjectiles.size >= MAX_ACTIVE_COMBAT_PROJECTILES) {
+    player.onScreenDisplay.setActionBar("§eDemasiados proyectiles activos en el mundo.");
+    return false;
+  }
+  const { origin, dir } = getLaunchOriginAndDir(player, 0.95);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, origin, 23, "fcx:mode_projectile", "fcx:state_lit", player.getRotation().y);
+  if (!ent) return false;
+
+  const pid = `proj_${nextSeqId++}`;
+  activeProjectiles.set(pid, { entityId: ent.id, startedAt: Date.now() });
+  playCombatSound(dim, "fcx.pc.plasma_bounce", origin, { volume: 0.95, pitch: 0.9 });
+
+  let pos = { ...origin };
+  let vel = { x: dir.x * 0.95, y: dir.y * 0.95, z: dir.z * 0.95 };
+  let bounces = 0;
+  let ticks = 0;
+  let cooldownBounceTick = -10;
+
+  const iv = system.runInterval(() => {
+    ticks++;
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      return;
+    }
+
+    // Impacto directo contra entidad
+    if (ticks >= 4) {
+      try {
+        const near = dim.getEntities({
+          location: pos,
+          maxDistance: 1.25,
+          excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID],
+        });
+        if (near.some((e) => e.id !== player.id)) {
+          system.clearRun(iv);
+          activeProjectiles.delete(pid);
+          try { ent.remove(); } catch (err) {}
+          safeDestructiveExplosion(dim, pos, {
+            radius: 3.8,
+            damage: 15,
+            causesFire: false,
+            knockback: 1.5,
+            knockbackY: 0.62,
+            attacker: player,
+            sound: "fcx.pc.tesla_zap",
+            flashCount: 2,
+            flashRgb: [0.62, 1.0, 0.35],
+            teslaArcCount: 3,
+            plasmaOrbCount: 3,
+            shockRingCount: 2,
+            shockRgb: [0.96, 0.28, 0.92],
+          });
+          return;
+        }
+      } catch (e) {}
+    }
+
+    // Avance fisico con deteccion por eje (X, Y, Z)
+    let hitWall = false;
+    const nxPos = { x: pos.x + vel.x, y: pos.y, z: pos.z };
+    if (isSolidAt(dim, nxPos)) {
+      vel.x = -vel.x;
+      hitWall = true;
+    } else {
+      pos.x = nxPos.x;
+    }
+
+    const nyPos = { x: pos.x, y: pos.y + vel.y, z: pos.z };
+    if (isSolidAt(dim, nyPos) || pos.y + vel.y < -62) {
+      vel.y = -vel.y;
+      hitWall = true;
+    } else {
+      pos.y = nyPos.y;
+    }
+
+    const nzPos = { x: pos.x, y: pos.y, z: pos.z + vel.z };
+    if (isSolidAt(dim, nzPos)) {
+      vel.z = -vel.z;
+      hitWall = true;
+    } else {
+      pos.z = nzPos.z;
+    }
+
+    if (hitWall && ticks - cooldownBounceTick >= 2) {
+      cooldownBounceTick = ticks;
+      bounces++;
+      vel.x *= 1.08;
+      vel.y *= 1.08;
+      vel.z *= 1.08;
+
+      if (bounces < 5) {
+        safeDestructiveExplosion(dim, pos, {
+          radius: 2.2,
+          damage: 8,
+          causesFire: false,
+          knockback: 1.05,
+          knockbackY: 0.45,
+          attacker: player,
+          sound: "fcx.pc.plasma_bounce",
+          soundPitch: 0.92 + bounces * 0.14,
+          flashCount: 1,
+          flashRgb: [0.52, 1.0, 0.32],
+          plasmaOrbCount: 2,
+          plasmaRgb: [0.95, 0.28, 0.92],
+        });
+      } else {
+        // 5.o rebote sobrecargado
+        system.clearRun(iv);
+        activeProjectiles.delete(pid);
+        try { ent.remove(); } catch (e) {}
+        safeDestructiveExplosion(dim, pos, {
+          radius: 3.8,
+          damage: 15,
+          causesFire: false,
+          knockback: 1.65,
+          knockbackY: 0.68,
+          attacker: player,
+          sound: "fcx.pc.plasma_bounce",
+          soundPitch: 1.45,
+          flashCount: 2,
+          flashRgb: [0.58, 1.0, 0.35],
+          teslaArcCount: 3,
+          plasmaOrbCount: 3,
+          shockRingCount: 2,
+          shockRgb: [0.96, 0.28, 0.92],
+        });
+        return;
+      }
+    }
+
+    if (ticks >= 140) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      try { ent.remove(); } catch (e) {}
+      safeDestructiveExplosion(dim, pos, {
+        radius: 3.8,
+        damage: 15,
+        causesFire: false,
+        knockback: 1.5,
+        knockbackY: 0.62,
+        attacker: player,
+        sound: "fcx.pc.tesla_zap",
+        flashCount: 2,
+        teslaArcCount: 3,
+        plasmaOrbCount: 3,
+        shockRingCount: 2,
+        shockRgb: [0.96, 0.28, 0.92],
+      });
+      return;
+    }
+
+    try { ent.teleport(pos); } catch (e) {}
+    spawnCombatParticle(dim, "fcx:pc_plasma_orb", pos, [0.52, 1.0, 0.32]);
+  }, 1);
+  return true;
+}
+
+// 31. Enjambre de Cohetes (variant 24) — sube 12b, frena 0.4s, swarm_whine, se divide en 8 micro-misiles a entidades en r=18 o espiral
+function launchSwarmMicroMissile(dim, startPos, targetEntity, fallbackPos, attacker, delayTicks = 0) {
+  const start = () => {
+    let cur = { ...startPos };
+    const totalTicks = 24;
+    let step = 0;
+    const curveSide = (Math.random() - 0.5) * 3.0;
+    const iv = system.runInterval(() => {
+      step++;
+      const dest = (targetEntity && isValidEntity(targetEntity)) ? targetEntity.location : fallbackPos;
+      const u = step / totalTicks;
+      const next = {
+        x: startPos.x + (dest.x - startPos.x) * u + Math.sin(u * Math.PI) * curveSide,
+        y: startPos.y + (dest.y - startPos.y) * u + Math.sin(u * Math.PI) * 2.2,
+        z: startPos.z + (dest.z - startPos.z) * u - Math.sin(u * Math.PI) * curveSide,
+      };
+      cur = next;
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", cur, [1.0, 0.86, 0.16]);
+      if (step % 2 === 0) {
+        spawnCombatParticle(dim, "fcx:pc_shrapnel_spark", cur, [1.0, 0.42, 0.12]);
+      }
+
+      if (step >= 5 && (isSolidAt(dim, cur) || step >= totalTicks)) {
+        system.clearRun(iv);
+        safeDestructiveExplosion(dim, cur, {
+          radius: 2.0,
+          damage: 9,
+          causesFire: false,
+          knockback: 1.05,
+          knockbackY: 0.45,
+          attacker,
+          sound: "fcx.pc.shrapnel_blast",
+          soundPitch: 1.15 + Math.random() * 0.25,
+          flashCount: 1,
+          flashRgb: [1.0, 0.84, 0.18],
+          plasmaOrbCount: 1,
+          plasmaRgb: [1.0, 0.84, 0.18],
+          sparkCount: 2,
+        });
+      }
+    }, 1);
+  };
+  if (delayTicks > 0) system.runTimeout(start, delayTicks);
+  else start();
+}
+
+function launchEnjambreCohetes(player) {
+  if (activeProjectiles.size >= MAX_ACTIVE_COMBAT_PROJECTILES) {
+    player.onScreenDisplay.setActionBar("§eDemasiados proyectiles activos en el mundo.");
+    return false;
+  }
+  const place = getPlacementPosInFront(player, 1.35);
+  const dim = player.dimension;
+  const startPos = { x: place.x, y: place.y + 0.3, z: place.z };
+  const ent = spawnPropEntity(dim, startPos, 24, "fcx:mode_projectile", "fcx:state_lit", place.yaw);
+  if (!ent) return false;
+
+  const pid = `proj_${nextSeqId++}`;
+  activeProjectiles.set(pid, { entityId: ent.id, startedAt: Date.now() });
+  playCombatSound(dim, "fcx.pc.rocket_whoosh", startPos, { volume: 0.95, pitch: 1.18 });
+
+  let step = 0;
+  let phase = "rising";
+  let hoverTicks = 0;
+  let apexPos = { x: startPos.x, y: startPos.y + 12.0, z: startPos.z };
+
+  const iv = system.runInterval(() => {
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeProjectiles.delete(pid);
+      return;
+    }
+
+    if (phase === "rising") {
+      step++;
+      const cur = { x: startPos.x, y: startPos.y + Math.min(12.0, step * 0.85), z: startPos.z };
+      try { ent.teleport(cur); } catch (e) {}
+      spawnCombatParticle(dim, "fcx:pc_thick_smoke", cur, [0.35, 0.35, 0.38]);
+      spawnCombatParticle(dim, "fcx:pc_shrapnel_spark", cur, [1.0, 0.86, 0.18]);
+      if (cur.y >= apexPos.y - 0.1 || step >= 15) {
+        apexPos = { ...cur };
+        phase = "hover";
+        playCombatSound(dim, "fcx.pc.swarm_whine", apexPos, { volume: 1.0, pitch: 1.0, maxDistance: 90 });
+      }
+      return;
+    }
+
+    hoverTicks++;
+    if (hoverTicks < 8) { // Frena 0.4s
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", apexPos, [1.0, 0.86, 0.18]);
+      return;
+    }
+
+    system.clearRun(iv);
+    activeProjectiles.delete(pid);
+    try { ent.remove(); } catch (e) {}
+
+    // Elegir hasta 8 entidades distintas validas en radio 18
+    const targets = [];
+    try {
+      const candidates = dim.getEntities({
+        location: { x: apexPos.x, y: startPos.y + 1.0, z: apexPos.z },
+        maxDistance: 18,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+      });
+      for (const c of candidates) {
+        if (!isValidEntity(c) || c.id === player.id) continue;
+        const g = canApplyExoticEffect(dim, c.location, player, c, { excludeActor: true });
+        if (g.allowed) {
+          targets.push(c);
+          if (targets.length >= 8) break;
+        }
+      }
+    } catch (e) {}
+
+    for (let i = 0; i < 8; i++) {
+      const tgt = i < targets.length ? targets[i] : null;
+      const ang = (i / 8) * Math.PI * 2;
+      const dist = 4.0 + (i % 4) * 3.0;
+      const fb = { x: startPos.x + Math.cos(ang) * dist, y: startPos.y, z: startPos.z + Math.sin(ang) * dist };
+      try {
+        const top = dim.getTopmostBlock({ x: Math.floor(fb.x), z: Math.floor(fb.z) });
+        if (top) fb.y = top.y + 1.0;
+      } catch (e) {}
+      launchSwarmMicroMissile(dim, apexPos, tgt, fb, player, i * 2);
+    }
+  }, 1);
+  return true;
+}
+
+// 32. Batería Supernova · 300 Tiros Exóticos (variant 25) — comparte MAX_ACTIVE_CHAOS_CAKES = 1, anuncio r=112, mecha 4.5s, 60s en 5 actos exactos = 300 tiros
+function launchBateriaSupernova(player) {
+  if (activeChaosCakes.size >= MAX_ACTIVE_CHAOS_CAKES) {
+    player.onScreenDisplay.setActionBar("§dYa hay una Súper Batería activa en el servidor.");
+    return false;
+  }
+  const place = getPlacementPosInFront(player, 2.4);
+  const dim = player.dimension;
+  const ent = spawnPropEntity(dim, { x: place.x, y: place.y, z: place.z }, 25, "fcx:mode_static", "fcx:state_lit", player.getRotation().y);
+  if (!ent) return false;
+
+  activeChaosCakes.set(ent.id, { entityId: ent.id, startedAt: Date.now(), expiresAt: Date.now() + 95000 });
+
+  // Anuncio en radio 112 bloques
+  try {
+    const nearby = dim.getPlayers({ location: place, maxDistance: 112 });
+    for (const p of nearby) {
+      if (isValidPlayer(p)) p.sendMessage("§d§l✦ ¡BATERÍA SUPERNOVA (300 TIROS EXÓTICOS) ACTIVADA! §5¡EVACUEN EL ÁREA!");
+    }
+  } catch (e) {}
+
+  playCombatSound(dim, "fcx.pc.barrel_fuse", place, { volume: 1.0, pitch: 0.7, maxDistance: 104 });
+
+  let ticks = 0;
+  let shotsFired = 0; // 297 tiros + 3 mega-explosiones = 300 tiros exactos
+  let vortexSpawned = false;
+  let megaCount = 0;
+
+  const iv = system.runInterval(() => {
+    ticks += 2;
+    if (!isValidEntity(ent)) {
+      system.clearRun(iv);
+      activeChaosCakes.delete(ent.id);
+      return;
+    }
+    const base = ent.location;
+
+    // Mecha 4.5s (90 ticks)
+    if (ticks < 90) {
+      const rem = ((90 - ticks) / 20).toFixed(1);
+      try { ent.nameTag = `§d§l✦ SUPERNOVA §f[0/300] • Mecha ${rem}s`; } catch (e) {}
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: base.x - 0.9, y: base.y + 1.35, z: base.z }, [0.35, 0.95, 1.0]);
+      spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: base.x + 0.9, y: base.y + 1.35, z: base.z }, [0.98, 0.28, 0.92]);
+      return;
+    }
+
+    if (ticks === 90) {
+      try { ent.triggerEvent("fcx:state_fire"); } catch (e) {}
+      playCombatSound(dim, "fcx.pc.orbital_charge", base, { volume: 1.0, pitch: 1.05, maxDistance: 104 });
+    }
+
+    const fireTicks = ticks - 90; // 0..1200 (60s)
+
+    // 297 tiros secuenciales cada 4 ticks (fireTicks 0..1184) + 3 Mega-Explosiones Orbitales = 300 exactos
+    if (shotsFired < 297 && fireTicks % 4 === 0) {
+      shotsFired++;
+      const actRoman =
+        shotsFired <= 65 ? "Acto I" :
+        shotsFired <= 125 ? "Acto II" :
+        shotsFired <= 180 ? "Acto III" :
+        shotsFired <= 240 ? "Acto IV" : "Acto V";
+      try { ent.nameTag = `§d§l✦ SUPERNOVA §f[${shotsFired}/300] • ${actRoman}`; } catch (e) {}
+
+      const ang = Math.random() * Math.PI * 2;
+      const dist = shotsFired <= 125 ? (8 + Math.random() * 12) : (7 + Math.random() * 17);
+      const targetPos = { x: base.x + Math.cos(ang) * dist, y: base.y, z: base.z + Math.sin(ang) * dist };
+      try {
+        const top = dim.getTopmostBlock({ x: Math.floor(targetPos.x), z: Math.floor(targetPos.z) });
+        if (top) targetPos.y = top.y + 1.0;
+      } catch (e) {}
+
+      if (shotsFired <= 65) {
+        // Acto I (65 tiros): rafagas de plasma neon y micro-enjambres en abanico
+        const rgb = shotsFired % 2 === 0 ? [0.52, 1.0, 0.32] : [0.96, 0.28, 0.92];
+        if (shotsFired % 4 === 1) {
+          playCombatSound(dim, "fcx.pc.swarm_whine", base, { volume: 0.78, pitch: 1.05 + Math.random() * 0.2, maxDistance: 96 });
+        }
+        spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: base.x, y: base.y + 1.4, z: base.z }, rgb);
+        spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.35, z: base.z }, targetPos, player, 1.8, 7, false, false, {
+          totalTicks: 20,
+          sound: "fcx.pc.plasma_bounce",
+          sparkRgb: rgb,
+        });
+      } else if (shotsFired <= 125) {
+        // Acto II (60 tiros): tormenta electrica en anillo (arcos + rayos seguros en r=8..20)
+        spawnCombatParticle(dim, "fcx:pc_tesla_arc", { x: base.x, y: base.y + 1.5, z: base.z }, [0.42, 0.96, 1.0]);
+        if ((shotsFired - 65) % 10 === 1) {
+          spawnProtectedLightningBolt(dim, targetPos, player);
+        }
+        spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.4, z: base.z }, targetPos, player, 2.0, 8, false, false, {
+          totalTicks: 18,
+          sound: "fcx.pc.tesla_zap",
+          sparkRgb: [0.42, 0.96, 1.0],
+        });
+      } else if (shotsFired <= 180) {
+        // Acto III (55 tiros): pulsos antigravedad + detonaciones aereas multicolor
+        const colors = [[0.24, 0.96, 0.72], [0.96, 0.28, 0.92], [0.38, 0.92, 1.0], [1.0, 0.84, 0.22]];
+        const cRgb = colors[shotsFired % colors.length];
+        if ((shotsFired - 125) % 11 === 1) {
+          playCombatSound(dim, "fcx.pc.shockwave_boom", base, { volume: 0.85, pitch: 1.15, maxDistance: 96 });
+          try {
+            const near = dim.getEntities({
+              location: base,
+              maxDistance: 12,
+              excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+            });
+            for (const t of near) {
+              const g = canApplyExoticEffect(dim, base, player, t, { excludeActor: true });
+              if (g.allowed) t.addEffect("levitation", 30, { amplifier: 3, showParticles: true });
+            }
+          } catch (e) {}
+        }
+        spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.4, z: base.z }, { ...targetPos, y: targetPos.y + 3.5 }, player, 2.1, 8, false, false, {
+          totalTicks: 20,
+          shockRingCount: 1,
+          shockRgb: cRgb,
+          sparkRgb: cRgb,
+          sound: "fcx.pc.shockwave_boom",
+        });
+      } else if (shotsFired <= 240) {
+        // Acto IV (60 tiros): geiseres de magma y olas sismicas alrededor
+        if ((shotsFired - 180) % 8 === 1) {
+          playCombatSound(dim, "fcx.pc.seismic_quake", base, { volume: 0.85, pitch: 1.0, maxDistance: 96 });
+        }
+        spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.4, z: base.z }, targetPos, player, 2.3, 10, true, true, {
+          totalTicks: 22,
+          knockback: 1.45,
+          knockbackY: 0.82,
+          sound: "fcx.pc.napalm_ignite",
+        });
+      } else {
+        // Acto V (57 tiros previos + 3 mega-explosiones): lluvia intensa mientras carga singularidad aerea
+        spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.4, z: base.z }, targetPos, player, 2.2, 9, true, true, {
+          totalTicks: 20,
+          sound: "fcx.pc.plasma_bounce",
+          sparkRgb: [0.92, 0.35, 1.0],
+        });
+      }
+    }
+
+    // Singularidad aerea de 2.5s al cierre del Acto V (fireTicks ~1130..1180)
+    if (shotsFired >= 285 && !vortexSpawned) {
+      vortexSpawned = true;
+      const vCenter = { x: base.x, y: base.y + 5.0, z: base.z };
+      playCombatSound(dim, "fcx.pc.void_implode", vCenter, { volume: 1.0, pitch: 0.95, maxDistance: 104 });
+      let vt = 0;
+      const vIv = system.runInterval(() => {
+        vt += 2;
+        if (!isValidEntity(ent) || !activeChaosCakes.has(ent.id)) {
+          system.clearRun(vIv);
+          return;
+        }
+        if (vt % 4 === 2) {
+          spawnCombatParticle(dim, "fcx:pc_void_vortex", vCenter, [0.88, 0.24, 1.0]);
+          spawnCombatParticle(dim, "fcx:pc_orbital_beam", vCenter, [0.75, 0.96, 1.0]);
+        }
+        try {
+          const targets = dim.getEntities({
+            location: vCenter,
+            maxDistance: 12,
+            excludeTypes: ["minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
+          });
+          for (const t of targets) {
+            const g = canApplyExoticEffect(dim, vCenter, player, t, { allowItems: true, excludeActor: true });
+            if (!g.allowed) continue;
+            const dx = vCenter.x - t.location.x;
+            const dy = vCenter.y - t.location.y;
+            const dz = vCenter.z - t.location.z;
+            const d = Math.max(0.4, Math.hypot(dx, dy, dz));
+            if (t.typeId === "minecraft:player") {
+              applySafeKnockback(t, { x: t.location.x - dx / d, y: t.location.y, z: t.location.z - dz / d }, 0.35, 0.14);
+            } else {
+              try { t.applyImpulse({ x: (dx / d) * 0.32, y: (dy / d) * 0.25 + 0.06, z: (dz / d) * 0.32 }); } catch (e) {}
+            }
+          }
+        } catch (e) {}
+        if (vt >= 50) system.clearRun(vIv);
+      }, 2);
+    }
+
+    // Gran Final: Supernova Orbital — 3 mega-explosiones escalonadas (tiros 298, 299, 300)
+    if (shotsFired >= 297 && megaCount < 3 && fireTicks >= 1190 + megaCount * 8) {
+      megaCount++;
+      const totalNum = 297 + megaCount;
+      try { ent.nameTag = `§d§l✦ SUPERNOVA ORBITAL §f[${totalNum}/300] • Acto V`; } catch (e) {}
+
+      const fAng = (megaCount / 3) * Math.PI * 2;
+      const fPos = { x: base.x + Math.cos(fAng) * 9.0, y: base.y + 1.0, z: base.z + Math.sin(fAng) * 9.0 };
+      if (megaCount === 1) {
+        playCombatSound(dim, "fcx.pc.orbital_charge", base, { volume: 1.0, pitch: 0.9, maxDistance: 112 });
+      }
+      for (let h = 0; h <= 36; h += 6) {
+        spawnCombatParticle(dim, "fcx:pc_orbital_beam", { x: fPos.x, y: fPos.y + h, z: fPos.z }, [0.95, 0.72, 1.0]);
+      }
+      safeDestructiveExplosion(dim, fPos, {
+        radius: 5.5,
+        damage: 20,
+        causesFire: true,
+        fireDuration: 5,
+        knockback: 2.2,
+        knockbackY: 0.9,
+        attacker: player,
+        sound: megaCount === 3 ? "fcx.pc.void_implode" : "fcx.pc.combat_nuke",
+        flashCount: 3,
+        flashRgb: [0.92, 0.55, 1.0],
+        orbitalBeamCount: 3,
+        shockRingCount: 2,
+        shockRgb: [0.65, 0.96, 1.0],
+        smokeCount: 3,
+      });
+    }
+
+    if (megaCount >= 3 && fireTicks >= 1220) {
+      system.clearRun(iv);
+      activeChaosCakes.delete(ent.id);
+      try { ent.remove(); } catch (e) {}
+    }
+  }, 2);
+  return true;
+}
+
+// === DISPATCHER DE USO DE LOS 32 ÍTEMS ===
 
 const CONSUMABLE_THROW_ITEMS = new Set([
   ITEM_CARA_DIABLO,
@@ -3036,6 +4529,16 @@ const CONSUMABLE_THROW_ITEMS = new Set([
   ITEM_TORITO_INFERNAL,
   ITEM_LLUVIA_COHETES,
   ITEM_BATERIA_APOCALIPSIS,
+  ITEM_BOMBA_SINGULARIDAD,
+  ITEM_COHETE_TORMENTA,
+  ITEM_BOMBA_SISMICA,
+  ITEM_TORNADO_FUEGO,
+  ITEM_RAYO_ORBITAL,
+  ITEM_BOMBA_ANTIGRAVEDAD,
+  ITEM_GEISER_MAGMA,
+  ITEM_ESFERA_PLASMA,
+  ITEM_ENJAMBRE_COHETES,
+  ITEM_BATERIA_SUPERNOVA,
 ]);
 
 function handlePyroItemUse(player, item) {
@@ -3079,6 +4582,16 @@ function handlePyroItemUse(player, item) {
     else if (id === ITEM_TORITO_INFERNAL) ok = launchToritoInfernal(player);
     else if (id === ITEM_LLUVIA_COHETES) ok = launchLluviaCohetes(player);
     else if (id === ITEM_BATERIA_APOCALIPSIS) ok = launchBateriaApocalipsis(player);
+    else if (id === ITEM_BOMBA_SINGULARIDAD) ok = launchBombaSingularidad(player);
+    else if (id === ITEM_COHETE_TORMENTA) ok = launchCoheteTormenta(player);
+    else if (id === ITEM_BOMBA_SISMICA) ok = launchBombaSismica(player);
+    else if (id === ITEM_TORNADO_FUEGO) ok = launchTornadoFuego(player);
+    else if (id === ITEM_RAYO_ORBITAL) ok = launchRayoOrbital(player);
+    else if (id === ITEM_BOMBA_ANTIGRAVEDAD) ok = launchBombaAntigravedad(player);
+    else if (id === ITEM_GEISER_MAGMA) ok = launchGeiserMagma(player);
+    else if (id === ITEM_ESFERA_PLASMA) ok = launchEsferaPlasma(player);
+    else if (id === ITEM_ENJAMBRE_COHETES) ok = launchEnjambreCohetes(player);
+    else if (id === ITEM_BATERIA_SUPERNOVA) ok = launchBateriaSupernova(player);
 
     if (!ok) {
       if (consumeTx) consumeTx.rollback();
@@ -3310,13 +4823,61 @@ system.runInterval(() => {
     for (const [cid, st] of activeChaosCakes.entries()) {
       try {
         const e = world.getEntity(st.entityId);
-        const expAt = st.expiresAt ?? (st.startedAt + 90000);
+        const expAt = st.expiresAt ?? (st.startedAt + 95000);
         if (!isValidEntity(e) || now > expAt) {
           if (isValidEntity(e)) e.remove();
           activeChaosCakes.delete(cid);
         }
       } catch (e) {
         activeChaosCakes.delete(cid);
+      }
+    }
+    for (const [sid, st] of activeSingularities.entries()) {
+      try {
+        const e = world.getEntity(st.entityId);
+        if (!isValidEntity(e) || now - st.startedAt > 20000) {
+          st.cancelled = true;
+          if (isValidEntity(e)) e.remove();
+          activeSingularities.delete(sid);
+        }
+      } catch (e) {
+        activeSingularities.delete(sid);
+      }
+    }
+    for (const [sid, st] of activeStorms.entries()) {
+      try {
+        const e = world.getEntity(st.entityId);
+        if (!isValidEntity(e) || now - st.startedAt > 25000) {
+          st.cancelled = true;
+          if (isValidEntity(e)) e.remove();
+          activeStorms.delete(sid);
+        }
+      } catch (e) {
+        activeStorms.delete(sid);
+      }
+    }
+    for (const [tid, st] of activeTornadoes.entries()) {
+      try {
+        const e = world.getEntity(st.entityId);
+        if (!isValidEntity(e) || now - st.startedAt > 25000) {
+          st.cancelled = true;
+          if (isValidEntity(e)) e.remove();
+          activeTornadoes.delete(tid);
+        }
+      } catch (e) {
+        activeTornadoes.delete(tid);
+      }
+    }
+    for (const [oid, st] of activeOrbitals.entries()) {
+      try {
+        const e = world.getEntity(st.entityId);
+        if (!isValidEntity(e) || now - st.startedAt > 20000) {
+          st.cancelled = true;
+          if (isValidEntity(e)) e.remove();
+          activeOrbitals.delete(oid);
+        }
+      } catch (e) {
+        activeOrbitals.delete(oid);
       }
     }
   }
@@ -3335,7 +4896,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
 
 // === PANEL DE CONTROL ADMIN (/s:caos) ===
 
-function giveCompleteKit(player) {
+function giveKitPhase12(player) {
   const inv = player.getComponent("minecraft:inventory")?.container;
   if (!inv) return;
   let dropped = false;
@@ -3346,7 +4907,7 @@ function giveCompleteKit(player) {
     ITEM_DETONADOR_REMOTO,
     ITEM_BATERIA_APOCALIPSIS,
   ]);
-  for (const id of ALL_PYRO_ITEMS) {
+  for (const id of PHASE12_PYRO_ITEMS) {
     const qty = singleQtyItems.has(id) ? 1 : (id === ITEM_TORITO_INFERNAL ? 2 : 4);
     const leftover = inv.addItem(new ItemStack(id, qty));
     if (leftover) {
@@ -3354,16 +4915,30 @@ function giveCompleteKit(player) {
       dropped = true;
     }
   }
-  // Munición de prueba para Bazuca y Trabuco
   const gunLeft = inv.addItem(new ItemStack("minecraft:gunpowder", 32));
   if (gunLeft) player.dimension.spawnItem(gunLeft, player.location);
   const papLeft = inv.addItem(new ItemStack("minecraft:paper", 16));
   if (papLeft) player.dimension.spawnItem(papLeft, player.location);
 
-  player.sendMessage(`${PREFIX} §a¡Kit Completo de Pirotecnia Clandestina (22 Ítems + pólvora/papel) entregado!${dropped ? " §e(Excedente al suelo)" : ""}`);
+  player.sendMessage(`${PREFIX} §a¡Kit Fase 1–2 (22 Ítems + pólvora/papel) entregado!${dropped ? " §e(Excedente al suelo)" : ""}`);
 }
 
-function disarmNearbyMinesAndBarrels(player, radius = 32) {
+function giveKitPhase3(player) {
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return;
+  let dropped = false;
+  for (const id of PHASE3_PYRO_ITEMS) {
+    const qty = id === ITEM_BATERIA_SUPERNOVA ? 1 : (id === ITEM_TORNADO_FUEGO || id === ITEM_RAYO_ORBITAL ? 2 : 4);
+    const leftover = inv.addItem(new ItemStack(id, qty));
+    if (leftover) {
+      player.dimension.spawnItem(leftover, player.location);
+      dropped = true;
+    }
+  }
+  player.sendMessage(`${PREFIX} §d¡Kit Arsenal Prohibido Fase 3 (10 Ítems) entregado!${dropped ? " §e(Excedente al suelo)" : ""}`);
+}
+
+function disarmAllPyroInRadius(player, radius = 48) {
   const dim = player.dimension;
   const pos = player.location;
   let removed = 0;
@@ -3379,13 +4954,37 @@ function disarmNearbyMinesAndBarrels(player, radius = 32) {
       for (const [aid, ast] of activeAirstrikes.entries()) {
         if (ast.entityId === ent.id) activeAirstrikes.delete(aid);
       }
+      for (const [sid, sst] of activeSingularities.entries()) {
+        if (sst.entityId === ent.id) {
+          sst.cancelled = true;
+          activeSingularities.delete(sid);
+        }
+      }
+      for (const [sid, sst] of activeStorms.entries()) {
+        if (sst.entityId === ent.id) {
+          sst.cancelled = true;
+          activeStorms.delete(sid);
+        }
+      }
+      for (const [tid, tst] of activeTornadoes.entries()) {
+        if (tst.entityId === ent.id) {
+          tst.cancelled = true;
+          activeTornadoes.delete(tid);
+        }
+      }
+      for (const [oid, ost] of activeOrbitals.entries()) {
+        if (ost.entityId === ent.id) {
+          ost.cancelled = true;
+          activeOrbitals.delete(oid);
+        }
+      }
       try {
         ent.remove();
         removed++;
       } catch (e) {}
     }
   } catch (e) {}
-  player.sendMessage(`${PREFIX} §aDesarmadas y limpiadas §f${removed} §acargas/C4/minas/barriles en radio ${radius}m.`);
+  player.sendMessage(`${PREFIX} §aDetenidos y desarmados §f${removed} §aartefactos activos (minas, C4, barriles, exóticos y baterías) en radio ${radius}m.`);
 }
 
 function openCaosAdminMenu(player) {
@@ -3399,16 +4998,18 @@ function openCaosAdminMenu(player) {
   const form = new ActionFormData()
     .title("§4§l☠ Panel Pirotecnia Clandestina")
     .body(
-      `§7Control en vivo del sistema explosivo (Fase 2 · 22 ítems):\n` +
+      `§7Control en vivo del sistema explosivo (Fase 3 · 32 ítems):\n` +
       `§f• Destrucción de Bloques: ${blockBreak ? "§aON" : "§cOFF"}\n` +
       `§f• Daño a Jugadores: ${playerDmg ? "§aON" : "§cOFF"}\n` +
       `§8Minas: ${activeMines.size}/${MAX_ACTIVE_MINES} | Barriles: ${activeBarrels.size}/${MAX_ACTIVE_BARRELS} | C4: ${activeC4.size}/${MAX_ACTIVE_C4_GLOBAL}\n` +
-      `§8Proy: ${activeProjectiles.size}/${MAX_ACTIVE_COMBAT_PROJECTILES} | Toritos: ${activeInfernalToritos.size}/${MAX_ACTIVE_INFERNAL_TORITOS} | Aéreos: ${activeAirstrikes.size}/${MAX_ACTIVE_AIRSTRIKES} | Caos: ${activeChaosCakes.size}/${MAX_ACTIVE_CHAOS_CAKES}`
+      `§8Sing: ${activeSingularities.size}/${MAX_ACTIVE_SINGULARITIES} | Torm: ${activeStorms.size}/${MAX_ACTIVE_STORMS} | Torn: ${activeTornadoes.size}/${MAX_ACTIVE_TORNADOES} | Orb: ${activeOrbitals.size}/${MAX_ACTIVE_ORBITALS}\n` +
+      `§8Proy: ${activeProjectiles.size}/${MAX_ACTIVE_COMBAT_PROJECTILES} | Toritos: ${activeInfernalToritos.size}/${MAX_ACTIVE_INFERNAL_TORITOS} | Aéreos: ${activeAirstrikes.size}/${MAX_ACTIVE_AIRSTRIKES} | Baterías: ${activeChaosCakes.size}/${MAX_ACTIVE_CHAOS_CAKES}`
     )
     .button(`Destrucción de Bloques: ${blockBreak ? "§aON" : "§cOFF"}`)
     .button(`Daño a Jugadores: ${playerDmg ? "§aON" : "§cOFF"}`)
-    .button("§6Kit Completo Pirotecnia Clandestina (22 Ítems)")
-    .button("§cDesarmar Cercanos (radio 32)");
+    .button("§6Kit Fase 1–2 (22 ítems)")
+    .button("§dKit Arsenal Prohibido Fase 3 (10 ítems)")
+    .button("§cDetener/Desarmar TODO en radio 48");
 
   safeOpenForm(player, form, (res) => {
     if (res.selection === 0) {
@@ -3422,9 +5023,11 @@ function openCaosAdminMenu(player) {
       player.sendMessage(`${PREFIX} §fDaño a Jugadores: ${next ? "§aACTIVADO" : "§cDESACTIVADO"}§f.`);
       openCaosAdminMenu(player);
     } else if (res.selection === 2) {
-      giveCompleteKit(player);
+      giveKitPhase12(player);
     } else if (res.selection === 3) {
-      disarmNearbyMinesAndBarrels(player, 32);
+      giveKitPhase3(player);
+    } else if (res.selection === 4) {
+      disarmAllPyroInRadius(player, 48);
     }
   });
 }

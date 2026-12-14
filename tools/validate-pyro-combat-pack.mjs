@@ -24,6 +24,29 @@ const ITEM_KEYS = [
   "bomba_cegadora", "granada_criogenica", "bomba_impulso", "torpedo_agua",
   "carga_c4_polvora", "detonador_remoto", "taladro_tunel", "torito_infernal",
   "lluvia_cohetes", "bateria_apocalipsis_150",
+  "bomba_singularidad", "cohete_tormenta", "bomba_sismica", "tornado_fuego",
+  "rayo_orbital", "bomba_antigravedad", "geiser_magma", "esfera_plasma",
+  "enjambre_cohetes", "bateria_supernova_300",
+];
+
+const PHASE3_MATRIX = [
+  { key: "bomba_singularidad", variant: 16, particle: "fcx:pc_void_vortex", sfx: "fcx.pc.void_implode" },
+  { key: "cohete_tormenta", variant: 17, particle: "fcx:pc_tesla_arc", sfx: "fcx.pc.tesla_zap" },
+  { key: "bomba_sismica", variant: 18, particle: "fcx:pc_shrapnel_spark", sfx: "fcx.pc.seismic_quake" },
+  { key: "tornado_fuego", variant: 19, particle: "fcx:pc_fire_rain", sfx: "fcx.pc.napalm_ignite" },
+  { key: "rayo_orbital", variant: 20, particle: "fcx:pc_orbital_beam", sfx: "fcx.pc.orbital_charge" },
+  { key: "bomba_antigravedad", variant: 21, particle: "fcx:pc_plasma_orb", sfx: "fcx.pc.shockwave_boom" },
+  { key: "geiser_magma", variant: 22, particle: "fcx:pc_fire_rain", sfx: "fcx.pc.seismic_quake" },
+  { key: "esfera_plasma", variant: 23, particle: "fcx:pc_plasma_orb", sfx: "fcx.pc.plasma_bounce" },
+  { key: "enjambre_cohetes", variant: 24, particle: "fcx:pc_plasma_orb", sfx: "fcx.pc.swarm_whine" },
+  { key: "bateria_supernova_300", variant: 25, particle: "fcx:pc_orbital_beam", sfx: "fcx.pc.orbital_charge" },
+];
+const PHASE3_NEW_PARTICLES = [
+  "fcx:pc_void_vortex", "fcx:pc_tesla_arc", "fcx:pc_orbital_beam", "fcx:pc_plasma_orb",
+];
+const PHASE3_NEW_SFX = [
+  "fcx.pc.void_implode", "fcx.pc.tesla_zap", "fcx.pc.seismic_quake",
+  "fcx.pc.orbital_charge", "fcx.pc.plasma_bounce", "fcx.pc.swarm_whine",
 ];
 
 const errors = [];
@@ -107,15 +130,31 @@ for (const gf of walk(path.join(RP, "models", "entity")).filter((f) => f.endsWit
     }
   }
 }
-if (entityGeoIds.size !== 16) errors.push(`Se esperaban 16 geometrías en RP, encontradas: ${entityGeoIds.size}`);
+if (entityGeoIds.size !== 26) errors.push(`Se esperaban 26 geometrías en RP, encontradas: ${entityGeoIds.size}`);
+
+const bpProp = readJson(path.join(BP, "entities", "fcx_pyro_combat_prop.json"));
+const rpEntity = readJson(path.join(RP, "entity", "fcx_pyro_combat_prop.entity.json"));
+const rpRc = readJson(path.join(RP, "render_controllers", "fcx_pyro_combat_prop.render_controllers.json"));
+const rcGeos = rpRc?.render_controllers?.["controller.render.fcx_pyro_combat_prop"]?.arrays?.geometries?.["Array.geos"] || [];
+const clientGeos = Object.values(rpEntity?.["minecraft:client_entity"]?.description?.geometry || {});
+if (rcGeos.length !== 26) errors.push(`Render controller Array.geos debe tener 26 entradas, tiene: ${rcGeos.length}`);
+if (clientGeos.length !== 26) errors.push(`Client entity debe tener 26 geometrías, tiene: ${clientGeos.length}`);
+for (let v = 0; v < 26; v++) {
+  if (!bpProp?.["minecraft:entity"]?.component_groups?.[`fcx:var_${v}`]) {
+    errors.push(`BP entity: falta component_group fcx:var_${v}`);
+  }
+  if (!bpProp?.["minecraft:entity"]?.events?.[`fcx:set_var_${v}`]) {
+    errors.push(`BP entity: falta evento fcx:set_var_${v}`);
+  }
+}
 
 // 4. Partículas y sonidos
 const particles = walk(path.join(RP, "particles")).filter((f) => f.endsWith(".particle.json"));
-if (particles.length !== 7) errors.push(`Se esperaban 7 partículas, encontradas: ${particles.length}`);
+if (particles.length !== 11) errors.push(`Se esperaban 11 partículas, encontradas: ${particles.length}`);
 
 const sndDef = readJson(path.join(RP, "sounds", "sound_definitions.json"));
 const sndKeys = Object.keys(sndDef?.sound_definitions || {});
-if (sndKeys.length !== 14) errors.push(`Se esperaban 14 sound_definitions, encontradas: ${sndKeys.length}`);
+if (sndKeys.length !== 20) errors.push(`Se esperaban 20 sound_definitions, encontradas: ${sndKeys.length}`);
 for (const sk of sndKeys) {
   for (const s of sndDef.sound_definitions[sk]?.sounds || []) {
     const ogg = path.join(RP, `${s.name}.ogg`);
@@ -126,8 +165,22 @@ for (const sk of sndKeys) {
 // 5. Items, recetas y traducciones duales sin BOM
 const bpItems = walk(path.join(BP, "items")).filter((f) => f.endsWith(".json"));
 const bpRecipes = walk(path.join(BP, "recipes")).filter((f) => f.endsWith(".json"));
-if (bpItems.length !== 22) errors.push(`Se esperaban 22 ítems BP, encontrados: ${bpItems.length}`);
-if (bpRecipes.length !== 22) errors.push(`Se esperaban 22 recetas BP, encontradas: ${bpRecipes.length}`);
+if (bpItems.length !== 32) errors.push(`Se esperaban 32 ítems BP, encontrados: ${bpItems.length}`);
+if (bpRecipes.length !== 32) errors.push(`Se esperaban 32 recetas BP, encontradas: ${bpRecipes.length}`);
+
+for (const key of ITEM_KEYS) {
+  const itemFile = path.join(BP, "items", `fcx_${key}.json`);
+  const recFile = path.join(BP, "recipes", `fcx_${key}.json`);
+  const pngFile = path.join(RP, "textures", "items", `fcx_${key}.png`);
+  if (!fs.existsSync(itemFile)) errors.push(`Falta ítem BP: items/fcx_${key}.json`);
+  if (!fs.existsSync(recFile)) errors.push(`Falta receta BP: recipes/fcx_${key}.json`);
+  else {
+    const recJson = readJson(recFile);
+    const outItem = recJson?.["minecraft:recipe_shaped"]?.result?.item;
+    if (outItem !== `fcx:${key}`) errors.push(`Receta ${key}: result.item inesperado (${outItem})`);
+  }
+  if (!fs.existsSync(pngFile)) errors.push(`Falta textura RP: textures/items/fcx_${key}.png`);
+}
 
 for (const base of [RP, BP]) {
   for (const lang of ["es_MX.lang", "es_ES.lang", "en_US.lang"]) {
@@ -152,7 +205,66 @@ for (const base of [RP, BP]) {
   }
 }
 
-// 6. Manifest sync + peso total RP
+// 6. Auditoría programática Fase 3 (Matriz 10/10, guardias exóticos, tienda, lag_cleaner, rayo único)
+const mainJs = fs.readFileSync(path.join(BP, "scripts", "main.js"), "utf8");
+const shopJs = fs.readFileSync(path.join(ROOT, "behavior_packs", "shop_addon", "scripts", "main.js"), "utf8");
+const lagJs = fs.readFileSync(path.join(ROOT, "behavior_packs", "lag_cleaner_addon", "scripts", "main.js"), "utf8");
+
+if (!mainJs.includes("function canApplyExoticEffect(")) {
+  errors.push("main.js: falta función obligatoria canApplyExoticEffect()");
+}
+for (const pId of PHASE3_NEW_PARTICLES) {
+  if (!mainJs.includes(`"${pId}"`)) errors.push(`main.js: no referencia nueva partícula ${pId}`);
+}
+for (const sId of PHASE3_NEW_SFX) {
+  if (!mainJs.includes(`"${sId}"`)) errors.push(`main.js: no referencia nuevo sonido ${sId}`);
+  if (!sndKeys.includes(sId)) errors.push(`sound_definitions.json: falta sonido ${sId}`);
+}
+
+const lightningMatches = mainJs.match(/minecraft:lightning_bolt/g) || [];
+if (lightningMatches.length !== 1) {
+  errors.push(`main.js: se esperaba exactamente 1 ocurrencia de minecraft:lightning_bolt, encontradas: ${lightningMatches.length}`);
+} else {
+  const fnIdx = mainJs.indexOf("function spawnProtectedLightningBolt(");
+  const boltIdx = mainJs.indexOf("minecraft:lightning_bolt");
+  if (fnIdx === -1 || boltIdx < fnIdx || boltIdx - fnIdx > 1400) {
+    errors.push("main.js: minecraft:lightning_bolt debe estar dentro de spawnProtectedLightningBolt()");
+  } else {
+    const fnSlice = mainJs.slice(fnIdx, boltIdx + 120);
+    if (!fnSlice.includes("canApplyExoticEffect") || !fnSlice.includes("isAreaBlockedByZoneOrSpawn") || !fnSlice.includes("isBlockBreakEnabled") || !fnSlice.includes("isPlayerDamageEnabled")) {
+      errors.push("main.js: spawnProtectedLightningBolt() debe verificar Spawn/claims y ambos toggles admin");
+    }
+  }
+}
+
+let phase3OkCount = 0;
+for (const spec of PHASE3_MATRIX) {
+  const fullId = `fcx:${spec.key}`;
+  let itemOk = true;
+  if (!mainJs.includes(`"${fullId}"`)) {
+    errors.push(`main.js: falta implementación de ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.particle)) {
+    errors.push(`main.js: falta partícula ${spec.particle} para ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.sfx)) {
+    errors.push(`main.js: falta SFX ${spec.sfx} para ${fullId}`);
+    itemOk = false;
+  }
+  if (!shopJs.includes(`"${fullId}"`)) {
+    errors.push(`shop_addon/scripts/main.js: falta ${fullId}`);
+    itemOk = false;
+  }
+  if (!lagJs.includes(`"${fullId}"`)) {
+    errors.push(`lag_cleaner_addon/scripts/main.js: falta ${fullId} en VALUABLE_ITEM_IDS`);
+    itemOk = false;
+  }
+  if (itemOk) phase3OkCount++;
+}
+
+// 7. Manifest sync + peso total RP
 const rpFiles = walk(RP);
 const rpBytes = rpFiles.reduce((acc, f) => acc + fs.statSync(f).size, 0);
 const rpKb = rpBytes / 1024;
@@ -167,7 +279,7 @@ else if (JSON.stringify(wRpEntry.version) !== JSON.stringify(rpMan?.header?.vers
 if (!wBpEntry) errors.push("BP UUID no registrado en world_behavior_packs.json");
 else if (JSON.stringify(wBpEntry.version) !== JSON.stringify(bpMan?.header?.version)) errors.push("BP version desincronizada en world_behavior_packs.json");
 
-// 7. MCT
+// 8. MCT
 if (RUN_MCT) {
   const tmpDir = path.join(ROOT, ".tmp", "mct_pyro_bundle");
   const tmpOut = path.join(ROOT, ".tmp", "mct_pyro_out");
@@ -209,6 +321,9 @@ if (RUN_MCT) {
 }
 
 console.log(`[validate-pyro-combat-pack] JSONs=${parsedCount} | RP=${rpFiles.length} archivos (${rpKb.toFixed(2)} KB) | mct=${RUN_MCT ? "ON" : "OFF"}`);
+if (phase3OkCount === PHASE3_MATRIX.length && errors.length === 0) {
+  console.log(`[validate-pyro-combat-pack] PHASE3_MATRIX_OK (${phase3OkCount}/${PHASE3_MATRIX.length})`);
+}
 console.log(`[validate-pyro-combat-pack] Errors=${errors.length} | Warnings=${warnings.length}`);
 for (const w of warnings) console.warn("  WARN:", w);
 for (const e of errors) console.error("  ERR :", e);

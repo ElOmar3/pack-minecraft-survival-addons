@@ -204,6 +204,96 @@
           "width": 1.8,
           "height": 1.25
         }
+      },
+      "fcx:var_16": {
+        "minecraft:variant": {
+          "value": 16
+        },
+        "minecraft:collision_box": {
+          "width": 0.6,
+          "height": 0.72
+        }
+      },
+      "fcx:var_17": {
+        "minecraft:variant": {
+          "value": 17
+        },
+        "minecraft:collision_box": {
+          "width": 0.48,
+          "height": 0.88
+        }
+      },
+      "fcx:var_18": {
+        "minecraft:variant": {
+          "value": 18
+        },
+        "minecraft:collision_box": {
+          "width": 0.65,
+          "height": 0.72
+        }
+      },
+      "fcx:var_19": {
+        "minecraft:variant": {
+          "value": 19
+        },
+        "minecraft:collision_box": {
+          "width": 0.62,
+          "height": 0.85
+        }
+      },
+      "fcx:var_20": {
+        "minecraft:variant": {
+          "value": 20
+        },
+        "minecraft:collision_box": {
+          "width": 0.75,
+          "height": 0.78
+        }
+      },
+      "fcx:var_21": {
+        "minecraft:variant": {
+          "value": 21
+        },
+        "minecraft:collision_box": {
+          "width": 0.56,
+          "height": 0.76
+        }
+      },
+      "fcx:var_22": {
+        "minecraft:variant": {
+          "value": 22
+        },
+        "minecraft:collision_box": {
+          "width": 0.75,
+          "height": 0.75
+        }
+      },
+      "fcx:var_23": {
+        "minecraft:variant": {
+          "value": 23
+        },
+        "minecraft:collision_box": {
+          "width": 0.55,
+          "height": 0.58
+        }
+      },
+      "fcx:var_24": {
+        "minecraft:variant": {
+          "value": 24
+        },
+        "minecraft:collision_box": {
+          "width": 0.52,
+          "height": 0.85
+        }
+      },
+      "fcx:var_25": {
+        "minecraft:variant": {
+          "value": 25
+        },
+        "minecraft:collision_box": {
+          "width": 2.0,
+          "height": 1.35
+        }
       }
     },
     "components": {
@@ -372,7 +462,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -398,7 +498,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -424,7 +534,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -451,7 +571,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -477,7 +607,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -503,7 +643,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -530,7 +680,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -556,7 +716,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -582,7 +752,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -608,7 +788,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -634,7 +824,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -660,7 +860,17 @@
             "fcx:var_12",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -686,7 +896,17 @@
             "fcx:var_11",
             "fcx:var_13",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -713,7 +933,17 @@
             "fcx:var_11",
             "fcx:var_12",
             "fcx:var_14",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -739,7 +969,17 @@
             "fcx:var_11",
             "fcx:var_12",
             "fcx:var_13",
-            "fcx:var_15"
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
@@ -765,12 +1005,382 @@
             "fcx:var_11",
             "fcx:var_12",
             "fcx:var_13",
-            "fcx:var_14"
+            "fcx:var_14",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
           ]
         },
         "add": {
           "component_groups": [
             "fcx:var_15"
+          ]
+        }
+      },
+      "fcx:set_var_16": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_16"
+          ]
+        }
+      },
+      "fcx:set_var_17": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_17"
+          ]
+        }
+      },
+      "fcx:set_var_18": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_18"
+          ]
+        }
+      },
+      "fcx:set_var_19": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_19"
+          ]
+        }
+      },
+      "fcx:set_var_20": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_20"
+          ]
+        }
+      },
+      "fcx:set_var_21": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_21"
+          ]
+        }
+      },
+      "fcx:set_var_22": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_23",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_22"
+          ]
+        }
+      },
+      "fcx:set_var_23": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_24",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_23"
+          ]
+        }
+      },
+      "fcx:set_var_24": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_25"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_24"
+          ]
+        }
+      },
+      "fcx:set_var_25": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3",
+            "fcx:var_4",
+            "fcx:var_5",
+            "fcx:var_6",
+            "fcx:var_7",
+            "fcx:var_8",
+            "fcx:var_9",
+            "fcx:var_10",
+            "fcx:var_11",
+            "fcx:var_12",
+            "fcx:var_13",
+            "fcx:var_14",
+            "fcx:var_15",
+            "fcx:var_16",
+            "fcx:var_17",
+            "fcx:var_18",
+            "fcx:var_19",
+            "fcx:var_20",
+            "fcx:var_21",
+            "fcx:var_22",
+            "fcx:var_23",
+            "fcx:var_24"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_25"
           ]
         }
       }

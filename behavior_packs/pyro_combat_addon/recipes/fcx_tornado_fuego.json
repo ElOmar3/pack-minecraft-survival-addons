@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_tornado_fuego_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "CBC",
+      "FTF",
+      "GBG"
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:fire_charge"
+      },
+      "B": {
+        "item": "minecraft:blaze_rod"
+      },
+      "F": {
+        "item": "minecraft:feather"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:blaze_rod"
+      }
+    ],
+    "result": {
+      "item": "fcx:tornado_fuego",
+      "count": 1
+    }
+  }
+}

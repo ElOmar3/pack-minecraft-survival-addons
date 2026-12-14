@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 Generador reproducible de Pirotecnia Clandestina (pyro_combat_addon + pyro_combat_rp):
-  - Atlas pixel-art 128x128 con sombreado direccional, metalizado, vetas, AO y auto-check std >= 6.0
-  - Entidad compartida fcx:pyro_combat_prop (9 variantes 3D: variant 0..8)
-  - 4 animaciones (fuse_pulse, mine_blink, mortar_recoil, homing_wiggle)
+  - Atlas pixel-art 128x256 con sombreado direccional, metalizado, vetas, AO y auto-check std >= 6.0
+  - Entidad compartida fcx:pyro_combat_prop (26 variantes 3D: variant 0..25)
+  - 14 animaciones (incl. singularity_spin, tesla_buzz, orbital_beacon_pulse, antigrav_hover, plasma_pulse, supernova_charge)
   - Render controller + entity BP (1.21.0) + entity RP (1.10.0)
-  - 12 iconos 16x16 pixel-art nitidos + item_texture.json + 12 items BP (1.21.50) + 12 recetas (1.20.10)
-  - 4 particulas emisivas/combate (1.10.0) + 2 texturas de particula (spark, smoke)
+  - 32 iconos 16x16 pixel-art nitidos + item_texture.json + 32 items BP (1.21.50) + 32 recetas (1.20.10)
+  - 11 particulas emisivas/combate (1.10.0) + texturas spark & smoke
   - Traducciones duales UTF-8 sin BOM (es_MX, es_ES, en_US) en BP y RP
-  - Panel QA 3D per-texel en docs/qa_audit/pyro_combat_3d_qa.png
+  - Paneles QA 3D per-texel en docs/qa_audit/pyro_combat_{3d,phase2,phase3}_qa.png
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def _noise_jitter(rng: random.Random, amp: float = 0.08) -> float:
 
 
 def build_atlas() -> tuple[Path, Image.Image]:
-    img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    img = Image.new("RGBA", (128, 256), (0, 0, 0, 0))
     px = img.load()
     rng = random.Random(202612)
 
@@ -640,6 +640,314 @@ def build_atlas() -> tuple[Path, Image.Image]:
 
     fill_tile("wooden_wheel", 1, 5, tile_wooden_wheel)
 
+    # --- FASE 3 TILES (Filas 6..8 en atlas 128x256) ---
+
+    # (0,6) Obsidiana Pulida Oscura con Reflejos Violeta (Singularidad v16)
+    def tile_void_obsidian(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (16, 10, 28, 255)
+        vein = 1.38 if (x * 2 + y * 3) % 7 == 0 else (1.18 if (x - y) % 5 == 0 else 0.88)
+        return shade_color((42, 22, 68), vein * _noise_jitter(rng, 0.08))
+
+    fill_tile("void_obsidian", 0, 6, tile_void_obsidian)
+
+    # (1,6) Nucleo Horizonte de Sucesos (negro abisal + halo magenta/violeta v16)
+    def tile_void_core(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 3.2:
+            return (8, 4, 14, 255)
+        if d < 4.6:
+            return (248, 74, 255, 255)
+        if d < 6.2:
+            return (142, 28, 212, 255)
+        return tile_void_obsidian(x, y, w, h)
+
+    fill_tile("void_core", 1, 6, tile_void_core)
+
+    # (2,6) Anillo Giroscopico Morado/Magenta Neon con Remaches (v16)
+    def tile_gyro_neon_purple(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (24, 14, 42, 255)
+        if y in (6, 7, 8, 9) and x % 4 != 0:
+            return (236, 62, 248, 255) if y in (7, 8) else (152, 34, 198, 255)
+        if x in (2, 13) and y in (2, 13):
+            return (220, 196, 255, 255)
+        return shade_color((54, 40, 78), _noise_jitter(rng, 0.07))
+
+    fill_tile("gyro_neon_purple", 2, 6, tile_gyro_neon_purple)
+
+    # (3,6) Bobina de Cobre Enrollada (Cohete Tormenta v17)
+    def tile_tesla_copper(x, y, w, h):
+        edge = min(x, w - 1 - x)
+        ao = 0.68 if edge == 0 else (1.18 if x in (4, 5) else 1.0)
+        coil = 1.18 if y % 2 == 0 else 0.80
+        return shade_color((194, 108, 48), ao * coil * _noise_jitter(rng, 0.06))
+
+    fill_tile("tesla_copper", 3, 6, tile_tesla_copper)
+
+    # (4,6) Carcasa Acero + Aros Azul Electrico Tesla (v17)
+    def tile_tesla_ring_blue(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (20, 28, 44, 255)
+        if y in (3, 4, 11, 12):
+            return (210, 252, 255, 255) if (x + y) % 5 == 0 else (38, 196, 255, 255)
+        return shade_color((72, 84, 104), _noise_jitter(rng, 0.07))
+
+    fill_tile("tesla_ring_blue", 4, 6, tile_tesla_ring_blue)
+
+    # (5,6) Punta Pararrayos Plateada con Descarga Cian (v17)
+    def tile_lightning_rod_tip(x, y, w, h):
+        if abs(x - 7.5) <= 1.5 and y <= 6:
+            return (220, 252, 255, 255) if y <= 3 else (74, 212, 255, 255)
+        sheen = 1.22 if (x + y) % 4 == 0 else 0.90
+        return shade_color((168, 184, 206), sheen * _noise_jitter(rng, 0.06))
+
+    fill_tile("lightning_rod_tip", 5, 6, tile_lightning_rod_tip)
+
+    # (6,6) Basalto Blindado con Grietas Naranja Incandescentes (Bomba Sismica v18)
+    def tile_basalt_cracked(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (20, 18, 22, 255)
+        crack = (abs(x - y) <= 0 or (x + y * 2) in (14, 15, 24) or (x in (7, 8) and 4 <= y <= 11))
+        if crack and 2 <= x <= 13 and 2 <= y <= 13:
+            return (255, 210, 62, 255) if (x + y) % 3 == 0 else (246, 102, 22, 255)
+        return shade_color((54, 52, 60), _noise_jitter(rng, 0.10))
+
+    fill_tile("basalt_cracked", 6, 6, tile_basalt_cracked)
+
+    # (7,6) Piston Sismico Hidraulico Acero + Collar Peligro (v18)
+    def tile_seismic_piston(x, y, w, h):
+        edge = min(x, w - 1 - x)
+        ao = 0.70 if edge == 0 else (1.16 if x in (5, 6) else 1.0)
+        if y <= 3:
+            return (236, 174, 28, 255) if (x // 3) % 2 == 0 else (28, 28, 32, 255)
+        if y >= 12:
+            return shade_color((92, 96, 108), ao * _noise_jitter(rng, 0.06))
+        return shade_color((162, 170, 182), ao * _noise_jitter(rng, 0.06))
+
+    fill_tile("seismic_piston", 7, 6, tile_seismic_piston)
+
+    # (0,7) Turbina Cilindrica Negra/Carmesi con Rejillas en Espiral (Tornado de Fuego v19)
+    def tile_turbine_spiral(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (18, 12, 16, 255)
+        if (x + y) % 5 in (0, 1):
+            return (255, 164, 34, 255) if (x + y) % 5 == 0 else (228, 46, 24, 255)
+        base = (146, 24, 28) if y in (2, 3, 12, 13) else (34, 28, 36)
+        return shade_color(base, _noise_jitter(rng, 0.08))
+
+    fill_tile("turbine_spiral", 0, 7, tile_turbine_spiral)
+
+    # (1,7) Nucleo Igneo Voragine (Tornado de Fuego v19)
+    def tile_fire_core_blaze(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 2.8:
+            return (255, 252, 206, 255)
+        if d < 5.2:
+            return (255, 168, 34, 255)
+        return shade_color((216, 48, 18), _noise_jitter(rng, 0.09))
+
+    fill_tile("fire_core_blaze", 1, 7, tile_fire_core_blaze)
+
+    # (2,7) Chasis Titanio Blanco/Dorado Futurista (Rayo Orbital v20)
+    def tile_titanium_hull(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (48, 56, 74, 255)
+        if edge == 1 or y == 7:
+            return (232, 182, 48, 255)
+        if x in (11, 12) and y in (3, 4):
+            return (54, 232, 255, 255)
+        sheen = 1.08 if (x - y) % 6 == 0 else 0.94
+        return shade_color((208, 216, 228), sheen * _noise_jitter(rng, 0.05))
+
+    fill_tile("titanium_hull", 2, 7, tile_titanium_hull)
+
+    # (3,7) Lente Orbital Dorado / Cian (v20)
+    def tile_orbital_lens(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 2.6:
+            return (238, 255, 255, 255)
+        if d < 4.8:
+            return (46, 224, 255, 255)
+        if d < 6.4:
+            return (242, 192, 46, 255)
+        return shade_color((42, 48, 64), _noise_jitter(rng, 0.07))
+
+    fill_tile("orbital_lens", 3, 7, tile_orbital_lens)
+
+    # (4,7) Cristal Esmeralda/Turquesa Facetado (Antigravedad v21)
+    def tile_antigrav_crystal(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (16, 92, 78, 255)
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 2.8:
+            return (214, 255, 242, 255)
+        facet = 1.24 if (x - y) % 5 in (0, 1) else 0.88
+        return shade_color((38, 218, 168), facet * _noise_jitter(rng, 0.07))
+
+    fill_tile("antigrav_crystal", 4, 7, tile_antigrav_crystal)
+
+    # (5,7) Jaula Aleacion Oscura con Nodos Turquesa (v21)
+    def tile_cage_alloy(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (24, 28, 36, 255)
+        if x in (7, 8) and y in (3, 12):
+            return (46, 242, 196, 255)
+        return shade_color((88, 98, 112), _noise_jitter(rng, 0.07))
+
+    fill_tile("cage_alloy", 5, 7, tile_cage_alloy)
+
+    # (6,7) Roca Volcanica Acorazada con Poros de Brasa (Geiser Magma v22)
+    def tile_volcanic_rock(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        ao = 0.68 if edge == 0 else 1.0
+        if (x * 5 + y * 7) % 13 == 0 and 2 <= x <= 13 and 2 <= y <= 13:
+            return (255, 122, 24, 255)
+        return shade_color((56, 42, 40), ao * _noise_jitter(rng, 0.11))
+
+    fill_tile("volcanic_rock", 6, 7, tile_volcanic_rock)
+
+    # (7,7) Boca de Lava Brillante Burbujeante (Geiser Magma v22)
+    def tile_lava_chimney(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 3.0:
+            return (255, 242, 134, 255)
+        if d < 5.2:
+            return (255, 134, 24, 255)
+        if d < 6.6:
+            return (196, 36, 16, 255)
+        return tile_volcanic_rock(x, y, w, h)
+
+    fill_tile("lava_chimney", 7, 7, tile_lava_chimney)
+
+    # (0,8) Orbe Facetado Verde Acido + Circuitos Neon (Esfera de Plasma v23)
+    def tile_plasma_acid_facet(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (24, 58, 18, 255)
+        if (x + y) % 6 == 0 or (x in (7, 8) and 3 <= y <= 12):
+            return (176, 255, 64, 255)
+        if (x - y) % 7 == 0:
+            return (255, 64, 224, 255)
+        return shade_color((64, 198, 42), _noise_jitter(rng, 0.08))
+
+    fill_tile("plasma_acid_facet", 0, 8, tile_plasma_acid_facet)
+
+    # (1,8) Aro Energetico Magenta Neon Brillante (Esfera de Plasma v23)
+    def tile_plasma_magenta_ring(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 3.0:
+            return (255, 228, 255, 255)
+        if d < 5.8:
+            return (246, 56, 224, 255)
+        return shade_color((96, 18, 118), _noise_jitter(rng, 0.08))
+
+    fill_tile("plasma_magenta_ring", 1, 8, tile_plasma_magenta_ring)
+
+    # (2,8) Capsula Ojival Amarilla/Negra Remachada (Enjambre Cohetes v24)
+    def tile_swarm_pod_yellow(x, y, w, h):
+        edge = min(x, y, w - 1 - x, h - 1 - y)
+        if edge == 0:
+            return (22, 22, 26, 255)
+        if y in (3, 4, 11, 12):
+            return (30, 30, 36, 255) if (x // 3) % 2 == 0 else (246, 196, 28, 255)
+        if x in (2, 13) and y in (7, 8):
+            return (54, 58, 66, 255)
+        return shade_color((238, 184, 26), _noise_jitter(rng, 0.06))
+
+    fill_tile("swarm_pod_yellow", 2, 8, tile_swarm_pod_yellow)
+
+    # (3,8) Placa con 6 Bocas de Micro-Misiles Visibles (Enjambre v24)
+    def tile_swarm_muzzle_6(x, y, w, h):
+        centers = [(4.0, 4.5), (11.0, 4.5), (4.0, 8.0), (11.0, 8.0), (4.0, 11.5), (11.0, 11.5)]
+        for cx, cy in centers:
+            d = math.hypot(x - cx, y - cy)
+            if d < 1.1:
+                return (255, 78, 32, 255)
+            if d < 2.1:
+                return (22, 22, 26, 255)
+        return shade_color((82, 88, 98), _noise_jitter(rng, 0.07))
+
+    fill_tile("swarm_muzzle_6", 3, 8, tile_swarm_muzzle_6)
+
+    # (4,8) Placa Frontal "300" en Titanio/Obsidiana/Cian-Oro (Bateria Supernova v25)
+    def tile_supernova_plate_300(x, y, w, h):
+        if x in (0, 15) or y in (0, 15):
+            return (74, 236, 255, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (236, 58, 228, 255)
+        digits = [
+            "................",
+            "................",
+            "................",
+            "................",
+            "..333.000..000..",
+            "....3.0.0..0.0..",
+            "..333.0.0..0.0..",
+            "....3.0.0..0.0..",
+            "....3.0.0..0.0..",
+            "..333.000..000..",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+        ]
+        if digits[y][x] != ".":
+            return (240, 255, 255, 255) if y < 7 else (96, 238, 255, 255)
+        return shade_color((24, 16, 44), _noise_jitter(rng, 0.08))
+
+    fill_tile("supernova_plate_300", 4, 8, tile_supernova_plate_300)
+
+    # (5,8) Bobinas Neon Cian/Magenta en Esquinas (Supernova v25)
+    def tile_supernova_neon_coil(x, y, w, h):
+        edge = min(x, w - 1 - x)
+        if edge == 0:
+            return (24, 26, 38, 255)
+        if y in (3, 4, 11, 12):
+            return (54, 242, 255, 255)
+        if y in (7, 8):
+            return (255, 62, 232, 255)
+        return shade_color((176, 186, 206), _noise_jitter(rng, 0.06))
+
+    fill_tile("supernova_neon_coil", 5, 8, tile_supernova_neon_coil)
+
+    # (6,8) Nucleo Central Brillante Supernova (v25)
+    def tile_supernova_core(x, y, w, h):
+        d = math.hypot(x - 7.5, y - 7.5)
+        if d < 2.6:
+            return (255, 255, 255, 255)
+        if d < 4.8:
+            return (78, 244, 255, 255)
+        if d < 6.4:
+            return (244, 58, 224, 255)
+        return shade_color((32, 20, 56), _noise_jitter(rng, 0.08))
+
+    fill_tile("supernova_core", 6, 8, tile_supernova_core)
+
+    # (7,8) Tubo Mortero Titanio/Neon Supernova (v25)
+    def tile_supernova_mortar_tube(x, y, w, h):
+        edge = min(x, w - 1 - x)
+        ao = 0.70 if edge == 0 else 1.0
+        if y in (2, 3):
+            return shade_color((242, 196, 56), ao * _noise_jitter(rng, 0.05))
+        if y in (8, 9):
+            return (64, 238, 255, 255)
+        if y in (12, 13):
+            return (248, 62, 228, 255)
+        return shade_color((178, 188, 204), ao * _noise_jitter(rng, 0.06))
+
+    fill_tile("supernova_mortar_tube", 7, 8, tile_supernova_mortar_tube)
+
     # Auto-verificacion obligatoria: std de luminancia >= 6.0 en cada tile registrado
     for name, (u0, v0, tw, th) in TILES.items():
         lums = []
@@ -710,7 +1018,7 @@ def make_geo(identifier: str, bones: list[dict], bounds: tuple[float, float] = (
         "description": {
             "identifier": identifier,
             "texture_width": 128,
-            "texture_height": 128,
+            "texture_height": 256,
             "visible_bounds_width": bounds[0] / 16.0 + 1.0,
             "visible_bounds_height": bounds[1] / 16.0 + 1.0,
             "visible_bounds_offset": [0.0, 0.5, 0.0],
@@ -1200,7 +1508,263 @@ def build_geometries() -> list[dict]:
         ]},
     ], bounds=(32.0, 24.0)))
 
-    # Validar UVs estrictos contra 128x128
+    # --- FASE 3 VARIANTES 3D (variant 16..25) ---
+
+    # Variant 16: Bomba de Singularidad (esfera obsidiana + anillos giroscopicos morado/magenta abiertos + nucleo oscuro)
+    geos.append(make_geo("geometry.fcx_pc_bomba_singularidad", [
+        {"name": "root", "pivot": [0, 5.5, 0], "cubes": []},
+        {"name": "core", "parent": "root", "pivot": [0, 5.5, 0], "cubes": [
+            make_cube([-3.2, 2.3, -3.2], [6.4, 6.4, 6.4], "void_core"),
+            make_cube([-3.7, 3.1, -2.5], [7.4, 4.8, 5.0], "void_obsidian"),
+            make_cube([-2.5, 3.1, -3.7], [5.0, 4.8, 7.4], "void_obsidian"),
+            make_cube([-2.5, 1.8, -2.5], [5.0, 7.4, 5.0], "void_obsidian"),
+        ]},
+        {"name": "ring_a", "parent": "root", "pivot": [0, 5.5, 0], "cubes": [
+            make_cube([-5.4, 4.9, -5.4], [1.1, 1.2, 10.8], "gyro_neon_purple", rotation=[24, 0, 0], pivot=[0, 5.5, 0]),
+            make_cube([4.3, 4.9, -5.4], [1.1, 1.2, 10.8], "gyro_neon_purple", rotation=[24, 0, 0], pivot=[0, 5.5, 0]),
+            make_cube([-5.4, 4.9, -5.4], [10.8, 1.2, 1.1], "gyro_neon_purple", rotation=[24, 0, 0], pivot=[0, 5.5, 0]),
+            make_cube([-5.4, 4.9, 4.3], [10.8, 1.2, 1.1], "gyro_neon_purple", rotation=[24, 0, 0], pivot=[0, 5.5, 0]),
+        ]},
+        {"name": "ring_b", "parent": "root", "pivot": [0, 5.5, 0], "cubes": [
+            make_cube([-5.0, 9.4, -0.6], [10.0, 1.1, 1.2], "gyro_neon_purple", rotation=[0, 32, -26], pivot=[0, 5.5, 0]),
+            make_cube([-5.0, 0.5, -0.6], [10.0, 1.1, 1.2], "gyro_neon_purple", rotation=[0, 32, -26], pivot=[0, 5.5, 0]),
+            make_cube([-5.0, 1.6, -0.6], [1.1, 7.8, 1.2], "gyro_neon_purple", rotation=[0, 32, -26], pivot=[0, 5.5, 0]),
+            make_cube([3.9, 1.6, -0.6], [1.1, 7.8, 1.2], "gyro_neon_purple", rotation=[0, 32, -26], pivot=[0, 5.5, 0]),
+        ]},
+    ]))
+
+    # Variant 17: Cohete Tormenta Tesla (cilindro metalico + bobinas de cobre + aros azul electrico + punta pararrayos)
+    geos.append(make_geo("geometry.fcx_pc_cohete_tormenta", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-3.2, 0.0, -3.2], [6.4, 1.5, 6.4], "dark_steel"),
+            make_cube([-2.6, 1.5, -2.6], [5.2, 7.6, 5.2], {"side": "tesla_ring_blue", "up": "dark_steel", "down": "dark_steel"}),
+            make_cube([-4.2, 0.4, -0.7], [1.6, 3.6, 1.4], "tesla_ring_blue", rotation=[0, 0, -18], pivot=[-2.6, 0.8, 0]),
+            make_cube([2.6, 0.4, -0.7], [1.6, 3.6, 1.4], "tesla_ring_blue", rotation=[0, 0, 18], pivot=[2.6, 0.8, 0]),
+            make_cube([-0.7, 0.4, -4.2], [1.4, 3.6, 1.6], "tesla_ring_blue", rotation=[-18, 0, 0], pivot=[0, 0.8, -2.6]),
+            make_cube([-0.7, 0.4, 2.6], [1.4, 3.6, 1.6], "tesla_ring_blue", rotation=[18, 0, 0], pivot=[0, 0.8, 2.6]),
+        ]},
+        {"name": "coils", "parent": "root", "pivot": [0, 6.0, 0], "cubes": [
+            make_cube([-3.1, 2.4, -3.1], [6.2, 2.2, 6.2], "tesla_copper"),
+            make_cube([-3.1, 5.8, -3.1], [6.2, 2.2, 6.2], "tesla_copper"),
+            make_cube([-3.4, 4.7, -3.4], [6.8, 1.0, 6.8], "tesla_ring_blue"),
+            make_cube([-3.4, 8.1, -3.4], [6.8, 1.0, 6.8], "tesla_ring_blue"),
+        ]},
+        {"name": "spark", "parent": "root", "pivot": [0, 11.2, 0], "cubes": [
+            make_cube([-1.6, 9.1, -1.6], [3.2, 1.8, 3.2], "lightning_rod_tip"),
+            make_cube([-0.7, 10.9, -0.7], [1.4, 3.6, 1.4], "lightning_rod_tip"),
+        ]},
+    ]))
+
+    # Variant 18: Bomba Sismica (carga octogonal pesada de basalto/acero + grietas naranja + piston inferior)
+    geos.append(make_geo("geometry.fcx_pc_bomba_sismica", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-4.8, 2.4, -3.4], [9.6, 6.8, 6.8], "basalt_cracked"),
+            make_cube([-3.4, 2.4, -4.8], [6.8, 6.8, 9.6], "basalt_cracked"),
+            make_cube([-5.2, 4.8, -5.2], [10.4, 1.4, 10.4], "iron_band"),
+            make_cube([-4.0, 9.2, -4.0], [8.0, 1.6, 8.0], {"side": "hazard_stripe", "up": "basalt_cracked", "down": "dark_steel"}),
+        ]},
+        {"name": "piston", "parent": "root", "pivot": [0, 1.2, 0], "cubes": [
+            make_cube([-3.6, 0.0, -3.6], [7.2, 1.4, 7.2], "seismic_piston"),
+            make_cube([-2.0, 1.4, -2.0], [4.0, 1.4, 4.0], "seismic_piston"),
+        ]},
+        {"name": "fuse", "parent": "root", "pivot": [0, 10.8, 0], "cubes": [
+            make_cube([-0.7, 10.8, -0.7], [1.4, 2.2, 1.4], "fuse_braid"),
+        ]},
+        {"name": "spark", "parent": "fuse", "pivot": [0, 13.0, 0], "cubes": [
+            make_cube([-1.0, 12.6, -1.0], [2.0, 1.8, 2.0], "spark_glow"),
+        ]},
+    ]))
+
+    # Variant 19: Tornado de Fuego (turbina cilindrica negra/carmesi + rejillas espiral + nucleo igneo)
+    geos.append(make_geo("geometry.fcx_pc_tornado_fuego", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-4.6, 0.0, -4.6], [9.2, 1.8, 9.2], {"side": "hazard_stripe", "up": "dark_steel", "down": "dark_steel"}),
+            make_cube([-4.2, 10.6, -4.2], [8.4, 1.8, 8.4], {"side": "crimson_wrap", "up": "fire_core_blaze", "down": "dark_steel"}),
+        ]},
+        {"name": "turbine", "parent": "root", "pivot": [0, 6.2, 0], "cubes": [
+            make_cube([-3.8, 1.8, -3.8], [7.6, 8.8, 7.6], {"side": "turbine_spiral", "up": "fire_core_blaze", "down": "dark_steel"}),
+            make_cube([-4.8, 3.0, -1.4], [1.4, 6.2, 2.8], "crimson_wrap", rotation=[0, 0, -14], pivot=[-3.8, 6.0, 0]),
+            make_cube([3.4, 3.0, -1.4], [1.4, 6.2, 2.8], "crimson_wrap", rotation=[0, 0, 14], pivot=[3.8, 6.0, 0]),
+            make_cube([-1.4, 3.0, -4.8], [2.8, 6.2, 1.4], "crimson_wrap", rotation=[-14, 0, 0], pivot=[0, 6.0, -3.8]),
+            make_cube([-1.4, 3.0, 3.4], [2.8, 6.2, 1.4], "crimson_wrap", rotation=[14, 0, 0], pivot=[0, 6.0, 3.8]),
+        ]},
+        {"name": "spark", "parent": "root", "pivot": [0, 12.8, 0], "cubes": [
+            make_cube([-1.8, 12.4, -1.8], [3.6, 2.2, 3.6], "fire_core_blaze"),
+        ]},
+    ]))
+
+    # Variant 20: Rayo Orbital (tripode tactico futurista con patas ancladas al chasis + lente dorado/cian)
+    geos.append(make_geo("geometry.fcx_pc_rayo_orbital", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-6.4, 0.0, -5.6], [2.0, 7.6, 2.0], "dark_steel", rotation=[24, 0, -24], pivot=[-5.4, 0.0, -4.6]),
+            make_cube([4.4, 0.0, -5.6], [2.0, 7.6, 2.0], "dark_steel", rotation=[24, 0, 24], pivot=[5.4, 0.0, -4.6]),
+            make_cube([-1.0, 0.0, 4.6], [2.0, 7.6, 2.0], "dark_steel", rotation=[-26, 0, 0], pivot=[0.0, 0.0, 5.6]),
+            # Zapatas metalicas del tripode en el suelo
+            make_cube([-6.8, 0.0, -6.0], [2.8, 1.0, 2.8], "iron_band"),
+            make_cube([4.0, 0.0, -6.0], [2.8, 1.0, 2.8], "iron_band"),
+            make_cube([-1.4, 0.0, 4.2], [2.8, 1.0, 2.8], "iron_band"),
+            make_cube([-4.2, 5.4, -4.2], [8.4, 3.0, 8.4], "titanium_hull"),
+            make_cube([-4.6, 6.2, -4.6], [9.2, 1.2, 9.2], "gold_trim"),
+        ]},
+        {"name": "lens", "parent": "root", "pivot": [0, 9.6, 0], "cubes": [
+            make_cube([-3.2, 8.4, -3.2], [6.4, 2.0, 6.4], {"side": "gold_trim", "up": "orbital_lens", "down": "dark_steel"}),
+            make_cube([-1.6, 7.2, -4.4], [3.2, 2.2, 1.0], "c4_panel"),
+        ]},
+        {"name": "beam_emitter", "parent": "lens", "pivot": [0, 10.4, 0], "cubes": [
+            make_cube([-1.8, 10.4, -1.8], [3.6, 1.8, 3.6], "orbital_lens"),
+        ]},
+    ]))
+
+    # Variant 21: Bomba Antigravedad (octaedro cristalino esmeralda/turquesa dentro de jaula metalica)
+    geos.append(make_geo("geometry.fcx_pc_bomba_antigravedad", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": []},
+        {"name": "cage", "parent": "root", "pivot": [0, 6.0, 0], "cubes": [
+            make_cube([-4.2, 0.0, -4.2], [8.4, 1.2, 8.4], "cage_alloy"),
+            make_cube([-4.2, 10.8, -4.2], [8.4, 1.2, 8.4], "cage_alloy"),
+            make_cube([-4.2, 1.2, -4.2], [1.2, 9.6, 1.2], "cage_alloy"),
+            make_cube([3.0, 1.2, -4.2], [1.2, 9.6, 1.2], "cage_alloy"),
+            make_cube([-4.2, 1.2, 3.0], [1.2, 9.6, 1.2], "cage_alloy"),
+            make_cube([3.0, 1.2, 3.0], [1.2, 9.6, 1.2], "cage_alloy"),
+        ]},
+        {"name": "crystal", "parent": "root", "pivot": [0, 6.0, 0], "cubes": [
+            make_cube([-2.4, 3.6, -2.4], [4.8, 4.8, 4.8], "antigrav_crystal", rotation=[45, 0, 45], pivot=[0, 6.0, 0]),
+            make_cube([-1.8, 2.4, -1.8], [3.6, 7.2, 3.6], "antigrav_crystal"),
+        ]},
+    ]))
+
+    # Variant 22: Geiser de Magma (cono volcanico acorazado de piedra oscura + chimenea de lava brillante)
+    geos.append(make_geo("geometry.fcx_pc_geiser_magma", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-6.0, 0.0, -6.0], [12.0, 2.8, 12.0], {"side": "volcanic_rock", "up": "iron_band", "down": "dark_steel"}),
+            make_cube([-4.8, 2.8, -4.8], [9.6, 3.4, 9.6], {"side": "volcanic_rock", "up": "iron_band", "down": "volcanic_rock"}),
+            make_cube([-3.6, 6.2, -3.6], [7.2, 3.4, 7.2], {"side": "basalt_cracked", "up": "lava_chimney", "down": "volcanic_rock"}),
+            # Contrafuertes metalicos blindando el cono
+            make_cube([-5.8, 1.0, -1.2], [1.8, 6.4, 2.4], "iron_band", rotation=[0, 0, 20], pivot=[-4.8, 1.0, 0]),
+            make_cube([4.0, 1.0, -1.2], [1.8, 6.4, 2.4], "iron_band", rotation=[0, 0, -20], pivot=[4.8, 1.0, 0]),
+            make_cube([-1.2, 1.0, -5.8], [2.4, 6.4, 1.8], "iron_band", rotation=[20, 0, 0], pivot=[0, 1.0, -4.8]),
+            make_cube([-1.2, 1.0, 4.0], [2.4, 6.4, 1.8], "iron_band", rotation=[-20, 0, 0], pivot=[0, 1.0, 4.8]),
+        ]},
+        {"name": "fuse", "parent": "root", "pivot": [0, 9.6, 0], "cubes": [
+            make_cube([-2.4, 9.4, -2.4], [4.8, 1.4, 4.8], {"side": "volcanic_rock", "up": "lava_chimney", "down": "lava_chimney"}),
+        ]},
+        {"name": "spark", "parent": "fuse", "pivot": [0, 11.2, 0], "cubes": [
+            make_cube([-1.4, 10.8, -1.4], [2.8, 2.0, 2.8], "lava_chimney"),
+        ]},
+    ]))
+
+    # Variant 23: Esfera de Plasma (orbe facetado verde acido / magenta neon + aros energeticos)
+    geos.append(make_geo("geometry.fcx_pc_esfera_plasma", [
+        {"name": "root", "pivot": [0, 5.2, 0], "cubes": []},
+        {"name": "orb", "parent": "root", "pivot": [0, 5.2, 0], "cubes": [
+            make_cube([-3.0, 2.2, -3.0], [6.0, 6.0, 6.0], "plasma_acid_facet"),
+            make_cube([-3.6, 3.0, -2.2], [7.2, 4.4, 4.4], "plasma_acid_facet"),
+            make_cube([-2.2, 3.0, -3.6], [4.4, 4.4, 7.2], "plasma_acid_facet"),
+        ]},
+        {"name": "rings", "parent": "root", "pivot": [0, 5.2, 0], "cubes": [
+            make_cube([-4.6, 4.6, -4.6], [9.2, 1.2, 9.2], "plasma_magenta_ring", rotation=[20, 0, -20], pivot=[0, 5.2, 0]),
+            make_cube([-4.4, 4.6, -4.4], [8.8, 1.2, 8.8], "plasma_magenta_ring", rotation=[-20, 45, 20], pivot=[0, 5.2, 0]),
+        ]},
+    ]))
+
+    # Variant 24: Enjambre de Cohetes (capsula ojival amarilla/negra con 6 bocas de micro-misiles visibles)
+    geos.append(make_geo("geometry.fcx_pc_enjambre_cohetes", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": [
+            make_cube([-4.0, 0.0, -4.0], [8.0, 1.8, 8.0], "dark_steel"),
+            # 4 aletas estabilizadoras amarillas/negras
+            make_cube([-5.4, 0.4, -0.8], [1.8, 3.8, 1.6], "hazard_stripe", rotation=[0, 0, 16], pivot=[-3.6, 0.8, 0]),
+            make_cube([3.6, 0.4, -0.8], [1.8, 3.8, 1.6], "hazard_stripe", rotation=[0, 0, -16], pivot=[3.6, 0.8, 0]),
+        ]},
+        {"name": "body", "parent": "root", "pivot": [0, 6.0, 0], "cubes": [
+            # Capsula ojival amarilla/negra escalonada
+            make_cube([-3.6, 1.8, -3.6], [7.2, 5.6, 7.2], {
+                "north": "swarm_pod_yellow", "south": "swarm_pod_yellow",
+                "east": "hazard_stripe", "west": "hazard_stripe",
+                "up": "dark_steel", "down": "dark_steel",
+            }),
+            make_cube([-3.1, 7.4, -3.1], [6.2, 2.4, 6.2], {
+                "north": "swarm_pod_yellow", "south": "swarm_pod_yellow",
+                "east": "swarm_pod_yellow", "west": "swarm_pod_yellow",
+                "up": "swarm_muzzle_6", "down": "dark_steel",
+            }),
+            # Cabeza ojival estrechada con placa de 6 bocas separadas
+            make_cube([-2.7, 9.8, -2.7], [5.4, 1.4, 5.4], {
+                "north": "swarm_muzzle_6", "south": "swarm_muzzle_6",
+                "east": "dark_steel", "west": "dark_steel",
+                "up": "swarm_muzzle_6", "down": "dark_steel",
+            }),
+            # 6 micro-ojivas bien separadas sobresaliendo arriba
+            make_cube([-2.2, 11.2, -2.2], [0.9, 1.7, 0.9], "crimson_wrap"),
+            make_cube([1.3, 11.2, -2.2], [0.9, 1.7, 0.9], "crimson_wrap"),
+            make_cube([-2.2, 11.2, -0.45], [0.9, 1.7, 0.9], "crimson_wrap"),
+            make_cube([1.3, 11.2, -0.45], [0.9, 1.7, 0.9], "crimson_wrap"),
+            make_cube([-2.2, 11.2, 1.3], [0.9, 1.7, 0.9], "crimson_wrap"),
+            make_cube([1.3, 11.2, 1.3], [0.9, 1.7, 0.9], "crimson_wrap"),
+        ]},
+        {"name": "spark", "parent": "body", "pivot": [0, 13.4, 0], "cubes": [
+            make_cube([-1.0, 13.2, -1.0], [2.0, 1.4, 2.0], "spark_glow"),
+        ]},
+    ]))
+
+    # Variant 25: Bateria Supernova · 300 Tiros Exoticos (~2.0 x 1.35 bloques: ancho 32 [-16..16], alto 21.6)
+    super_cubes = [
+        # Plataforma monumental obsidiana/titanio con borde peligro neon
+        make_cube([-16.0, 0.0, -11.0], [32.0, 2.8, 22.0], {"side": "hazard_stripe", "up": "obsidian_armor", "down": "dark_steel"}),
+        # Bunker central de obsidiana y titanio
+        make_cube([-14.6, 2.8, -9.8], [29.2, 10.6, 19.6], {
+            "north": "obsidian_armor", "south": "obsidian_armor",
+            "east": "titanium_hull", "west": "titanium_hull",
+            "up": "titanium_hull", "down": "dark_steel",
+        }),
+        # Marcos superior de titanio dorado
+        make_cube([-15.2, 12.6, -10.4], [30.4, 1.4, 20.8], "titanium_hull"),
+        # Placa frontal pixel-art "300" (y trasera consola C4/calavera para evitar espejo en back-face)
+        make_cube([-4.2, 4.2, -10.8], [8.4, 7.6, 1.1], "supernova_plate_300"),
+        make_cube([-4.2, 4.2, 9.7], [8.4, 7.6, 1.1], "c4_panel"),
+        make_cube([-11.6, 4.6, -10.4], [5.8, 6.4, 0.9], "apoc_flame_skull"),
+        make_cube([5.8, 4.6, -10.4], [5.8, 6.4, 0.9], "apoc_flame_skull"),
+        make_cube([-11.6, 4.6, 9.5], [5.8, 6.4, 0.9], "apoc_flame_skull"),
+        make_cube([5.8, 4.6, 9.5], [5.8, 6.4, 0.9], "apoc_flame_skull"),
+        # Pedestal del nucleo central despejado
+        make_cube([-3.0, 14.0, -3.0], [6.0, 1.4, 6.0], "titanium_hull"),
+    ]
+    # 3 racks de morteros en abanico (bancos laterales 2x3 + banco central 4 tubos alrededor del nucleo = 16 bocas sin solapar core)
+    for bank_idx, (bx, tilt_z) in enumerate([(-9.8, -15.0), (0.0, 0.0), (9.8, 15.0)]):
+        lx_list = (-2.4, 0.2) if bank_idx != 1 else (-3.6, 1.2)
+        lz_list = (-5.2, -1.4, 2.4) if bank_idx != 1 else (-5.2, 2.8)
+        for lx in lx_list:
+            for lz in lz_list:
+                tilt_x = lz * 2.0
+                super_cubes.append(
+                    make_cube(
+                        [bx + lx, 14.0, lz],
+                        [2.4, 6.4, 2.4],
+                        {"side": "supernova_mortar_tube" if bank_idx != 1 else "apoc_tube_gold", "up": "tube_mouth", "down": "dark_steel"},
+                        rotation=[tilt_x, 0, tilt_z],
+                        pivot=[bx + lx + 1.2, 14.0, lz + 1.2],
+                    )
+                )
+    geos.append(make_geo("geometry.fcx_pc_bateria_supernova_300", [
+        {"name": "root", "pivot": [0, 0, 0], "cubes": super_cubes},
+        {"name": "coils", "parent": "root", "pivot": [0, 8.0, 0], "cubes": [
+            # 4 bobinas neon cian/magenta en esquinas
+            make_cube([-16.2, 2.4, -11.2], [3.0, 12.2, 3.0], "supernova_neon_coil"),
+            make_cube([13.2, 2.4, -11.2], [3.0, 12.2, 3.0], "supernova_neon_coil"),
+            make_cube([-16.2, 2.4, 8.2], [3.0, 12.2, 3.0], "supernova_neon_coil"),
+            make_cube([13.2, 2.4, 8.2], [3.0, 12.2, 3.0], "supernova_neon_coil"),
+        ]},
+        {"name": "core", "parent": "root", "pivot": [0, 17.5, 0], "cubes": [
+            # Nucleo central brillante flotando entre los racks
+            make_cube([-2.4, 15.2, -2.4], [4.8, 4.8, 4.8], "supernova_core"),
+        ]},
+        {"name": "fuse", "parent": "root", "pivot": [0, 14.6, -9.2], "cubes": [
+            make_cube([-0.8, 14.0, -9.8], [1.6, 2.4, 1.6], "fuse_braid"),
+        ]},
+        {"name": "spark", "parent": "fuse", "pivot": [0, 16.6, -9.2], "cubes": [
+            make_cube([-1.2, 16.2, -10.2], [2.4, 2.2, 2.4], "supernova_core"),
+        ]},
+    ], bounds=(36.0, 26.0)))
+
+    # Validar UVs estrictos contra 128x256
     for g in geos:
         gid = g["description"]["identifier"]
         for b in g["bones"]:
@@ -1208,7 +1772,7 @@ def build_geometries() -> list[dict]:
                 for fname, fv in c["uv"].items():
                     u, v = fv["uv"]
                     uw, vh = fv["uv_size"]
-                    if u < 0 or v < 0 or u + uw > 128 or v + vh > 128:
+                    if u < 0 or v < 0 or u + uw > 128 or v + vh > 256:
                         raise ValueError(f"UV fuera de rango en {gid}.{fname}: [{u},{v}]+({uw},{vh})")
 
     write_json(RP / "models" / "entity" / "fcx_pyro_combat_prop.geo.json", {
@@ -1351,6 +1915,100 @@ def build_animations_and_entity() -> None:
                     },
                 },
             },
+            "animation.fcx_pyro_combat.singularity_spin": {
+                "loop": True,
+                "bones": {
+                    "core": {
+                        "position": [0.0, "math.sin(query.life_time * 360.0) * 0.6", 0.0],
+                        "scale": "0.90 + math.sin(query.life_time * 1080.0) * 0.16",
+                    },
+                    "ring_a": {
+                        "rotation": ["query.life_time * 360.0", "query.life_time * 540.0", 0.0],
+                    },
+                    "ring_b": {
+                        "rotation": ["-query.life_time * 420.0", 0.0, "query.life_time * 480.0"],
+                    },
+                },
+            },
+            "animation.fcx_pyro_combat.tesla_buzz": {
+                "loop": True,
+                "bones": {
+                    "coils": {
+                        "scale": [
+                            "1.0 + math.sin(query.life_time * 2520.0) * 0.04",
+                            1.0,
+                            "1.0 + math.cos(query.life_time * 2520.0) * 0.04",
+                        ],
+                    },
+                    "spark": {
+                        "rotation": [0.0, "query.life_time * 1440.0", 0.0],
+                        "scale": "0.95 + math.abs(math.sin(query.life_time * 2880.0)) * 0.55",
+                    },
+                },
+            },
+            "animation.fcx_pyro_combat.orbital_beacon_pulse": {
+                "loop": True,
+                "bones": {
+                    "lens": {
+                        "rotation": [0.0, "query.life_time * 240.0", 0.0],
+                    },
+                    "beam_emitter": {
+                        "position": [0.0, "math.sin(query.life_time * 720.0) * 0.5", 0.0],
+                        "scale": [
+                            "1.0 + math.sin(query.life_time * 1440.0) * 0.25",
+                            "1.0 + math.abs(math.sin(query.life_time * 1440.0)) * 0.85",
+                            "1.0 + math.sin(query.life_time * 1440.0) * 0.25",
+                        ],
+                    },
+                },
+            },
+            "animation.fcx_pyro_combat.antigrav_hover": {
+                "loop": True,
+                "bones": {
+                    "cage": {
+                        "rotation": [0.0, "query.life_time * 120.0", 0.0],
+                        "position": [0.0, "math.sin(query.life_time * 360.0) * 0.8", 0.0],
+                    },
+                    "crystal": {
+                        "rotation": ["query.life_time * 180.0", "-query.life_time * 360.0", "query.life_time * 120.0"],
+                        "position": [0.0, "1.0 + math.sin(query.life_time * 540.0) * 1.1", 0.0],
+                        "scale": "0.95 + math.sin(query.life_time * 1080.0) * 0.14",
+                    },
+                },
+            },
+            "animation.fcx_pyro_combat.plasma_pulse": {
+                "loop": True,
+                "bones": {
+                    "orb": {
+                        "rotation": ["query.life_time * 300.0", "query.life_time * 420.0", 0.0],
+                        "scale": "0.92 + math.sin(query.life_time * 1440.0) * 0.18",
+                    },
+                    "rings": {
+                        "rotation": ["-query.life_time * 540.0", "query.life_time * 720.0", "query.life_time * 360.0"],
+                    },
+                },
+            },
+            "animation.fcx_pyro_combat.supernova_charge": {
+                "loop": True,
+                "bones": {
+                    "core": {
+                        "rotation": ["query.life_time * 240.0", "query.life_time * 360.0", 0.0],
+                        "position": [0.0, "math.sin(query.life_time * 720.0) * 0.85", 0.0],
+                        "scale": "query.mark_variant == 3 ? (1.15 + math.sin(query.life_time * 1800.0) * 0.35) : (0.95 + math.sin(query.life_time * 720.0) * 0.20)",
+                    },
+                    "coils": {
+                        "scale": [
+                            "1.0 + math.sin(query.life_time * 1440.0) * 0.04",
+                            "1.0 + math.abs(math.sin(query.life_time * 900.0)) * 0.05",
+                            "1.0 + math.sin(query.life_time * 1440.0) * 0.04",
+                        ],
+                    },
+                    "spark": {
+                        "rotation": [0.0, "query.life_time * 1080.0", 0.0],
+                        "scale": "1.0 + math.sin(query.life_time * 2160.0) * 0.45",
+                    },
+                },
+            },
         },
     }
     write_json(RP / "animations" / "fcx_pyro_combat.animation.json", anims)
@@ -1378,6 +2036,16 @@ def build_animations_and_entity() -> None:
                             "Geometry.bengala_bombardeo",
                             "Geometry.torito_infernal",
                             "Geometry.bateria_apocalipsis",
+                            "Geometry.bomba_singularidad",
+                            "Geometry.cohete_tormenta",
+                            "Geometry.bomba_sismica",
+                            "Geometry.tornado_fuego",
+                            "Geometry.rayo_orbital",
+                            "Geometry.bomba_antigravedad",
+                            "Geometry.geiser_magma",
+                            "Geometry.esfera_plasma",
+                            "Geometry.enjambre_cohetes",
+                            "Geometry.bateria_supernova",
                         ]
                     }
                 },
@@ -1413,6 +2081,16 @@ def build_animations_and_entity() -> None:
                     "bengala_bombardeo": "geometry.fcx_pc_bengala_bombardeo",
                     "torito_infernal": "geometry.fcx_pc_torito_infernal",
                     "bateria_apocalipsis": "geometry.fcx_pc_bateria_apocalipsis_150",
+                    "bomba_singularidad": "geometry.fcx_pc_bomba_singularidad",
+                    "cohete_tormenta": "geometry.fcx_pc_cohete_tormenta",
+                    "bomba_sismica": "geometry.fcx_pc_bomba_sismica",
+                    "tornado_fuego": "geometry.fcx_pc_tornado_fuego",
+                    "rayo_orbital": "geometry.fcx_pc_rayo_orbital",
+                    "bomba_antigravedad": "geometry.fcx_pc_bomba_antigravedad",
+                    "geiser_magma": "geometry.fcx_pc_geiser_magma",
+                    "esfera_plasma": "geometry.fcx_pc_esfera_plasma",
+                    "enjambre_cohetes": "geometry.fcx_pc_enjambre_cohetes",
+                    "bateria_supernova": "geometry.fcx_pc_bateria_supernova_300",
                 },
                 "animations": {
                     "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
@@ -1423,17 +2101,29 @@ def build_animations_and_entity() -> None:
                     "torpedo_propeller": "animation.fcx_pyro_combat.torpedo_propeller",
                     "torito_infernal_charge": "animation.fcx_pyro_combat.torito_infernal_charge",
                     "flare_vibrate": "animation.fcx_pyro_combat.flare_vibrate",
+                    "singularity_spin": "animation.fcx_pyro_combat.singularity_spin",
+                    "tesla_buzz": "animation.fcx_pyro_combat.tesla_buzz",
+                    "orbital_beacon_pulse": "animation.fcx_pyro_combat.orbital_beacon_pulse",
+                    "antigrav_hover": "animation.fcx_pyro_combat.antigrav_hover",
+                    "plasma_pulse": "animation.fcx_pyro_combat.plasma_pulse",
+                    "supernova_charge": "animation.fcx_pyro_combat.supernova_charge",
                 },
                 "scripts": {
                     "animate": [
-                        {"fuse_pulse": "query.mark_variant == 1 && query.variant != 2 && query.variant != 4 && query.variant != 7 && query.variant != 11 && query.variant != 12 && query.variant != 13"},
+                        {"fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22)"},
                         {"mine_blink": "query.variant == 2"},
                         {"mortar_recoil": "query.mark_variant == 3 && (query.variant == 7 || query.variant == 8 || query.variant == 15)"},
                         {"homing_wiggle": "query.variant == 4"},
                         {"torpedo_propeller": "query.variant == 11"},
                         {"c4_blink": "query.variant == 12"},
-                        {"flare_vibrate": "query.variant == 13"},
+                        {"flare_vibrate": "query.variant == 13 || query.variant == 24"},
                         {"torito_infernal_charge": "query.variant == 14 && query.mark_variant == 3"},
+                        {"singularity_spin": "query.variant == 16"},
+                        {"tesla_buzz": "query.variant == 17"},
+                        {"orbital_beacon_pulse": "query.variant == 20"},
+                        {"antigrav_hover": "query.variant == 21"},
+                        {"plasma_pulse": "query.variant == 23"},
+                        {"supernova_charge": "query.variant == 25"},
                     ]
                 },
                 "render_controllers": ["controller.render.fcx_pyro_combat_prop"],
@@ -1460,6 +2150,16 @@ def build_animations_and_entity() -> None:
         (0.45, 0.78),  # 13 bengala_bombardeo
         (1.15, 1.15),  # 14 torito_infernal
         (1.80, 1.25),  # 15 bateria_apocalipsis
+        (0.60, 0.72),  # 16 bomba_singularidad
+        (0.48, 0.88),  # 17 cohete_tormenta
+        (0.65, 0.72),  # 18 bomba_sismica
+        (0.62, 0.85),  # 19 tornado_fuego
+        (0.75, 0.78),  # 20 rayo_orbital
+        (0.56, 0.76),  # 21 bomba_antigravedad
+        (0.75, 0.75),  # 22 geiser_magma
+        (0.55, 0.58),  # 23 esfera_plasma
+        (0.52, 0.85),  # 24 enjambre_cohetes
+        (2.00, 1.35),  # 25 bateria_supernova_300
     ]
     comp_groups: dict = {
         "fcx:state_idle": {"minecraft:mark_variant": {"value": 0}},
@@ -1492,7 +2192,7 @@ def build_animations_and_entity() -> None:
         "fcx:mode_projectile": {"remove": {"component_groups": ["fcx:mode_thrown", "fcx:mode_static"]}, "add": {"component_groups": ["fcx:mode_projectile"]}},
         "fcx:make_persistent": {"add": {"component_groups": ["fcx:persistent_on"]}},
     }
-    var_names = [f"fcx:var_{i}" for i in range(16)]
+    var_names = [f"fcx:var_{i}" for i in range(26)]
     for i, (cw, ch) in enumerate(collision_sizes):
         vn = f"fcx:var_{i}"
         comp_groups[vn] = {
@@ -1571,6 +2271,17 @@ ITEM_SPECS = [
     ("torito_infernal", "Torito Infernal 3D", "Torito Infernal 3D", "Infernal Fire Bull 3D", 2, False, True),
     ("lluvia_cohetes", "Bengala de Bombardeo Aéreo", "Bengala de Bombardeo Aéreo", "Airstrike Signal Flare", 4, True, False),
     ("bateria_apocalipsis_150", "Batería Apocalipsis · 150 Bombas 3D", "Batería Apocalipsis · 150 Bombas 3D", "Apocalypse Battery · 150 Bombs 3D", 1, False, True),
+    # --- FASE 3 (10 nuevos items Arsenal Prohibido) ---
+    ("bomba_singularidad", "Bomba de Singularidad 3D", "Bomba de Singularidad 3D", "Singularity Vortex Bomb 3D", 4, False, True),
+    ("cohete_tormenta", "Cohete Tormenta Tesla 3D", "Cohete Tormenta Tesla 3D", "Tesla Storm Rocket 3D", 4, False, False),
+    ("bomba_sismica", "Bomba Sísmica Tectónica 3D", "Bomba Sísmica Tectónica 3D", "Tectonic Seismic Bomb 3D", 8, False, False),
+    ("tornado_fuego", "Tornado de Fuego 3D", "Tornado de Fuego 3D", "Inferno Fire Tornado 3D", 2, False, True),
+    ("rayo_orbital", "Baliza de Rayo Orbital 3D", "Baliza de Rayo Orbital 3D", "Orbital Solar Beam Beacon 3D", 2, False, True),
+    ("bomba_antigravedad", "Bomba Antigravedad 3D", "Bomba Antigravedad 3D", "Anti-Gravity Levitation Bomb 3D", 8, False, False),
+    ("geiser_magma", "Géiser de Magma Volcánico 3D", "Géiser de Magma Volcánico 3D", "Volcanic Magma Geyser 3D", 8, False, False),
+    ("esfera_plasma", "Esfera de Plasma Rebotante 3D", "Esfera de Plasma Rebotante 3D", "Bouncing Plasma Orb 3D", 8, False, False),
+    ("enjambre_cohetes", "Cápsula Enjambre de Cohetes 3D", "Cápsula Enjambre de Cohetes 3D", "Rocket Swarm Pod 3D", 4, False, False),
+    ("bateria_supernova_300", "Batería Supernova · 300 Tiros 3D", "Batería Supernova · 300 Tiros 3D", "Supernova Battery · 300 Shots 3D", 1, False, True),
 ]
 
 
@@ -1853,6 +2564,123 @@ def _draw_icon(name: str) -> Image.Image:
         # Placa central oro 150
         box(6, 9, 9, 12, Y1); px[7, 10] = R1; px[8, 10] = R1; px[14, 1] = SP
 
+    # --- FASE 3 ICONOS 16x16 ---
+    elif name == "bomba_singularidad":
+        # Esfera de obsidiana con borde brillante morado, nucleo abisal y anillos giroscopicos
+        P1 = (232, 72, 255, 255)
+        P2 = (142, 38, 212, 255)
+        OB = (68, 28, 108, 255)
+        box(3, 3, 12, 12, O)
+        box(4, 4, 11, 11, P2)
+        box(5, 5, 10, 10, OB)
+        box(6, 6, 9, 9, (12, 6, 20, 255))
+        d.line([(1, 11), (14, 4)], fill=P1)
+        d.line([(2, 3), (13, 12)], fill=P2)
+        px[5, 5] = P1; px[10, 10] = P1; px[8, 4] = SP; px[7, 4] = W1
+
+    elif name == "cohete_tormenta":
+        # Cilindro metalico con bobinas de cobre, aros azul electrico y pararrayos
+        CU = (204, 114, 46, 255)
+        EL = (54, 218, 255, 255)
+        box(5, 4, 10, 14, O)
+        box(6, 5, 9, 13, S1)
+        box(6, 7, 9, 8, CU); box(6, 10, 9, 11, CU)
+        box(5, 6, 10, 6, EL); box(5, 9, 10, 9, EL)
+        d.line([(7, 4), (7, 0)], fill=S1); d.line([(8, 4), (8, 0)], fill=EL)
+        px[5, 2] = EL; px[10, 2] = EL; px[7, 0] = W1
+
+    elif name == "bomba_sismica":
+        # Bloque octogonal de basalto con grietas naranja y piston inferior
+        BS = (58, 54, 64, 255)
+        OR = (255, 118, 22, 255)
+        box(2, 3, 13, 11, O)
+        box(3, 4, 12, 10, BS)
+        box(3, 6, 12, 7, S2)
+        px[5, 5] = OR; px[6, 6] = Y1; px[8, 8] = OR; px[9, 9] = Y1; px[10, 5] = OR
+        box(5, 11, 10, 14, O); box(6, 12, 9, 13, S1)
+        px[8, 1] = SP; px[7, 2] = Y1
+
+    elif name == "tornado_fuego":
+        # Turbina cilindrica negra/carmesi con rejillas en espiral y torbellino igneo
+        FL1 = (255, 136, 24, 255)
+        box(3, 6, 12, 14, O)
+        box(4, 7, 11, 13, S3)
+        box(4, 13, 11, 13, Y2)
+        d.line([(4, 8), (11, 10)], fill=R1)
+        d.line([(4, 11), (11, 12)], fill=FL1)
+        box(5, 2, 10, 5, FL1); box(6, 1, 9, 4, Y1); px[7, 0] = SP; px[8, 2] = R1
+
+    elif name == "rayo_orbital":
+        # Tripode titanio/oro futurista con lente cian apuntando al cielo
+        CY = (58, 236, 255, 255)
+        TI = (212, 220, 234, 255)
+        box(4, 5, 11, 10, O)
+        box(5, 6, 10, 9, TI)
+        box(5, 6, 10, 6, Y1)
+        box(6, 3, 9, 5, O); box(7, 4, 8, 5, CY)
+        d.line([(4, 10), (2, 14)], fill=S2); d.line([(11, 10), (13, 14)], fill=S2); d.line([(7, 10), (7, 14)], fill=S2)
+        d.line([(7, 3), (7, 0)], fill=CY); px[8, 1] = SP; px[6, 1] = Y1
+
+    elif name == "bomba_antigravedad":
+        # Octaedro cristalino esmeralda/turquesa dentro de jaula metalica
+        EM = (42, 232, 176, 255)
+        EM2 = (18, 138, 108, 255)
+        box(2, 2, 13, 13, O)
+        box(3, 3, 12, 12, S2)
+        box(4, 4, 11, 11, (20, 24, 34, 255))
+        # Octaedro diamante en centro
+        px[7, 4] = EM; px[8, 4] = EM
+        box(6, 5, 9, 10, EM2)
+        box(5, 6, 10, 9, EM)
+        px[7, 11] = EM2; px[8, 11] = EM2
+        box(7, 6, 8, 9, W1)
+        px[2, 2] = EM; px[13, 2] = EM; px[2, 13] = EM; px[13, 13] = EM
+
+    elif name == "geiser_magma":
+        # Cono volcanico acorazado oscuro con chimenea de lava brillante
+        LV1 = (255, 122, 22, 255)
+        box(2, 7, 13, 14, O)
+        box(3, 8, 12, 13, S3)
+        box(4, 6, 11, 8, S2)
+        box(5, 8, 6, 13, S1); box(9, 8, 10, 13, S1)
+        box(6, 4, 9, 7, LV1); box(7, 2, 8, 6, Y1); px[6, 1] = R1; px[9, 2] = SP
+
+    elif name == "esfera_plasma":
+        # Orbe facetado verde acido con aros magenta neon
+        AC = (146, 255, 54, 255)
+        MG = (248, 58, 228, 255)
+        box(3, 3, 12, 12, O)
+        box(4, 4, 11, 11, G2)
+        box(5, 5, 10, 10, AC)
+        box(7, 7, 8, 8, W1)
+        d.line([(1, 10), (14, 5)], fill=MG)
+        d.line([(4, 2), (11, 13)], fill=MG)
+        px[13, 2] = MG; px[2, 13] = AC
+
+    elif name == "enjambre_cohetes":
+        # Capsula ojival amarilla/negra con micro-misiles visibles arriba
+        box(4, 4, 11, 14, O)
+        box(5, 5, 10, 13, Y1)
+        box(5, 9, 10, 10, S3)
+        box(3, 11, 4, 14, S2); box(11, 11, 12, 14, S2)
+        px[5, 3] = R1; px[7, 2] = R1; px[9, 3] = R1
+        px[6, 1] = SP; px[8, 1] = Y1
+
+    elif name == "bateria_supernova_300":
+        # Plataforma monumental obsidiana/titanio con bobinas cian/magenta y racks
+        CY = (58, 242, 255, 255)
+        MG = (248, 62, 228, 255)
+        OB = (36, 22, 62, 255)
+        box(0, 6, 15, 15, O)
+        box(1, 7, 14, 14, OB)
+        box(1, 7, 14, 7, S1)
+        box(1, 7, 2, 14, CY); box(13, 7, 14, 14, MG)
+        px[1, 10] = MG; px[14, 10] = CY
+        for bx in (3, 7, 11):
+            box(bx, 2, bx + 1, 6, O)
+            px[bx, 3] = S1; px[bx + 1, 3] = CY; px[bx, 2] = SP
+        box(6, 9, 9, 12, CY); px[7, 10] = W1; px[8, 10] = MG
+
     out = RP / "textures" / "items" / f"fcx_{name}.png"
     im.save(out, optimize=True)
     return im
@@ -1915,6 +2743,17 @@ def build_items_and_recipes() -> dict[str, Image.Image]:
         ("fcx_torito_infernal", ["CGC", "BTB", "IGI"], {"C": "minecraft:fire_charge", "G": "minecraft:gunpowder", "B": "minecraft:blaze_powder", "T": "minecraft:tnt", "I": "minecraft:iron_ingot"}, "minecraft:blaze_powder", 1),
         ("fcx_lluvia_cohetes", ["RCR", "TTT", "IGI"], {"R": "minecraft:redstone", "C": "minecraft:fire_charge", "T": "minecraft:tnt", "I": "minecraft:iron_ingot", "G": "minecraft:gunpowder"}, "minecraft:fire_charge", 1),
         ("fcx_bateria_apocalipsis_150", ["CTC", "DND", "ONO"], {"C": "minecraft:fire_charge", "T": "minecraft:tnt", "D": "minecraft:diamond", "N": "minecraft:nether_star", "O": "minecraft:obsidian"}, "minecraft:nether_star", 1),
+        # --- FASE 3 RECETAS ARSENAL PROHIBIDO ---
+        ("fcx_bomba_singularidad", ["OAO", "AEA", "OGO"], {"O": "minecraft:obsidian", "A": "minecraft:amethyst_shard", "E": "minecraft:ender_pearl", "G": "minecraft:gunpowder"}, "minecraft:ender_pearl", 2),
+        ("fcx_cohete_tormenta", [" C ", "CRC", "ITI"], {"C": "minecraft:copper_ingot", "R": "minecraft:redstone", "I": "minecraft:iron_ingot", "T": "minecraft:tnt"}, "minecraft:copper_ingot", 2),
+        ("fcx_bomba_sismica", ["BIB", "GTG", "PIP"], {"B": "minecraft:basalt", "I": "minecraft:iron_ingot", "G": "minecraft:gunpowder", "T": "minecraft:tnt", "P": "minecraft:piston"}, "minecraft:piston", 2),
+        ("fcx_tornado_fuego", ["CBC", "FTF", "GBG"], {"C": "minecraft:fire_charge", "B": "minecraft:blaze_rod", "F": "minecraft:feather", "T": "minecraft:tnt", "G": "minecraft:gunpowder"}, "minecraft:blaze_rod", 1),
+        ("fcx_rayo_orbital", ["GSG", "DND", "ITI"], {"G": "minecraft:gold_block", "S": "minecraft:spyglass", "D": "minecraft:diamond", "N": "minecraft:nether_star", "I": "minecraft:iron_block", "T": "minecraft:tnt"}, "minecraft:nether_star", 1),
+        ("fcx_bomba_antigravedad", ["IEI", "FBF", "IGI"], {"I": "minecraft:iron_ingot", "E": "minecraft:ender_pearl", "F": "minecraft:feather", "B": "minecraft:shulker_shell", "G": "minecraft:gunpowder"}, "minecraft:shulker_shell", 2),
+        ("fcx_geiser_magma", ["OMO", "GTG", "MBM"], {"O": "minecraft:obsidian", "M": "minecraft:magma_cream", "G": "minecraft:gunpowder", "T": "minecraft:tnt", "B": "minecraft:blaze_powder"}, "minecraft:magma_cream", 2),
+        ("fcx_esfera_plasma", ["SRS", "LGL", "SRS"], {"S": "minecraft:slime_ball", "R": "minecraft:redstone", "L": "minecraft:glowstone_dust", "G": "minecraft:gunpowder"}, "minecraft:slime_ball", 2),
+        ("fcx_enjambre_cohetes", ["CCC", "GTG", "IRI"], {"C": "minecraft:fire_charge", "G": "minecraft:gunpowder", "T": "minecraft:tnt", "I": "minecraft:iron_ingot", "R": "minecraft:redstone"}, "minecraft:tnt", 2),
+        ("fcx_bateria_supernova_300", ["DND", "ETE", "ONO"], {"D": "minecraft:diamond_block", "N": "minecraft:nether_star", "E": "minecraft:ender_eye", "T": "minecraft:tnt", "O": "minecraft:crying_obsidian"}, "minecraft:nether_star", 1),
     ]
     for rname, pattern, key_map, unlock_item, count in recipes:
         item_id = f"fcx:{rname[4:]}"
@@ -2178,6 +3017,138 @@ def build_particles() -> None:
                 },
                 "minecraft:particle_appearance_tinting": {
                     "color": ["variable.cr", "variable.cg", "variable.cb", "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.5)"]
+                },
+            },
+        },
+    })
+
+    # --- FASE 3 PARTICULAS EMISIVAS (particles_add, 1.10.0) ---
+
+    # 8. fcx:pc_void_vortex (remolino oscuro/violeta/magenta hacia adentro)
+    write_json(RP / "particles" / "fcx_pc_void_vortex.particle.json", {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:pc_void_vortex",
+                "basic_render_parameters": {"material": "particles_add", "texture": "textures/particle/fcx_pc_spark"},
+            },
+            "components": {
+                "minecraft:emitter_initialization": {"creation_expression": init_rgb.format(dr="0.72", dg="0.14", db="0.96")},
+                "minecraft:emitter_rate_instant": {"num_particles": 24},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.08},
+                "minecraft:emitter_shape_sphere": {"radius": 4.2, "surface_only": True, "direction": "inwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.50, 0.75)"},
+                "minecraft:particle_initial_speed": "math.random(5.2, 7.8)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 0.4, 0], "linear_drag_coefficient": 0.45},
+                "minecraft:particle_appearance_billboard": {
+                    "size": ["0.38 * (1.0 - 0.55 * (v.particle_age / v.particle_lifetime))", "0.38 * (1.0 - 0.55 * (v.particle_age / v.particle_lifetime))"],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "variable.cr * (0.65 + 0.35 * (v.particle_age / v.particle_lifetime))",
+                        "variable.cg",
+                        "variable.cb",
+                        "math.sin((v.particle_age / v.particle_lifetime) * 3.14159)",
+                    ]
+                },
+            },
+        },
+    })
+
+    # 9. fcx:pc_tesla_arc (chispas electricas quebradas cian/blanco)
+    write_json(RP / "particles" / "fcx_pc_tesla_arc.particle.json", {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:pc_tesla_arc",
+                "basic_render_parameters": {"material": "particles_add", "texture": "textures/particle/fcx_pc_spark"},
+            },
+            "components": {
+                "minecraft:emitter_initialization": {"creation_expression": init_rgb.format(dr="0.38", dg="0.94", db="1.0")},
+                "minecraft:emitter_rate_instant": {"num_particles": 16},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.06},
+                "minecraft:emitter_shape_sphere": {"radius": 0.5, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.20, 0.42)"},
+                "minecraft:particle_initial_speed": "math.random(6.5, 13.0)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -2.5, 0], "linear_drag_coefficient": 2.4},
+                "minecraft:particle_appearance_billboard": {
+                    "size": ["0.30 * (1.0 - 0.3 * (v.particle_age / v.particle_lifetime))", "0.48 * (1.0 - 0.3 * (v.particle_age / v.particle_lifetime))"],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.min(1.0, variable.cr + 0.55 * (1.0 - v.particle_age / v.particle_lifetime))",
+                        "math.min(1.0, variable.cg + 0.25 * (1.0 - v.particle_age / v.particle_lifetime))",
+                        "variable.cb",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.4)",
+                    ]
+                },
+            },
+        },
+    })
+
+    # 10. fcx:pc_orbital_beam (columna luminosa vertical densa oro/cian)
+    write_json(RP / "particles" / "fcx_pc_orbital_beam.particle.json", {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:pc_orbital_beam",
+                "basic_render_parameters": {"material": "particles_add", "texture": "textures/particle/fcx_pc_spark"},
+            },
+            "components": {
+                "minecraft:emitter_initialization": {"creation_expression": init_rgb.format(dr="0.65", dg="0.96", db="1.0")},
+                "minecraft:emitter_rate_instant": {"num_particles": 18},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.08},
+                "minecraft:emitter_shape_disc": {"radius": 0.75, "plane_normal": "y", "surface_only": False, "direction": [0, 1, 0]},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.85, 1.35)"},
+                "minecraft:particle_initial_speed": "math.random(10.0, 16.0)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 8.0, 0], "linear_drag_coefficient": 0.2},
+                "minecraft:particle_appearance_billboard": {
+                    "size": ["0.72 + (v.particle_age / v.particle_lifetime) * 0.45", "1.35 + (v.particle_age / v.particle_lifetime) * 0.65"],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.min(1.0, variable.cr + 0.35 * (1.0 - v.particle_age / v.particle_lifetime))",
+                        "variable.cg",
+                        "variable.cb",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.6)",
+                    ]
+                },
+            },
+        },
+    })
+
+    # 11. fcx:pc_plasma_orb (orbe neon pulsante con estela brillante)
+    write_json(RP / "particles" / "fcx_pc_plasma_orb.particle.json", {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:pc_plasma_orb",
+                "basic_render_parameters": {"material": "particles_add", "texture": "textures/particle/fcx_pc_spark"},
+            },
+            "components": {
+                "minecraft:emitter_initialization": {"creation_expression": init_rgb.format(dr="0.52", dg="1.0", db="0.32")},
+                "minecraft:emitter_rate_instant": {"num_particles": 10},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.08},
+                "minecraft:emitter_shape_sphere": {"radius": 0.32, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.45, 0.85)"},
+                "minecraft:particle_initial_speed": "math.random(1.2, 3.6)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 0.6, 0], "linear_drag_coefficient": 1.6},
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "(0.42 + 0.14 * math.sin(v.particle_age * 18.0)) * (1.0 - 0.45 * (v.particle_age / v.particle_lifetime))",
+                        "(0.42 + 0.14 * math.sin(v.particle_age * 18.0)) * (1.0 - 0.45 * (v.particle_age / v.particle_lifetime))",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": ["variable.cr", "variable.cg", "variable.cb", "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.4)"]
                 },
             },
         },
@@ -2464,6 +3435,75 @@ def generate_phase2_qa_sheet(geos: list[dict], atlas_img: Image.Image, icons: di
     return out
 
 
+def generate_phase3_qa_sheet(geos: list[dict], atlas_img: Image.Image, icons: dict[str, Image.Image]) -> Path:
+    pad = 10
+    tile_w = 136
+    tile_h = 154
+    pair_w = tile_w * 2 + 4
+    p3_specs = [
+        (16, "v16: Singularidad"),
+        (17, "v17: Cohete Tormenta"),
+        (18, "v18: Bomba Sismica"),
+        (19, "v19: Tornado de Fuego"),
+        (20, "v20: Rayo Orbital"),
+        (21, "v21: Antigravedad"),
+        (22, "v22: Geiser Magma"),
+        (23, "v23: Esfera Plasma"),
+        (24, "v24: Enjambre Cohetes"),
+        (25, "v25: Bateria Supernova 300"),
+    ]
+    # Grid 3 columnas x 4 filas (10 variantes nuevas) + panel inferior para Atlas 128x256 + 10 iconos
+    cols = 3
+    w = cols * pair_w + (cols + 1) * pad
+    row_h = tile_h + 24
+    h = 40 + 4 * (row_h + pad) + 276 + pad
+
+    sheet = Image.new("RGBA", (w, h), (11, 14, 22, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, 12), "FCX Pirotecnia Clandestina FASE 3 - 10 Variantes 3D (v16..v25) + Atlas 128x256 + 10 Iconos 16x16", fill=(236, 132, 255, 255))
+
+    for idx, (var_idx, lbl) in enumerate(p3_specs):
+        col = idx % cols
+        row = idx // cols
+        x0 = pad + col * (pair_w + pad)
+        y0 = 40 + row * (row_h + pad)
+        f_scale = 2.9 if var_idx == 25 else 4.2
+        front = render_geo_tile(geos[var_idx], atlas_img, tile_w, tile_h, yaw_deg=26.0, pitch_deg=-22.0, fixed_scale=f_scale, ground_y_px=126)
+        back = render_geo_tile(geos[var_idx], atlas_img, tile_w, tile_h, yaw_deg=206.0, pitch_deg=-22.0, fixed_scale=f_scale, ground_y_px=126)
+        ImageDraw.Draw(front).line([(6, 126), (tile_w - 6, 126)], fill=(68, 86, 118, 255), width=1)
+        ImageDraw.Draw(back).line([(6, 126), (tile_w - 6, 126)], fill=(68, 86, 118, 255), width=1)
+        ImageDraw.Draw(front).text((5, 5), "Frontal 3/4", fill=(180, 212, 250, 255))
+        ImageDraw.Draw(back).text((5, 5), "Trasera 3/4", fill=(180, 212, 250, 255))
+        sheet.paste(front, (x0, y0))
+        sheet.paste(back, (x0 + tile_w + 4, y0))
+        draw.rectangle([x0, y0 + tile_h, x0 + pair_w, y0 + row_h], fill=(24, 30, 44, 255))
+        draw.text((x0 + 8, y0 + tile_h + 6), lbl, fill=(246, 248, 255, 255))
+
+    # Panel inferior: Atlas 128x256 + 10 nuevos iconos Fase 3 en 2 filas de 5
+    y_bot = 40 + 4 * (row_h + pad)
+    draw.rectangle([pad, y_bot, pad + 168, y_bot + 266], fill=(20, 25, 38, 255))
+    atlas_scaled = atlas_img.resize((120, 240), Image.NEAREST)
+    sheet.paste(atlas_scaled, (pad + 24, y_bot + 6), atlas_scaled)
+    draw.text((pad + 12, y_bot + 250), f"Atlas 128x256 ({len(TILES)}t)", fill=(242, 246, 255, 255))
+
+    ix_start = pad + 180
+    rem_w = w - ix_start - pad
+    slot_w = (rem_w - 4 * 8) // 5
+    for idx, (key, _, _, _, _, _, _) in enumerate(ITEM_SPECS[22:]):
+        c = idx % 5
+        r = idx // 5
+        sx = ix_start + c * (slot_w + 8)
+        sy = y_bot + r * 124
+        draw.rectangle([sx, sy, sx + slot_w, sy + 112], fill=(22, 28, 42, 255))
+        ic = icons[f"fcx_{key}"].resize((72, 72), Image.NEAREST)
+        sheet.paste(ic, (sx + (slot_w - 72) // 2, sy + 10), ic)
+        draw.text((sx + 6, sy + 90), key[:17], fill=(224, 232, 248, 255))
+
+    out = QA_DIR / "pyro_combat_phase3_qa.png"
+    sheet.save(out, optimize=True)
+    return out
+
+
 def build_pack_icons(icons: dict[str, Image.Image]) -> None:
     """Genera pack_icon.png 64x64 para BP y RP (elimina CPACKICON101 en mct)."""
     base = Image.new("RGBA", (64, 64), (24, 14, 18, 255))
@@ -2489,10 +3529,12 @@ def main() -> None:
     build_translations()
     qa_png = generate_qa_sheet(geos, atlas_img, icons)
     qa_p2_png = generate_phase2_qa_sheet(geos, atlas_img, icons)
+    qa_p3_png = generate_phase3_qa_sheet(geos, atlas_img, icons)
     print(f"[OK] Atlas: {atlas_path.name} ({len(TILES)} tiles verificados std>=6.0)")
-    print(f"[OK] Modelos 3D: {len(geos)} variantes | Iconos: {len(icons)} | Particulas: 7 | Recetas: {len(ITEM_SPECS)}")
+    print(f"[OK] Modelos 3D: {len(geos)} variantes | Iconos: {len(icons)} | Particulas: 11 | Recetas: {len(ITEM_SPECS)}")
     print(f"[OK] Render QA 3D Fase 1: {qa_png}")
     print(f"[OK] Render QA 3D Fase 2: {qa_p2_png}")
+    print(f"[OK] Render QA 3D Fase 3: {qa_p3_png}")
 
 
 if __name__ == "__main__":

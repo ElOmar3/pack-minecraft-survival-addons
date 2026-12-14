@@ -161,6 +161,160 @@
           "scale": "0.95 + math.sin(query.life_time * 1980.0) * 0.45"
         }
       }
+    },
+    "animation.fcx_pyro_combat.singularity_spin": {
+      "loop": true,
+      "bones": {
+        "core": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 360.0) * 0.6",
+            0.0
+          ],
+          "scale": "0.90 + math.sin(query.life_time * 1080.0) * 0.16"
+        },
+        "ring_a": {
+          "rotation": [
+            "query.life_time * 360.0",
+            "query.life_time * 540.0",
+            0.0
+          ]
+        },
+        "ring_b": {
+          "rotation": [
+            "-query.life_time * 420.0",
+            0.0,
+            "query.life_time * 480.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.tesla_buzz": {
+      "loop": true,
+      "bones": {
+        "coils": {
+          "scale": [
+            "1.0 + math.sin(query.life_time * 2520.0) * 0.04",
+            1.0,
+            "1.0 + math.cos(query.life_time * 2520.0) * 0.04"
+          ]
+        },
+        "spark": {
+          "rotation": [
+            0.0,
+            "query.life_time * 1440.0",
+            0.0
+          ],
+          "scale": "0.95 + math.abs(math.sin(query.life_time * 2880.0)) * 0.55"
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.orbital_beacon_pulse": {
+      "loop": true,
+      "bones": {
+        "lens": {
+          "rotation": [
+            0.0,
+            "query.life_time * 240.0",
+            0.0
+          ]
+        },
+        "beam_emitter": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 720.0) * 0.5",
+            0.0
+          ],
+          "scale": [
+            "1.0 + math.sin(query.life_time * 1440.0) * 0.25",
+            "1.0 + math.abs(math.sin(query.life_time * 1440.0)) * 0.85",
+            "1.0 + math.sin(query.life_time * 1440.0) * 0.25"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.antigrav_hover": {
+      "loop": true,
+      "bones": {
+        "cage": {
+          "rotation": [
+            0.0,
+            "query.life_time * 120.0",
+            0.0
+          ],
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 360.0) * 0.8",
+            0.0
+          ]
+        },
+        "crystal": {
+          "rotation": [
+            "query.life_time * 180.0",
+            "-query.life_time * 360.0",
+            "query.life_time * 120.0"
+          ],
+          "position": [
+            0.0,
+            "1.0 + math.sin(query.life_time * 540.0) * 1.1",
+            0.0
+          ],
+          "scale": "0.95 + math.sin(query.life_time * 1080.0) * 0.14"
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.plasma_pulse": {
+      "loop": true,
+      "bones": {
+        "orb": {
+          "rotation": [
+            "query.life_time * 300.0",
+            "query.life_time * 420.0",
+            0.0
+          ],
+          "scale": "0.92 + math.sin(query.life_time * 1440.0) * 0.18"
+        },
+        "rings": {
+          "rotation": [
+            "-query.life_time * 540.0",
+            "query.life_time * 720.0",
+            "query.life_time * 360.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.supernova_charge": {
+      "loop": true,
+      "bones": {
+        "core": {
+          "rotation": [
+            "query.life_time * 240.0",
+            "query.life_time * 360.0",
+            0.0
+          ],
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 720.0) * 0.85",
+            0.0
+          ],
+          "scale": "query.mark_variant == 3 ? (1.15 + math.sin(query.life_time * 1800.0) * 0.35) : (0.95 + math.sin(query.life_time * 720.0) * 0.20)"
+        },
+        "coils": {
+          "scale": [
+            "1.0 + math.sin(query.life_time * 1440.0) * 0.04",
+            "1.0 + math.abs(math.sin(query.life_time * 900.0)) * 0.05",
+            "1.0 + math.sin(query.life_time * 1440.0) * 0.04"
+          ]
+        },
+        "spark": {
+          "rotation": [
+            0.0,
+            "query.life_time * 1080.0",
+            0.0
+          ],
+          "scale": "1.0 + math.sin(query.life_time * 2160.0) * 0.45"
+        }
+      }
     }
   }
 }

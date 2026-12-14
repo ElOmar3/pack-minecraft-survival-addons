@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:enjambre_cohetes",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_enjambre_cohetes",
+      "minecraft:display_name": {
+        "value": "Cápsula Enjambre de Cohetes 3D"
+      },
+      "minecraft:max_stack_size": 4,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

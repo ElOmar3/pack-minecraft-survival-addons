@@ -154,6 +154,72 @@
           "load_on_low_memory": true
         }
       ]
+    },
+    "fcx.pc.void_implode": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/void_implode",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.tesla_zap": {
+      "category": "neutral",
+      "max_distance": 84,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/tesla_zap",
+          "volume": 0.98,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.seismic_quake": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/seismic_quake",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.orbital_charge": {
+      "category": "neutral",
+      "max_distance": 104,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/orbital_charge",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.plasma_bounce": {
+      "category": "neutral",
+      "max_distance": 68,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/plasma_bounce",
+          "volume": 0.94,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.swarm_whine": {
+      "category": "neutral",
+      "max_distance": 84,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/swarm_whine",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
     }
   }
 }

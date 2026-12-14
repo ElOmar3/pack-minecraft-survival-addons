@@ -111,6 +111,56 @@
       "textures": [
         "textures/items/fcx_bateria_apocalipsis_150"
       ]
+    },
+    "fcx_bomba_singularidad": {
+      "textures": [
+        "textures/items/fcx_bomba_singularidad"
+      ]
+    },
+    "fcx_cohete_tormenta": {
+      "textures": [
+        "textures/items/fcx_cohete_tormenta"
+      ]
+    },
+    "fcx_bomba_sismica": {
+      "textures": [
+        "textures/items/fcx_bomba_sismica"
+      ]
+    },
+    "fcx_tornado_fuego": {
+      "textures": [
+        "textures/items/fcx_tornado_fuego"
+      ]
+    },
+    "fcx_rayo_orbital": {
+      "textures": [
+        "textures/items/fcx_rayo_orbital"
+      ]
+    },
+    "fcx_bomba_antigravedad": {
+      "textures": [
+        "textures/items/fcx_bomba_antigravedad"
+      ]
+    },
+    "fcx_geiser_magma": {
+      "textures": [
+        "textures/items/fcx_geiser_magma"
+      ]
+    },
+    "fcx_esfera_plasma": {
+      "textures": [
+        "textures/items/fcx_esfera_plasma"
+      ]
+    },
+    "fcx_enjambre_cohetes": {
+      "textures": [
+        "textures/items/fcx_enjambre_cohetes"
+      ]
+    },
+    "fcx_bateria_supernova_300": {
+      "textures": [
+        "textures/items/fcx_bateria_supernova_300"
+      ]
     }
   }
 }

@@ -25,7 +25,17 @@
         "carga_c4": "geometry.fcx_pc_carga_c4",
         "bengala_bombardeo": "geometry.fcx_pc_bengala_bombardeo",
         "torito_infernal": "geometry.fcx_pc_torito_infernal",
-        "bateria_apocalipsis": "geometry.fcx_pc_bateria_apocalipsis_150"
+        "bateria_apocalipsis": "geometry.fcx_pc_bateria_apocalipsis_150",
+        "bomba_singularidad": "geometry.fcx_pc_bomba_singularidad",
+        "cohete_tormenta": "geometry.fcx_pc_cohete_tormenta",
+        "bomba_sismica": "geometry.fcx_pc_bomba_sismica",
+        "tornado_fuego": "geometry.fcx_pc_tornado_fuego",
+        "rayo_orbital": "geometry.fcx_pc_rayo_orbital",
+        "bomba_antigravedad": "geometry.fcx_pc_bomba_antigravedad",
+        "geiser_magma": "geometry.fcx_pc_geiser_magma",
+        "esfera_plasma": "geometry.fcx_pc_esfera_plasma",
+        "enjambre_cohetes": "geometry.fcx_pc_enjambre_cohetes",
+        "bateria_supernova": "geometry.fcx_pc_bateria_supernova_300"
       },
       "animations": {
         "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
@@ -35,12 +45,18 @@
         "c4_blink": "animation.fcx_pyro_combat.c4_blink",
         "torpedo_propeller": "animation.fcx_pyro_combat.torpedo_propeller",
         "torito_infernal_charge": "animation.fcx_pyro_combat.torito_infernal_charge",
-        "flare_vibrate": "animation.fcx_pyro_combat.flare_vibrate"
+        "flare_vibrate": "animation.fcx_pyro_combat.flare_vibrate",
+        "singularity_spin": "animation.fcx_pyro_combat.singularity_spin",
+        "tesla_buzz": "animation.fcx_pyro_combat.tesla_buzz",
+        "orbital_beacon_pulse": "animation.fcx_pyro_combat.orbital_beacon_pulse",
+        "antigrav_hover": "animation.fcx_pyro_combat.antigrav_hover",
+        "plasma_pulse": "animation.fcx_pyro_combat.plasma_pulse",
+        "supernova_charge": "animation.fcx_pyro_combat.supernova_charge"
       },
       "scripts": {
         "animate": [
           {
-            "fuse_pulse": "query.mark_variant == 1 && query.variant != 2 && query.variant != 4 && query.variant != 7 && query.variant != 11 && query.variant != 12 && query.variant != 13"
+            "fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22)"
           },
           {
             "mine_blink": "query.variant == 2"
@@ -58,10 +74,28 @@
             "c4_blink": "query.variant == 12"
           },
           {
-            "flare_vibrate": "query.variant == 13"
+            "flare_vibrate": "query.variant == 13 || query.variant == 24"
           },
           {
             "torito_infernal_charge": "query.variant == 14 && query.mark_variant == 3"
+          },
+          {
+            "singularity_spin": "query.variant == 16"
+          },
+          {
+            "tesla_buzz": "query.variant == 17"
+          },
+          {
+            "orbital_beacon_pulse": "query.variant == 20"
+          },
+          {
+            "antigrav_hover": "query.variant == 21"
+          },
+          {
+            "plasma_pulse": "query.variant == 23"
+          },
+          {
+            "supernova_charge": "query.variant == 25"
           }
         ]
       },
