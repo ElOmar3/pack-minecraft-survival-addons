@@ -2,16 +2,16 @@
 
 # Pack de Addons Survival para Minecraft BDS (`1.26.x`)
 
-**Ecosistema survival modular, interconectado y 100% en español compuesto por 27 Behavior Packs + 1 Resource Pack, con persistencia externa SQLite V3 y cero toggles experimentales.**
+**Ecosistema survival modular, interconectado y 100% en español compuesto por 28 Behavior Packs + 2 Resource Packs, con persistencia externa SQLite V3 y cero toggles experimentales.**
 
 [![BDS 1.26.x](https://img.shields.io/badge/BDS-1.26.x%20(1.26.60%2B)-2ea44f?style=for-the-badge&logo=minecraft&logoColor=white)](#instalacion)
 [![Script API 2.11.0](https://img.shields.io/badge/Script%20API-%40minecraft%2Fserver%202.11.0-0969da?style=for-the-badge)](AGENTS.md)
-[![Addons](https://img.shields.io/badge/Suite-27%20Behavior%20Packs%20%2B%201%20RP-8250df?style=for-the-badge)](#los-27-addons)
+[![Addons](https://img.shields.io/badge/Suite-28%20Behavior%20Packs%20%2B%202%20RP-8250df?style=for-the-badge)](#los-27-addons)
 [![SQLite V3](https://img.shields.io/badge/Persistencia-SQLite%20V3%20(WAL)-bf8700?style=for-the-badge&logo=sqlite&logoColor=white)](#arquitectura-sqlite)
 [![Cero Experimentales](https://img.shields.io/badge/Experimentales-0%20Toggles-1a7f37?style=for-the-badge)](#pilares-del-ecosistema)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-6e7781?style=for-the-badge)](LICENSE)
 
-[Pilares del Ecosistema](#pilares-del-ecosistema) · [Cómo se Conectan](#como-se-conectan) · [Los 27 Addons](#los-27-addons) · [Arquitectura SQLite](#arquitectura-sqlite) · [Módulo Estacional](#modulo-estacional) · [Instalación](#instalacion) · [Herramientas](#herramientas)
+[Pilares del Ecosistema](#pilares-del-ecosistema) · [Cómo se Conectan](#como-se-conectan) · [Los 28 Addons](#los-27-addons) · [Arquitectura SQLite](#arquitectura-sqlite) · [Módulo Estacional](#modulo-estacional) · [Instalación](#instalacion) · [Herramientas](#herramientas)
 
 </div>
 
@@ -105,9 +105,9 @@ flowchart LR
 ---
 
 <a id="los-27-addons"></a>
-## Catálogo Completo: 27 Behavior Packs + 1 Resource Pack
+## Catálogo Completo: 28 Behavior Packs + 2 Resource Packs
 
-Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`customCommandRegistry`) normalizados al español y organizados en **6 dominios** (**4 + 5 + 10 + 2 + 5 + 1 = 27 Behavior Packs** y **1 Resource Pack**).
+Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`customCommandRegistry`) normalizados al español y organizados en **6 dominios** (**4 + 5 + 10 + 3 + 5 + 1 = 28 Behavior Packs** y **2 Resource Packs**).
 
 <details open>
 <summary><strong>1. Núcleo, Navegación y Calidad de Vida (4 Behavior Packs)</strong></summary>
@@ -153,12 +153,13 @@ Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`cust
 </details>
 
 <details>
-<summary><strong>4. Protección, PvP y Seguridad del Mundo (2 Behavior Packs)</strong></summary>
+<summary><strong>4. Protección, PvP, Combate Pirotécnico y Seguridad del Mundo (3 Behavior Packs + 1 Resource Pack)</strong></summary>
 
 | Addon | Comandos Clave | Qué aporta al ecosistema |
 |---|---|---|
 | `protection_addon` | `/s:pos1`, `/s:pos2`, `/s:proteger`, `/s:desproteger`, `/s:zonas`, `/s:zona`, `/s:duelo`, `/s:coliseopvp`, `/s:adminproteger`, `/s:admincomunidad`, `/s:admincoliseo` | Reclamos por volumen (`$2,000 + $4/bloque`), bordes en partículas (`villager_happy`), banderas (`pvp`, `explosions`, `visitor_doors`), **SafeZones admin** que bloquean fuego/mecheros/fireballs/propagación, zonas comunitarias y coliseos de duelo 1v1 (`clans:sync_coliseums`). |
 | `newbie_addon` | `/s:pvp`, `/s:rtp` | Experiencia de primer ingreso con persistencia *fail-closed*: **30 min de inmunidad PvP**, guía interactiva única en primer ingreso (5 pasos) y teletransporte aleatorio seguro (`/s:rtp`). |
+| `pyro_combat_addon` + `pyro_combat_rp` | `/s:caos` *(Admin)* | **Pirotecnia Clandestina (`v1.0.0`)**: 12 explosivos y armas pirotécnicas destructivas con física real, 9 modelos 3D, 4 partículas emisivas, 8 SFX OGG (`~298.8 KB` totales en RP), tienda (`shop_addon`), protección en `lag_cleaner_addon` y neutralización automática en Spawn, claims protegidos e inmunidad de novatos. |
 
 </details>
 
@@ -244,7 +245,7 @@ La temporada navideña está diseñada como una capa **100% contenida y reversib
 git clone https://github.com/ElOmar3/pack-minecraft-survival-addons.git
 cd pack-minecraft-survival-addons
 
-# 2. Instala los 27 Behavior Packs, el Resource Pack, bridge/, tools/ y world_config/
+# 2. Instala los 28 Behavior Packs, los 2 Resource Packs, bridge/, tools/ y world_config/
 chmod +x install.sh start-server.sh
 ./install.sh /ruta/a/tu/servidor-bds
 ```
@@ -285,8 +286,8 @@ cd /ruta/a/tu/servidor-bds
 
 ```text
 .
-├── behavior_packs/       # 27 Behavior Packs modulares (ES Modules, @minecraft/server 2.11.0)
-├── resource_packs/       # Resource Pack oficial (christmas_event_rp v1.11.0, ~1.70 MB)
+├── behavior_packs/       # 28 Behavior Packs modulares (ES Modules, @minecraft/server 2.11.0)
+├── resource_packs/       # 2 Resource Packs oficiales (christmas_event_rp v1.11.0 + pyro_combat_rp v1.0.0)
 ├── bridge/               # Demonio supervisor SQLite V3 (sqlite-daemon.js, database.js, test-bridge.js)
 ├── world_config/         # Orden oficial de carga (world_behavior_packs.json / world_resource_packs.json)
 ├── mcpacks/              # Paquetes .mcpack listos para distribución generados sin secretos
@@ -294,7 +295,7 @@ cd /ruta/a/tu/servidor-bds
 ├── sources/              # Localización base (es_MX.lang)
 ├── docs/                 # Guías operativas de administración y persistencia SQLite
 ├── .github/assets/       # Material visual optimizado para documentación
-├── manifest_addons.json  # Inventario maestro de UUIDs y versiones (27 BP + 1 RP)
+├── manifest_addons.json  # Inventario maestro de UUIDs y versiones (28 BP + 2 RP)
 ├── install.sh            # Instalador automatizado para Linux / VPS (preserva OwnerProvisioning.js)
 ├── start-server.sh       # Lanzador supervisado Linux / VPS con SQLite V3
 └── start-server.bat      # Lanzador supervisado Windows con SQLite V3
@@ -309,9 +310,10 @@ node tools/sync-shared.js --check
 # Probar el puente SQLite V3 (modo WAL, batching, chunking y reinicios)
 node bridge/test-bridge.js
 
-# Validar estructura JSON/geometrías del módulo navideño (y opcionalmente con Creator Tools)
+# Validar estructura JSON/geometrías del módulo navideño y pirotecnia clandestina (con Creator Tools)
 node tools/validate-christmas-pack.mjs
 node tools/validate-christmas-pack.mjs --mct
+node tools/validate-pyro-combat-pack.mjs --mct
 
 # Ejecutar pruebas clave de seguridad, protección y contratos compartidos
 node tools/test-shared-block.js

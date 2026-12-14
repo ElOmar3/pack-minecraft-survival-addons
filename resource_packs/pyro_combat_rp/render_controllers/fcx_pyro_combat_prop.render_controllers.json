@@ -1,0 +1,31 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_pyro_combat_prop": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.cara_diablo",
+            "Geometry.garra_tigre",
+            "Geometry.mina_cebollon",
+            "Geometry.bomba_napalm",
+            "Geometry.buscapies",
+            "Geometry.barril_polvora",
+            "Geometry.manojo_dinamita",
+            "Geometry.mortero_artilleria",
+            "Geometry.bateria_caos"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    }
+  }
+}

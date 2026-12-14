@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_vela_belica_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " C ",
+      "PGP",
+      "RTR"
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:fire_charge"
+      },
+      "P": {
+        "item": "minecraft:paper"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "R": {
+        "item": "minecraft:redstone"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:fire_charge"
+      }
+    ],
+    "result": {
+      "item": "fcx:vela_belica",
+      "count": 1
+    }
+  }
+}

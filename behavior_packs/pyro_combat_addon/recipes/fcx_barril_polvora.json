@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_barril_polvora_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "BTB",
+      "GTG",
+      "BIB"
+    ],
+    "key": {
+      "B": {
+        "item": "minecraft:coal_block"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:tnt"
+      }
+    ],
+    "result": {
+      "item": "fcx:barril_polvora",
+      "count": 1
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_garra_tigre_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " G ",
+      "GTG",
+      "CGC"
+    ],
+    "key": {
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "C": {
+        "item": "minecraft:fire_charge"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:fire_charge"
+      }
+    ],
+    "result": {
+      "item": "fcx:garra_tigre",
+      "count": 2
+    }
+  }
+}

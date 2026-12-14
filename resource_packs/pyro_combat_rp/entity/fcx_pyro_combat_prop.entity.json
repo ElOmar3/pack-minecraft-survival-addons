@@ -1,0 +1,50 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:pyro_combat_prop",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/fcx/pyro_combat_atlas"
+      },
+      "geometry": {
+        "cara_diablo": "geometry.fcx_pc_cara_diablo",
+        "garra_tigre": "geometry.fcx_pc_garra_tigre",
+        "mina_cebollon": "geometry.fcx_pc_mina_cebollon",
+        "bomba_napalm": "geometry.fcx_pc_bomba_napalm",
+        "buscapies": "geometry.fcx_pc_buscapies",
+        "barril_polvora": "geometry.fcx_pc_barril_polvora",
+        "manojo_dinamita": "geometry.fcx_pc_manojo_dinamita",
+        "mortero_artilleria": "geometry.fcx_pc_mortero_artilleria",
+        "bateria_caos": "geometry.fcx_pc_bateria_caos"
+      },
+      "animations": {
+        "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
+        "mine_blink": "animation.fcx_pyro_combat.mine_blink",
+        "mortar_recoil": "animation.fcx_pyro_combat.mortar_recoil",
+        "homing_wiggle": "animation.fcx_pyro_combat.homing_wiggle"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "fuse_pulse": "query.mark_variant == 1 && query.variant != 2 && query.variant != 4 && query.variant != 7"
+          },
+          {
+            "mine_blink": "query.variant == 2"
+          },
+          {
+            "mortar_recoil": "query.mark_variant == 3 && (query.variant == 7 || query.variant == 8)"
+          },
+          {
+            "homing_wiggle": "query.variant == 4"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_pyro_combat_prop"
+      ]
+    }
+  }
+}

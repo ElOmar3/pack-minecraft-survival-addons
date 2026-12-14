@@ -1397,6 +1397,24 @@ if (CHRISTMAS_EVENT_ENABLED) {
   });
 }
 
+CATEGORIES.push({
+  name: "Pirotecnia Clandestina",
+  items: [
+    { name: "Cara de Diablo / Hulk", id: "fcx:cara_diablo", buyPrice: 180, sellPrice: 0, searchAliases: "pirotecnia clandestina combate cara diablo hulk explosivo" },
+    { name: "Manojo de Dinamita Pirotécnica 3D", id: "fcx:manojo_dinamita", buyPrice: 220, sellPrice: 0, searchAliases: "pirotecnia clandestina combate dinamita manojo tnt explosivo" },
+    { name: "Buscapiés Perseguidor", id: "fcx:buscapies_cazador", buyPrice: 260, sellPrice: 0, searchAliases: "pirotecnia clandestina combate buscapies perseguidor cohete" },
+    { name: "Garra de Tigre · Racimo", id: "fcx:garra_tigre", buyPrice: 310, sellPrice: 0, searchAliases: "pirotecnia clandestina combate garra tigre racimo cluster" },
+    { name: "Bomba Incendiaria (Napalm)", id: "fcx:bomba_napalm", buyPrice: 340, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bomba napalm fuego incendiaria" },
+    { name: "Cebollón Mina de Proximidad", id: "fcx:mina_cebollon", buyPrice: 380, sellPrice: 0, searchAliases: "pirotecnia clandestina combate mina cebollon proximidad trampa" },
+    { name: "Barril Clandestino de Pólvora 3D", id: "fcx:barril_polvora", buyPrice: 450, sellPrice: 0, searchAliases: "pirotecnia clandestina combate barril polvora cadena explosivo" },
+    { name: "Vela Romana Bélica · 6 Tiros", id: "fcx:vela_belica", buyPrice: 490, sellPrice: 0, searchAliases: "pirotecnia clandestina combate vela romana belica tiros" },
+    { name: "Mortero de Artillería 3D", id: "fcx:mortero_artilleria", buyPrice: 820, sellPrice: 0, searchAliases: "pirotecnia clandestina combate mortero artilleria obus" },
+    { name: "Trabuco de Metralla", id: "fcx:trabuco_chispas", buyPrice: 1150, sellPrice: 0, searchAliases: "pirotecnia clandestina combate trabuco metralla escopeta" },
+    { name: "Bazuca Calibre 70", id: "fcx:bazuca_cohete", buyPrice: 1600, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bazuca calibre 70 cohete misil" },
+    { name: "Batería del Caos · 50 Bombas 3D", id: "fcx:bateria_caos_50", buyPrice: 6500, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bateria caos 50 bombas termobarica" }
+  ]
+});
+
 // Rellenar automáticamente las reglas de venta basándose en los items definidos en CATEGORIES
 for (const category of CATEGORIES) {
   if (category.items) {
@@ -1973,7 +1991,8 @@ const CATEGORY_ICONS = {
   "Granja, fauna y botín": "🐾",
   "Redstone ampliada": "🔧",
   "Catálogo Supervivencia": "📚",
-  "Navidad": "🎄"
+  "Navidad": "🎄",
+  "Pirotecnia Clandestina": "🧨"
 };
 
 const SHOP_ITEMS_PER_PAGE = 45;

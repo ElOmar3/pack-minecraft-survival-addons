@@ -1,0 +1,93 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "fcx.pc.combat_nuke": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/combat_nuke",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.cluster_crack": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/cluster_crack",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.rocket_whoosh": {
+      "category": "neutral",
+      "max_distance": 76,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/rocket_whoosh",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.napalm_ignite": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/napalm_ignite",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.mine_beep": {
+      "category": "neutral",
+      "max_distance": 64,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/mine_beep",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.homing_screech": {
+      "category": "neutral",
+      "max_distance": 72,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/homing_screech",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.barrel_fuse": {
+      "category": "neutral",
+      "max_distance": 64,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/barrel_fuse",
+          "volume": 0.9,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.shrapnel_blast": {
+      "category": "neutral",
+      "max_distance": 72,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/shrapnel_blast",
+          "volume": 0.98,
+          "load_on_low_memory": true
+        }
+      ]
+    }
+  }
+}

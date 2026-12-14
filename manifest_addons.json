@@ -1,7 +1,7 @@
 {
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
-  "total_packs": 27,
+  "total_packs": 28,
   "packs": [
     {
       "order": 1,
@@ -299,9 +299,20 @@
         11,
         0
       ]
+    },
+    {
+      "order": 28,
+      "folder": "pyro_combat_addon",
+      "name": "FCX Pirotecnia Clandestina — Combate y Explosivos",
+      "uuid": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
+      "version": [
+        1,
+        0,
+        0
+      ]
     }
   ],
-  "total_resource_packs": 1,
+  "total_resource_packs": 2,
   "resource_packs": [
     {
       "order": 1,
@@ -311,6 +322,17 @@
       "version": [
         1,
         11,
+        0
+      ]
+    },
+    {
+      "order": 2,
+      "folder": "pyro_combat_rp",
+      "name": "FCX Pirotecnia Clandestina — Texturas, Modelos 3D y Audio",
+      "uuid": "b938f693-0823-4619-b21d-ff68f4fd0313",
+      "version": [
+        1,
+        0,
         0
       ]
     }

@@ -9,8 +9,8 @@ Este documento define la arquitectura, contratos críticos, reglas obligatorias 
 - **Plataforma objetivo:** Minecraft Bedrock Dedicated Server (**BDS 1.26.x**, probado en `1.26.60.0`+).
 - **Script API:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0` (ES Modules, **cero toggles experimentales**).
 - **Composición de la suite:**
-  - **27 Behavior Packs** en `behavior_packs/` registrados en `world_config/world_behavior_packs.json` y `manifest_addons.json`.
-  - **1 Resource Pack** en `resource_packs/christmas_event_rp` registrado en `world_config/world_resource_packs.json` y `manifest_addons.json`.
+  - **28 Behavior Packs** en `behavior_packs/` registrados en `world_config/world_behavior_packs.json` y `manifest_addons.json`.
+  - **2 Resource Packs** en `resource_packs/` (`christmas_event_rp` y `pyro_combat_rp`) registrados en `world_config/world_resource_packs.json` y `manifest_addons.json`.
 - **Persistencia (Puente SQLite V3 — cero `dynamicProperties`):**
   - El almacenamiento persistente corre fuera de LevelDB mediante SQLite en modo WAL (`bridge/sqlite-daemon.js`, `bridge/database.js`).
   - Los addons emiten guardados por `console.log("[SQLITE_SAVE_V1] ...")` y reciben rehidratación segura del demonio vía `scriptevent` (`sqlite:load`, `sqlite:load_chunk`, `sqlite:sync`, `sqlite:sync_complete`), rechazando cualquier evento originado por un jugador (`event.sourceEntity?.typeId === "minecraft:player"`).
@@ -33,6 +33,11 @@ Este documento define la arquitectura, contratos críticos, reglas obligatorias 
 - **Economía estacional aislada:** `candy_canes` (nunca mezclar ni convertir directamente a `money`).
 - **Estado global y progresión compartida:** `is_blood_moon`, `playtime_state_v1`, `extra_zones_shared`, `extra_homes_shared`.
 - **Eventos de sincronización:** `clans:sync_coliseums`, `navidad:open_menu`, `crates:give_navidad_key`.
+
+### Módulo Independiente de Combate Pirotécnico (`pyro_combat_addon` + `pyro_combat_rp`, `v1.0.0`)
+- **Addon independiente del ecosistema (BP #28 + RP #2):** 12 explosivos y armas pirotécnicas destructivas con física por tick (`fcx:cara_diablo`, `fcx:garra_tigre`, `fcx:bomba_napalm`, `fcx:mina_cebollon`, `fcx:bazuca_cohete`, `fcx:trabuco_chispas`, `fcx:vela_belica`, `fcx:buscapies_cazador`, `fcx:barril_polvora`, `fcx:manojo_dinamita`, `fcx:mortero_artilleria`, `fcx:bateria_caos_50`), entidad compartida 3D `fcx:pyro_combat_prop` (`variant 0..8`, 4 animaciones), 4 partículas (`1.10.0`) y 8 SFX custom OGG Vorbis (`sounds/fcx/pc/*.ogg`, `22050 Hz` mono).
+- **Seguridad y respeto estricto de protecciones:** toda detonación pasa por `safeDestructiveExplosion(dim, pos, opts)` consultando `protecciones_db` (`protection_addon`), el punto Spawn (`home_spawn_addon`), inmunidad PvP de novatos (`newbie_addon`), `GameMode` y los toggles admin en `/s:caos` (`fcx_pc_block_break`, `fcx_pc_player_damage`). En zonas protegidas o Spawn solo dispara explosión cosmética (`breaksBlocks: false`, `causesFire: false`, `0` daño) y avisa por `actionBar`.
+- **Generadores y validador:** `tools/generate-pyro-combat-assets.py`, `tools/generate-pyro-combat-sfx.py`, `tools/validate-pyro-combat-pack.mjs`.
 
 ### Módulos de seguridad core
 - `behavior_packs/anticheat_addon/`

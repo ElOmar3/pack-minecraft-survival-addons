@@ -1,0 +1,82 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_pyro_combat.fuse_pulse": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "scale": [
+            "1.0 + math.max(0.0, math.sin(query.life_time * 1260.0)) * 0.06",
+            "1.0 - math.max(0.0, math.sin(query.life_time * 1260.0)) * 0.05",
+            "1.0 + math.max(0.0, math.sin(query.life_time * 1260.0)) * 0.06"
+          ]
+        },
+        "fuse": {
+          "rotation": [
+            "math.sin(query.life_time * 1080.0) * 6.0",
+            0.0,
+            "math.cos(query.life_time * 960.0) * 6.0"
+          ]
+        },
+        "spark": {
+          "rotation": [
+            0.0,
+            "query.life_time * 720.0",
+            0.0
+          ],
+          "scale": "0.85 + math.sin(query.life_time * 1800.0) * 0.40"
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.mine_blink": {
+      "loop": true,
+      "bones": {
+        "led": {
+          "scale": "query.mark_variant == 2 ? (1.05 + math.sin(query.life_time * 2400.0) * 0.45) : (0.85 + math.max(0.0, math.sin(query.life_time * 420.0)) * 0.35)",
+          "position": [
+            0.0,
+            "math.max(0.0, math.sin(query.life_time * 420.0)) * 0.25",
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.mortar_recoil": {
+      "loop": true,
+      "bones": {
+        "barrel": {
+          "position": [
+            0.0,
+            "-math.abs(math.sin(query.life_time * 900.0)) * 1.1",
+            "math.abs(math.sin(query.life_time * 900.0)) * 0.7"
+          ],
+          "rotation": [
+            "math.abs(math.sin(query.life_time * 900.0)) * 8.0",
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.homing_wiggle": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            "math.sin(query.life_time * 1440.0) * 6.0",
+            "math.sin(query.life_time * 1080.0) * 18.0",
+            "math.cos(query.life_time * 1260.0) * 14.0"
+          ],
+          "position": [
+            "math.sin(query.life_time * 1080.0) * 0.45",
+            "math.abs(math.sin(query.life_time * 1440.0)) * 0.35",
+            0.0
+          ]
+        },
+        "spark": {
+          "scale": "0.95 + math.sin(query.life_time * 1800.0) * 0.35"
+        }
+      }
+    }
+  }
+}

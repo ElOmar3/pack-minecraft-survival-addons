@@ -1,0 +1,50 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "FCX Pirotecnia Clandestina — Combate y Explosivos",
+    "description": "Pirotecnia Clandestina: 12 explosivos y armas pirotécnicas destructivas con física real, audio custom OGG, partículas emisivas y protección de Spawn/claims.",
+    "uuid": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "0fe423b8-6f1e-449c-b7a7-38bd8aebe6b4",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "7c2b9c23-d868-47d5-a86f-4542f1bbaff0",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

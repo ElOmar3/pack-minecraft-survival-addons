@@ -1,0 +1,66 @@
+{
+  "resource_pack_name": "pyro_combat_rp",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "fcx_cara_diablo": {
+      "textures": [
+        "textures/items/fcx_cara_diablo"
+      ]
+    },
+    "fcx_garra_tigre": {
+      "textures": [
+        "textures/items/fcx_garra_tigre"
+      ]
+    },
+    "fcx_bomba_napalm": {
+      "textures": [
+        "textures/items/fcx_bomba_napalm"
+      ]
+    },
+    "fcx_mina_cebollon": {
+      "textures": [
+        "textures/items/fcx_mina_cebollon"
+      ]
+    },
+    "fcx_bazuca_cohete": {
+      "textures": [
+        "textures/items/fcx_bazuca_cohete"
+      ]
+    },
+    "fcx_trabuco_chispas": {
+      "textures": [
+        "textures/items/fcx_trabuco_chispas"
+      ]
+    },
+    "fcx_vela_belica": {
+      "textures": [
+        "textures/items/fcx_vela_belica"
+      ]
+    },
+    "fcx_buscapies_cazador": {
+      "textures": [
+        "textures/items/fcx_buscapies_cazador"
+      ]
+    },
+    "fcx_barril_polvora": {
+      "textures": [
+        "textures/items/fcx_barril_polvora"
+      ]
+    },
+    "fcx_manojo_dinamita": {
+      "textures": [
+        "textures/items/fcx_manojo_dinamita"
+      ]
+    },
+    "fcx_mortero_artilleria": {
+      "textures": [
+        "textures/items/fcx_mortero_artilleria"
+      ]
+    },
+    "fcx_bateria_caos_50": {
+      "textures": [
+        "textures/items/fcx_bateria_caos_50"
+      ]
+    }
+  }
+}

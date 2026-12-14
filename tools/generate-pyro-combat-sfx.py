@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""
+Generador DSP fisico + post-procesado ffmpeg de los 8 SFX custom OGG Vorbis
+para Pirotecnia Clandestina (resource_packs/pyro_combat_rp/sounds/fcx/pc/):
+
+  1. combat_nuke.ogg     (~2.1s) — bombazo sismico subgrave con retumbo de escombros
+  2. cluster_crack.ogg   (~1.3s) — fractura metalica + 4 detonaciones cortas
+  3. rocket_whoosh.ogg   (~1.2s) — ignicion potente de cohete/bazuca veloz
+  4. napalm_ignite.ogg   (~1.7s) — rugido de fuego liquido expandiendose
+  5. mine_beep.ogg       (~0.6s) — pitido rapido de alarma antes de explotar
+  6. homing_screech.ogg  (~1.1s) — silbido frenetico y agresivo (Buscapies)
+  7. barrel_fuse.ogg     (~1.8s) — mecha gruesa chisporroteando con tension
+  8. shrapnel_blast.ogg  (~0.9s) — disparo seco tipo trabuco/escopeta de polvora
+
+Post-procesado obligatorio con ffmpeg:
+  - Trim de silencio inicial
+  - Normalizacion de pico a -1.0 dBFS
+  - OGG Vorbis (libvorbis), mono (-ac 1), 22050 Hz (-ar 22050), -q:a 1.5
+  - Verificacion con ffprobe + sound_definitions.json (format_version 1.14.0)
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import shutil
+import struct
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RP = ROOT / "resource_packs" / "pyro_combat_rp"
+OUT_DIR = RP / "sounds" / "fcx" / "pc"
+SND_DEF_PATH = RP / "sounds" / "sound_definitions.json"
+TMP_DIR = ROOT / ".tmp" / "pc_sfx_raw"
+
+SR = 44100
+TARGET_PEAK_DBFS = -1.0
+TARGET_PEAK_LIN = 10.0 ** (TARGET_PEAK_DBFS / 20.0)
+
+
+class Biquad:
+    __slots__ = ("b0", "b1", "b2", "a1", "a2", "z1", "z2")
+
+    def __init__(self, mode: str, freq: float, q: float = 0.707, sr: int = SR):
+        self.z1 = 0.0
+        self.z2 = 0.0
+        self.set_params(mode, freq, q, sr)
+
+    def set_params(self, mode: str, freq: float, q: float = 0.707, sr: int = SR) -> None:
+        fc = max(20.0, min(sr * 0.45, freq))
+        w0 = 2.0 * math.pi * fc / sr
+        cw = math.cos(w0)
+        sw = math.sin(w0)
+        alpha = sw / (2.0 * max(0.1, q))
+        if mode == "lp":
+            b0, b1, b2 = (1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5
+        elif mode == "hp":
+            b0, b1, b2 = (1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5
+        elif mode == "bp":
+            b0, b1, b2 = alpha, 0.0, -alpha
+        else:
+            raise ValueError(f"Unsupported filter mode: {mode}")
+        a0 = 1.0 + alpha
+        a1 = -2.0 * cw
+        a2 = 1.0 - alpha
+        inv = 1.0 / a0
+        self.b0, self.b1, self.b2 = b0 * inv, b1 * inv, b2 * inv
+        self.a1, self.a2 = a1 * inv, a2 * inv
+
+    def step(self, x: float) -> float:
+        y = self.b0 * x + self.z1
+        self.z1 = self.b1 * x - self.a1 * y + self.z2
+        self.z2 = self.b2 * x - self.a2 * y
+        return y
+
+
+def soft_clip(x: float, drive: float = 1.0) -> float:
+    return math.tanh(x * drive)
+
+
+def apply_echo(buf: list[float], taps: list[tuple[float, float, float]]) -> list[float]:
+    n = len(buf)
+    out = list(buf)
+    for delay_s, gain, lp_hz in taps:
+        d = int(delay_s * SR)
+        if d <= 0 or d >= n:
+            continue
+        flt = Biquad("lp", lp_hz, 0.707)
+        for i in range(d, n):
+            out[i] += flt.step(buf[i - d]) * gain
+    return out
+
+
+def fade_edges(buf: list[float], fi_s: float = 0.002, fo_s: float = 0.05) -> list[float]:
+    n = len(buf)
+    fi = min(n, int(fi_s * SR))
+    fo = min(n, int(fo_s * SR))
+    out = list(buf)
+    for i in range(fi):
+        out[i] *= i / max(1, fi)
+    for i in range(fo):
+        out[n - 1 - i] *= i / max(1, fo)
+    return out
+
+
+def normalize_peak(buf: list[float], target: float = TARGET_PEAK_LIN) -> list[float]:
+    mx = max((abs(v) for v in buf), default=0.0)
+    if mx < 1e-9:
+        return buf
+    sc = target / mx
+    return [max(-0.999, min(0.999, v * sc)) for v in buf]
+
+
+def synth_combat_nuke() -> list[float]:
+    """1. combat_nuke (~2.1s): bombazo sismico subgrave con retumbo de escombros."""
+    rng = random.Random(101)
+    dur = 2.10
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_sub = Biquad("lp", 170.0, 0.9)
+    lp_rumble = Biquad("lp", 360.0, 0.7)
+    bp_crack = Biquad("bp", 1500.0, 0.8)
+    ph1 = 0.0
+    ph2 = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        f_sub = 28.0 + 115.0 * math.exp(-t / 0.055)
+        ph1 += 2.0 * math.pi * f_sub / SR
+        ph2 += 2.0 * math.pi * (f_sub * 0.5) / SR
+        sub = (math.sin(ph1) * 0.85 + math.sin(ph2) * 0.45) * math.exp(-t / 0.42) * (1.0 - math.exp(-t / 0.003))
+        crack = bp_crack.step(w) * math.exp(-t / 0.045) * 1.4
+        rumble = lp_rumble.step(w) * math.exp(-t / 0.58) * 1.25
+        sub_noise = lp_sub.step(w) * math.exp(-t / 0.75) * 0.9
+        buf[i] = soft_clip(sub + crack + rumble + sub_noise, 1.45)
+    # Escombros cayendo entre 0.25s y 1.5s
+    for _ in range(42):
+        t0 = rng.uniform(0.18, 1.45)
+        idx = int(t0 * SR)
+        flt = Biquad("bp", rng.uniform(450.0, 2600.0), 1.6)
+        length = int(rng.uniform(0.012, 0.045) * SR)
+        amp = rng.uniform(0.12, 0.36) * math.exp(-t0 / 0.85)
+        for j in range(length):
+            if idx + j >= n:
+                break
+            buf[idx + j] += flt.step(rng.uniform(-1.0, 1.0)) * amp * math.exp(-j / (length * 0.35))
+    buf = apply_echo(buf, [(0.16, 0.28, 720.0), (0.34, 0.16, 480.0), (0.62, 0.08, 320.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.16))
+
+
+def synth_cluster_crack() -> list[float]:
+    """2. cluster_crack (~1.3s): fractura metalica seguida de 4 detonaciones cortas."""
+    rng = random.Random(202)
+    dur = 1.30
+    n = int(dur * SR)
+    buf = [0.0] * n
+    # Fractura metalica inicial + burst
+    bp_metal = Biquad("bp", 2400.0, 2.4)
+    lp_boom = Biquad("lp", 900.0, 0.8)
+    for i in range(int(0.26 * SR)):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        clang = (math.sin(2.0 * math.pi * 1380.0 * t) + 0.6 * math.sin(2.0 * math.pi * 2140.0 * t)) * math.exp(-t / 0.04)
+        burst = lp_boom.step(w) * math.exp(-t / 0.08) * 1.1 + bp_metal.step(w) * math.exp(-t / 0.03) * 1.2
+        buf[i] = soft_clip(clang * 0.55 + burst, 1.3)
+    # 4 sub-detonaciones secas en secuencia cerrada
+    for k, t0 in enumerate([0.28, 0.46, 0.65, 0.86]):
+        idx = int(t0 * SR)
+        ph = 0.0
+        flt_bp = Biquad("bp", 1600.0 + k * 250.0, 1.1)
+        flt_lp = Biquad("lp", 1100.0, 0.8)
+        length = int(0.28 * SR)
+        for j in range(length):
+            if idx + j >= n:
+                break
+            tj = j / SR
+            f0 = 65.0 + 110.0 * math.exp(-tj / 0.025)
+            ph += 2.0 * math.pi * f0 / SR
+            w = rng.uniform(-1.0, 1.0)
+            pop = math.sin(ph) * math.exp(-tj / 0.065) * 0.8 + flt_bp.step(w) * math.exp(-tj / 0.022) * 1.1 + flt_lp.step(w) * math.exp(-tj / 0.09) * 0.9
+            buf[idx + j] += soft_clip(pop, 1.3) * 0.85
+    buf = apply_echo(buf, [(0.11, 0.22, 1200.0), (0.24, 0.11, 800.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.10))
+
+
+def synth_rocket_whoosh() -> list[float]:
+    """3. rocket_whoosh (~1.2s): ignicion potente de cohete/bazuca saliendo a toda velocidad."""
+    rng = random.Random(303)
+    dur = 1.20
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_thr = Biquad("bp", 1200.0, 0.7)
+    lp_roar = Biquad("lp", 2400.0, 0.7)
+    hp_air = Biquad("hp", 2800.0, 0.8)
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        if i % 64 == 0:
+            # Barrido de filtro simula efecto Doppler del cohete alejandose
+            fc = 2600.0 * math.exp(-t / 0.42) + 280.0
+            lp_roar.set_params("lp", fc, 0.8)
+            bp_thr.set_params("bp", 1700.0 * math.exp(-t / 0.48) + 340.0, 1.1)
+        # Thump inicial de ignicion del tubo lanzador
+        f_thump = 52.0 + 140.0 * math.exp(-t / 0.028)
+        ph += 2.0 * math.pi * f_thump / SR
+        thump = math.sin(ph) * math.exp(-t / 0.08) * (1.0 - math.exp(-t / 0.002))
+        env = math.sin(min(1.0, t / 0.04) * math.pi * 0.5) * math.exp(-max(0.0, t - 0.04) / 0.36)
+        roar = lp_roar.step(w) * 1.1 + bp_thr.step(w) * 0.9 + hp_air.step(w) * math.exp(-t / 0.18) * 0.5
+        buf[i] = soft_clip(thump * 0.85 + roar * env, 1.3)
+    return normalize_peak(fade_edges(buf, 0.001, 0.12))
+
+
+def synth_napalm_ignite() -> list[float]:
+    """4. napalm_ignite (~1.7s): rugido de fuego liquido expandiendose."""
+    rng = random.Random(404)
+    dur = 1.70
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_fire = Biquad("lp", 680.0, 0.7)
+    bp_whoosh = Biquad("bp", 1100.0, 0.85)
+    hp_crackle = Biquad("hp", 3200.0, 0.8)
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        if i % 96 == 0:
+            mod = 1.0 + 0.32 * math.sin(2.0 * math.pi * 6.5 * t)
+            lp_fire.set_params("lp", (520.0 + 900.0 * math.exp(-t / 0.45)) * mod, 0.75)
+        swell = (1.0 - math.exp(-t / 0.06)) * math.exp(-max(0.0, t - 0.12) / 0.55)
+        gust = 0.72 + 0.28 * math.sin(2.0 * math.pi * 4.2 * t + math.sin(2.0 * math.pi * 1.7 * t))
+        body = lp_fire.step(w) * 1.45 + bp_whoosh.step(w) * 0.75
+        crack = hp_crackle.step(w) * (0.45 if rng.random() < 0.08 else 0.14)
+        buf[i] = soft_clip((body + crack) * swell * gust, 1.35)
+    buf = apply_echo(buf, [(0.13, 0.20, 950.0)])
+    return normalize_peak(fade_edges(buf, 0.003, 0.14))
+
+
+def synth_mine_beep() -> list[float]:
+    """5. mine_beep (~0.6s): pitido rapido de alarma antes de explotar."""
+    dur = 0.60
+    n = int(dur * SR)
+    buf = [0.0] * n
+    # 3 pitidos urgentes ascendentes (bi-bi-BEEP!)
+    beeps = [(0.01, 0.11, 1480.0, 0.82), (0.17, 0.11, 1680.0, 0.88), (0.33, 0.22, 1980.0, 1.0)]
+    for t0, blen, freq, amp in beeps:
+        i0 = int(t0 * SR)
+        cnt = int(blen * SR)
+        for j in range(cnt):
+            if i0 + j >= n:
+                break
+            tj = j / SR
+            env = min(1.0, tj / 0.005) * min(1.0, (blen - tj) / 0.012)
+            tone = math.sin(2.0 * math.pi * freq * tj) * 0.75 + math.sin(2.0 * math.pi * freq * 2.0 * tj) * 0.22
+            buf[i0 + j] += tone * env * amp
+    return normalize_peak(fade_edges(buf, 0.001, 0.04))
+
+
+def synth_homing_screech() -> list[float]:
+    """6. homing_screech (~1.1s): silbido frenetico y agresivo (Buscapies Perseguidor)."""
+    rng = random.Random(606)
+    dur = 1.10
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_hiss = Biquad("bp", 2800.0, 1.4)
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        # Modulacion frenetica FM de silbido perseguidor
+        f_whistle = 1350.0 + 720.0 * math.sin(2.0 * math.pi * 11.5 * t) + 340.0 * math.sin(2.0 * math.pi * 27.0 * t)
+        ph += 2.0 * math.pi * f_whistle / SR
+        whistle = math.sin(ph) * 0.65 + math.sin(ph * 1.98) * 0.25
+        hiss = bp_hiss.step(rng.uniform(-1.0, 1.0)) * 0.55
+        env = min(1.0, t / 0.025) * math.exp(-max(0.0, t - 0.15) / 0.45)
+        buf[i] = soft_clip((whistle + hiss) * env, 1.25)
+    return normalize_peak(fade_edges(buf, 0.002, 0.08))
+
+
+def synth_barrel_fuse() -> list[float]:
+    """7. barrel_fuse (~1.8s): mecha gruesa chisporroteando con tension."""
+    rng = random.Random(707)
+    dur = 1.80
+    n = int(dur * SR)
+    buf = [0.0] * n
+    hp_sizz = Biquad("hp", 2600.0, 0.85)
+    bp_mid = Biquad("bp", 1600.0, 1.1)
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        # Intensidad crece ligeramente hacia el final (tension)
+        tension = 0.65 + 0.45 * (t / dur)
+        sizz = hp_sizz.step(w) * 0.55 + bp_mid.step(w) * 0.35
+        buf[i] = sizz * tension
+    # Chisporroteos discretos de polvora
+    for _ in range(95):
+        t0 = rng.uniform(0.02, dur - 0.04)
+        idx = int(t0 * SR)
+        flt = Biquad("bp", rng.uniform(2200.0, 6800.0), 2.2)
+        length = int(rng.uniform(0.003, 0.011) * SR)
+        amp = rng.uniform(0.25, 0.72) * (0.7 + 0.5 * (t0 / dur))
+        for j in range(length):
+            if idx + j >= n:
+                break
+            buf[idx + j] += flt.step(rng.uniform(-1.0, 1.0)) * amp * math.exp(-j / (length * 0.3))
+    return normalize_peak(fade_edges(buf, 0.005, 0.08))
+
+
+def synth_shrapnel_blast() -> list[float]:
+    """8. shrapnel_blast (~0.9s): disparo seco tipo trabuco/escopeta de polvora."""
+    rng = random.Random(808)
+    dur = 0.90
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_snap = Biquad("bp", 2200.0, 0.9)
+    lp_punch = Biquad("lp", 760.0, 0.8)
+    hp_pellets = Biquad("hp", 3600.0, 0.8)
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        f_p = 75.0 + 185.0 * math.exp(-t / 0.018)
+        ph += 2.0 * math.pi * f_p / SR
+        punch = math.sin(ph) * math.exp(-t / 0.055)
+        crack = bp_snap.step(w) * math.exp(-t / 0.028) * 1.45
+        body = lp_punch.step(w) * math.exp(-t / 0.11) * 1.15
+        pellets = hp_pellets.step(w) * math.exp(-t / 0.14) * 0.55
+        buf[i] = soft_clip(punch * 0.85 + crack + body + pellets, 1.5)
+    buf = apply_echo(buf, [(0.09, 0.24, 1400.0), (0.21, 0.12, 850.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.08))
+
+
+SFX_SPECS = [
+    ("combat_nuke", "fcx.pc.combat_nuke", 96, 1.0, synth_combat_nuke),
+    ("cluster_crack", "fcx.pc.cluster_crack", 80, 0.96, synth_cluster_crack),
+    ("rocket_whoosh", "fcx.pc.rocket_whoosh", 76, 0.95, synth_rocket_whoosh),
+    ("napalm_ignite", "fcx.pc.napalm_ignite", 80, 0.95, synth_napalm_ignite),
+    ("mine_beep", "fcx.pc.mine_beep", 64, 0.95, synth_mine_beep),
+    ("homing_screech", "fcx.pc.homing_screech", 72, 0.92, synth_homing_screech),
+    ("barrel_fuse", "fcx.pc.barrel_fuse", 64, 0.90, synth_barrel_fuse),
+    ("shrapnel_blast", "fcx.pc.shrapnel_blast", 72, 0.98, synth_shrapnel_blast),
+]
+
+
+def write_wav(path: Path, samples: list[float]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        pcm = bytearray()
+        for s in samples:
+            v = max(-32767, min(32767, int(round(s * 32767.0))))
+            pcm.extend(struct.pack("<h", v))
+        wf.writeframes(bytes(pcm))
+
+
+def encode_ogg_ffmpeg(wav_path: Path, ogg_path: Path) -> None:
+    ogg_path.parent.mkdir(parents=True, exist_ok=True)
+    # Trim de silencio inicial, pico a -1.0 dBFS, OGG Vorbis mono 22050 Hz q=1.5
+    af = "silenceremove=start_periods=1:start_threshold=-55dB:detection=peak"
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(wav_path),
+        "-af", af,
+        "-c:a", "libvorbis", "-ac", "1", "-ar", "22050", "-q:a", "1.5",
+        str(ogg_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"ffmpeg fallo en {wav_path.name}: {res.stderr}")
+
+
+def probe_ogg(ogg_path: Path) -> dict:
+    cmd = [
+        "ffprobe", "-v", "error", "-show_entries",
+        "stream=codec_name,sample_rate,channels:format=duration,size",
+        "-of", "json", str(ogg_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return json.loads(res.stdout)
+
+
+def main() -> int:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    TMP_DIR.mkdir(parents=True, exist_ok=True)
+    sound_defs: dict = {}
+    total_bytes = 0
+
+    try:
+        for fname, snd_id, max_dist, vol, synth_fn in SFX_SPECS:
+            samples = synth_fn()
+            wav_path = TMP_DIR / f"{fname}.wav"
+            ogg_path = OUT_DIR / f"{fname}.ogg"
+            write_wav(wav_path, samples)
+            encode_ogg_ffmpeg(wav_path, ogg_path)
+            info = probe_ogg(ogg_path)
+            stream = info["streams"][0]
+            fmt = info["format"]
+            sz = int(fmt["size"])
+            dur = float(fmt["duration"])
+            total_bytes += sz
+            assert stream["codec_name"] == "vorbis", f"Codec invalido: {stream}"
+            assert int(stream["channels"]) == 1, f"No mono: {stream}"
+            assert int(stream["sample_rate"]) == 22050, f"Sample rate invalido: {stream}"
+            print(f"  [OGG OK] {fname}.ogg | {dur:.2f}s | {sz / 1024:.2f} KB | {stream['codec_name']} {stream['sample_rate']}Hz mono")
+
+            sound_defs[snd_id] = {
+                "category": "neutral",
+                "max_distance": max_dist,
+                "sounds": [
+                    {
+                        "name": f"sounds/fcx/pc/{fname}",
+                        "volume": vol,
+                        "load_on_low_memory": True,
+                    }
+                ],
+            }
+
+        SND_DEF_PATH.parent.mkdir(parents=True, exist_ok=True)
+        SND_DEF_PATH.write_text(
+            json.dumps({"format_version": "1.14.0", "sound_definitions": sound_defs}, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        print(f"[OK] 8 SFX generados y verificados | Total audio: {total_bytes / 1024:.2f} KB (< 140 KB: {total_bytes < 140 * 1024})")
+    finally:
+        shutil.rmtree(TMP_DIR, ignore_errors=True)
+        tmp_root = ROOT / ".tmp"
+        if tmp_root.exists() and not any(tmp_root.iterdir()):
+            tmp_root.rmdir()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

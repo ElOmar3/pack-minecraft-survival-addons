@@ -338,6 +338,9 @@ const VALUABLE_ITEM_IDS = new Set([
   "minecraft:elytra", "minecraft:totem_of_undying", "minecraft:nether_star", "minecraft:beacon",
   "minecraft:enchanted_golden_apple", "minecraft:dragon_egg", "minecraft:trident", "minecraft:mace",
   "minecraft:heavy_core", "minecraft:enchanted_book",
+  "fcx:cara_diablo", "fcx:garra_tigre", "fcx:bomba_napalm", "fcx:mina_cebollon",
+  "fcx:bazuca_cohete", "fcx:trabuco_chispas", "fcx:vela_belica", "fcx:buscapies_cazador",
+  "fcx:barril_polvora", "fcx:manojo_dinamita", "fcx:mortero_artilleria", "fcx:bateria_caos_50",
   ...(CHRISTMAS_EVENT_ENABLED ? [
     "fcx:santa_hat", "fcx:christmas_gift_item", "fcx:candy_cane", "fcx:christmas_cookie",
     "fcx:christmas_tree", "fcx:christmas_lights", "fcx:christmas_wreath", "fcx:christmas_stocking", "fcx:gift_decor_block",
@@ -388,6 +391,7 @@ function isShulkerBoxItemEntity(entity) {
 
 function isProtectedEntity(entity) {
   try {
+    if (entity?.typeId === "fcx:pyro_combat_prop") return true;
     if (CHRISTMAS_EVENT_ENABLED && (entity?.typeId === "fcx:santa_npc" || entity?.typeId === "fcx:pirotecnia_stall" || entity?.typeId === "fcx:christmas_gift" || entity?.typeId === "fcx:frost_golem_boss" || entity?.typeId === "fcx:krampus_boss" || entity?.typeId === "fcx:snow_colossus_boss" || entity?.typeId === "fcx:firework_prop" || entity?.typeId === "fcx:firework_cake" || entity?.typeId === "fcx:firework_feria_prop" || entity?.typeId === "fcx:pinata_estrella")) return true;
     if (String(entity?.nameTag || "").trim()) return true;
     const tameable = entity?.getComponent?.("minecraft:tameable");

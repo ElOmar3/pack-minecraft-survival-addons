@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:vela_belica",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_vela_belica",
+      "minecraft:display_name": {
+        "value": "Vela Romana Bélica · 6 Tiros"
+      },
+      "minecraft:max_stack_size": 4,
+      "minecraft:hand_equipped": true
+    }
+  }
+}
