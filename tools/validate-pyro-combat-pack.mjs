@@ -21,6 +21,9 @@ const ITEM_KEYS = [
   "cara_diablo", "garra_tigre", "bomba_napalm", "mina_cebollon",
   "bazuca_cohete", "trabuco_chispas", "vela_belica", "buscapies_cazador",
   "barril_polvora", "manojo_dinamita", "mortero_artilleria", "bateria_caos_50",
+  "bomba_cegadora", "granada_criogenica", "bomba_impulso", "torpedo_agua",
+  "carga_c4_polvora", "detonador_remoto", "taladro_tunel", "torito_infernal",
+  "lluvia_cohetes", "bateria_apocalipsis_150",
 ];
 
 const errors = [];
@@ -104,15 +107,15 @@ for (const gf of walk(path.join(RP, "models", "entity")).filter((f) => f.endsWit
     }
   }
 }
-if (entityGeoIds.size !== 9) errors.push(`Se esperaban 9 geometrías en RP, encontradas: ${entityGeoIds.size}`);
+if (entityGeoIds.size !== 16) errors.push(`Se esperaban 16 geometrías en RP, encontradas: ${entityGeoIds.size}`);
 
 // 4. Partículas y sonidos
 const particles = walk(path.join(RP, "particles")).filter((f) => f.endsWith(".particle.json"));
-if (particles.length !== 4) errors.push(`Se esperaban 4 partículas, encontradas: ${particles.length}`);
+if (particles.length !== 7) errors.push(`Se esperaban 7 partículas, encontradas: ${particles.length}`);
 
 const sndDef = readJson(path.join(RP, "sounds", "sound_definitions.json"));
 const sndKeys = Object.keys(sndDef?.sound_definitions || {});
-if (sndKeys.length !== 8) errors.push(`Se esperaban 8 sound_definitions, encontradas: ${sndKeys.length}`);
+if (sndKeys.length !== 14) errors.push(`Se esperaban 14 sound_definitions, encontradas: ${sndKeys.length}`);
 for (const sk of sndKeys) {
   for (const s of sndDef.sound_definitions[sk]?.sounds || []) {
     const ogg = path.join(RP, `${s.name}.ogg`);
@@ -123,8 +126,8 @@ for (const sk of sndKeys) {
 // 5. Items, recetas y traducciones duales sin BOM
 const bpItems = walk(path.join(BP, "items")).filter((f) => f.endsWith(".json"));
 const bpRecipes = walk(path.join(BP, "recipes")).filter((f) => f.endsWith(".json"));
-if (bpItems.length !== 12) errors.push(`Se esperaban 12 ítems BP, encontrados: ${bpItems.length}`);
-if (bpRecipes.length !== 12) errors.push(`Se esperaban 12 recetas BP, encontradas: ${bpRecipes.length}`);
+if (bpItems.length !== 22) errors.push(`Se esperaban 22 ítems BP, encontrados: ${bpItems.length}`);
+if (bpRecipes.length !== 22) errors.push(`Se esperaban 22 recetas BP, encontradas: ${bpRecipes.length}`);
 
 for (const base of [RP, BP]) {
   for (const lang of ["es_MX.lang", "es_ES.lang", "en_US.lang"]) {
@@ -157,8 +160,12 @@ const rpMan = readJson(path.join(RP, "manifest.json"));
 const bpMan = readJson(path.join(BP, "manifest.json"));
 const wRp = readJson(path.join(ROOT, "world_config", "world_resource_packs.json")) || [];
 const wBp = readJson(path.join(ROOT, "world_config", "world_behavior_packs.json")) || [];
-if (!wRp.some((e) => e.pack_id === rpMan?.header?.uuid)) errors.push("RP UUID no registrado en world_resource_packs.json");
-if (!wBp.some((e) => e.pack_id === bpMan?.header?.uuid)) errors.push("BP UUID no registrado en world_behavior_packs.json");
+const wRpEntry = wRp.find((e) => e.pack_id === rpMan?.header?.uuid);
+const wBpEntry = wBp.find((e) => e.pack_id === bpMan?.header?.uuid);
+if (!wRpEntry) errors.push("RP UUID no registrado en world_resource_packs.json");
+else if (JSON.stringify(wRpEntry.version) !== JSON.stringify(rpMan?.header?.version)) errors.push("RP version desincronizada en world_resource_packs.json");
+if (!wBpEntry) errors.push("BP UUID no registrado en world_behavior_packs.json");
+else if (JSON.stringify(wBpEntry.version) !== JSON.stringify(bpMan?.header?.version)) errors.push("BP version desincronizada en world_behavior_packs.json");
 
 // 7. MCT
 if (RUN_MCT) {

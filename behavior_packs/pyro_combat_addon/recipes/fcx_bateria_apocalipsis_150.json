@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bateria_apocalipsis_150_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "CTC",
+      "DND",
+      "ONO"
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:fire_charge"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "D": {
+        "item": "minecraft:diamond"
+      },
+      "N": {
+        "item": "minecraft:nether_star"
+      },
+      "O": {
+        "item": "minecraft:obsidian"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:nether_star"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_apocalipsis_150",
+      "count": 1
+    }
+  }
+}

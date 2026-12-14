@@ -84,6 +84,7 @@ jobs:
       - name: Run repository structural, bridge, and security validators
         run: |
           node tools/validate-christmas-pack.mjs
+          node tools/validate-pyro-combat-pack.mjs
           node tools/test-shared-block.js
           node tools/audit_security.js
 
@@ -93,9 +94,14 @@ jobs:
           VERSION=$(python3 - <<'PY'
           import json
           from pathlib import Path
-          manifest = json.loads(Path("resource_packs/christmas_event_rp/manifest.json").read_text(encoding="utf-8"))
-          ver = manifest["header"]["version"]
-          print(".".join(str(x) for x in ver))
+          addons = json.loads(Path("manifest_addons.json").read_text(encoding="utf-8"))
+          rel_ver = addons.get("release_version")
+          if isinstance(rel_ver, str) and rel_ver.strip():
+              print(rel_ver.strip().lstrip("v"))
+          else:
+              manifest = json.loads(Path("resource_packs/christmas_event_rp/manifest.json").read_text(encoding="utf-8"))
+              ver = manifest["header"]["version"]
+              print(".".join(str(x) for x in ver))
           PY
           )
           TAG="v${VERSION}"
@@ -180,15 +186,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (27 BP + 1 RP + SQLite V3)"
+          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (28 BP + 2 RP + SQLite V3)"
           generate_release_notes: true
           make_latest: true
           files: dist/v${{ steps.version.outputs.version }}/*
           body: |
             ### Descargas disponibles
 
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **27 Behavior Packs**, **1 Resource Pack**, puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los Behavior Packs y Resource Pack listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **28 Behavior Packs**, **2 Resource Packs** (`christmas_event_rp` + `pyro_combat_rp`), puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los 28 Behavior Packs y 2 Resource Packs listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
             - **`christmas-event-pirotecnia-v${{ steps.version.outputs.version }}.mcaddon`**: Paquete independiente del **Evento Navideño + Pirotecnia Mexicana** (`christmas_event_addon` + `christmas_event_rp`).
             - **`SHA256SUMS.txt`**: Sumas de verificación SHA-256 para validar la integridad de cada descarga (`sha256sum -c SHA256SUMS.txt`).
 

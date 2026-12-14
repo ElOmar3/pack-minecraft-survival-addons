@@ -1,4 +1,5 @@
 {
+  "release_version": "1.12.0",
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
   "total_packs": 28,
@@ -307,7 +308,7 @@
       "uuid": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }
@@ -332,7 +333,7 @@
       "uuid": "b938f693-0823-4619-b21d-ff68f4fd0313",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }

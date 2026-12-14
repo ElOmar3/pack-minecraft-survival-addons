@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Pirotecnia Clandestina — Texturas, Modelos 3D y Audio",
-    "description": "Recursos de Pirotecnia Clandestina: 9 variantes 3D, atlas pixel-art, 12 íconos 16x16, 4 partículas emisivas y 8 efectos de sonido OGG.",
+    "description": "Recursos de Pirotecnia Clandestina v1.1.0: 16 variantes 3D, atlas pixel-art, 22 íconos 16x16, 7 partículas emisivas y 14 efectos de sonido OGG.",
     "uuid": "b938f693-0823-4619-b21d-ff68f4fd0313",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "b90d5aa1-3fbd-4452-9e00-c33b246cf88f",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }

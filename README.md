@@ -159,7 +159,7 @@ Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`cust
 |---|---|---|
 | `protection_addon` | `/s:pos1`, `/s:pos2`, `/s:proteger`, `/s:desproteger`, `/s:zonas`, `/s:zona`, `/s:duelo`, `/s:coliseopvp`, `/s:adminproteger`, `/s:admincomunidad`, `/s:admincoliseo` | Reclamos por volumen (`$2,000 + $4/bloque`), bordes en partículas (`villager_happy`), banderas (`pvp`, `explosions`, `visitor_doors`), **SafeZones admin** que bloquean fuego/mecheros/fireballs/propagación, zonas comunitarias y coliseos de duelo 1v1 (`clans:sync_coliseums`). |
 | `newbie_addon` | `/s:pvp`, `/s:rtp` | Experiencia de primer ingreso con persistencia *fail-closed*: **30 min de inmunidad PvP**, guía interactiva única en primer ingreso (5 pasos) y teletransporte aleatorio seguro (`/s:rtp`). |
-| `pyro_combat_addon` + `pyro_combat_rp` | `/s:caos` *(Admin)* | **Pirotecnia Clandestina (`v1.0.0`)**: 12 explosivos y armas pirotécnicas destructivas con física real, 9 modelos 3D, 4 partículas emisivas, 8 SFX OGG (`~298.8 KB` totales en RP), tienda (`shop_addon`), protección en `lag_cleaner_addon` y neutralización automática en Spawn, claims protegidos e inmunidad de novatos. |
+| `pyro_combat_addon` + `pyro_combat_rp` | `/s:caos` *(Admin)* | **Pirotecnia Clandestina (`v1.1.0`)**: **22 explosivos y armas pirotécnicas destructivas** con física real (12 base + 10 tácticos/asedio Fase 2: Flashbang, Criogénica, Impulso, Torpedo Submarino, C4 + Detonador Remoto, Taladro Perforador, Torito Infernal 3D, Bombardeo Aéreo y Batería Apocalipsis 150), **16 modelos 3D**, **7 partículas emisivas**, **14 SFX OGG** (`580.8 KB` totales en RP), tienda (`shop_addon`), protección en `lag_cleaner_addon` y neutralización automática en Spawn, claims protegidos e inmunidad de novatos. |
 
 </details>
 
@@ -287,7 +287,7 @@ cd /ruta/a/tu/servidor-bds
 ```text
 .
 ├── behavior_packs/       # 28 Behavior Packs modulares (ES Modules, @minecraft/server 2.11.0)
-├── resource_packs/       # 2 Resource Packs oficiales (christmas_event_rp v1.11.0 + pyro_combat_rp v1.0.0)
+├── resource_packs/       # 2 Resource Packs oficiales (christmas_event_rp v1.11.0 + pyro_combat_rp v1.1.0)
 ├── bridge/               # Demonio supervisor SQLite V3 (sqlite-daemon.js, database.js, test-bridge.js)
 ├── world_config/         # Orden oficial de carga (world_behavior_packs.json / world_resource_packs.json)
 ├── mcpacks/              # Paquetes .mcpack listos para distribución generados sin secretos

@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:torpedo_agua",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_torpedo_agua",
+      "minecraft:display_name": {
+        "value": "Torpedo Submarino"
+      },
+      "minecraft:max_stack_size": 8,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

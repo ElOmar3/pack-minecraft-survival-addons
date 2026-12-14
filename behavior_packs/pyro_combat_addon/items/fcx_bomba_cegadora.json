@@ -1,0 +1,19 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:bomba_cegadora",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_bomba_cegadora",
+      "minecraft:display_name": {
+        "value": "Flashbang Pirotécnica"
+      },
+      "minecraft:max_stack_size": 16,
+      "minecraft:hand_equipped": false
+    }
+  }
+}

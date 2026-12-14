@@ -1411,7 +1411,17 @@ CATEGORIES.push({
     { name: "Mortero de Artillería 3D", id: "fcx:mortero_artilleria", buyPrice: 820, sellPrice: 0, searchAliases: "pirotecnia clandestina combate mortero artilleria obus" },
     { name: "Trabuco de Metralla", id: "fcx:trabuco_chispas", buyPrice: 1150, sellPrice: 0, searchAliases: "pirotecnia clandestina combate trabuco metralla escopeta" },
     { name: "Bazuca Calibre 70", id: "fcx:bazuca_cohete", buyPrice: 1600, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bazuca calibre 70 cohete misil" },
-    { name: "Batería del Caos · 50 Bombas 3D", id: "fcx:bateria_caos_50", buyPrice: 6500, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bateria caos 50 bombas termobarica" }
+    { name: "Batería del Caos · 50 Bombas 3D", id: "fcx:bateria_caos_50", buyPrice: 6500, sellPrice: 0, searchAliases: "pirotecnia clandestina combate bateria caos 50 bombas termobarica" },
+    { name: "Flashbang Pirotécnica", id: "fcx:bomba_cegadora", buyPrice: 220, sellPrice: 0, searchAliases: "pirotecnia clandestina tactica flashbang cegadora luz cristal" },
+    { name: "Bomba de Impulso", id: "fcx:bomba_impulso", buyPrice: 220, sellPrice: 0, searchAliases: "pirotecnia clandestina onda choque impulso empuje rocket jump" },
+    { name: "Bomba Criogénica", id: "fcx:granada_criogenica", buyPrice: 360, sellPrice: 0, searchAliases: "pirotecnia clandestina hielo criogenica congelar escarcha" },
+    { name: "Torpedo Submarino", id: "fcx:torpedo_agua", buyPrice: 420, sellPrice: 0, searchAliases: "pirotecnia clandestina torpedo agua submarino mar" },
+    { name: "Cohete Taladro Perforador", id: "fcx:taladro_tunel", buyPrice: 480, sellPrice: 0, searchAliases: "pirotecnia clandestina taladro tunel perforador asedio muro" },
+    { name: "Carga C4 de Pólvora 3D", id: "fcx:carga_c4_polvora", buyPrice: 550, sellPrice: 0, searchAliases: "pirotecnia clandestina c4 carga explosivo remoto trampa" },
+    { name: "Detonador Remoto", id: "fcx:detonador_remoto", buyPrice: 950, sellPrice: 0, searchAliases: "pirotecnia clandestina detonador remoto control c4 barril" },
+    { name: "Torito Infernal 3D", id: "fcx:torito_infernal", buyPrice: 1800, sellPrice: 0, searchAliases: "pirotecnia clandestina torito infernal perseguidor fuego 3d" },
+    { name: "Bengala de Bombardeo Aéreo", id: "fcx:lluvia_cohetes", buyPrice: 2400, sellPrice: 0, searchAliases: "pirotecnia clandestina bengala bombardeo aereo lluvia misiles" },
+    { name: "Batería Apocalipsis · 150 Bombas 3D", id: "fcx:bateria_apocalipsis_150", buyPrice: 14000, sellPrice: 0, searchAliases: "pirotecnia clandestina bateria apocalipsis 150 bombas termobarica" }
   ]
 });
 

@@ -13,7 +13,14 @@
             "Geometry.barril_polvora",
             "Geometry.manojo_dinamita",
             "Geometry.mortero_artilleria",
-            "Geometry.bateria_caos"
+            "Geometry.bateria_caos",
+            "Geometry.flashbang",
+            "Geometry.bomba_criogenica",
+            "Geometry.torpedo_agua",
+            "Geometry.carga_c4",
+            "Geometry.bengala_bombardeo",
+            "Geometry.torito_infernal",
+            "Geometry.bateria_apocalipsis"
           ]
         }
       },

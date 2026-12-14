@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_torito_infernal_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "CGC",
+      "BTB",
+      "IGI"
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:fire_charge"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "B": {
+        "item": "minecraft:blaze_powder"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:blaze_powder"
+      }
+    ],
+    "result": {
+      "item": "fcx:torito_infernal",
+      "count": 1
+    }
+  }
+}

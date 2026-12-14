@@ -61,6 +61,56 @@
       "textures": [
         "textures/items/fcx_bateria_caos_50"
       ]
+    },
+    "fcx_bomba_cegadora": {
+      "textures": [
+        "textures/items/fcx_bomba_cegadora"
+      ]
+    },
+    "fcx_granada_criogenica": {
+      "textures": [
+        "textures/items/fcx_granada_criogenica"
+      ]
+    },
+    "fcx_bomba_impulso": {
+      "textures": [
+        "textures/items/fcx_bomba_impulso"
+      ]
+    },
+    "fcx_torpedo_agua": {
+      "textures": [
+        "textures/items/fcx_torpedo_agua"
+      ]
+    },
+    "fcx_carga_c4_polvora": {
+      "textures": [
+        "textures/items/fcx_carga_c4_polvora"
+      ]
+    },
+    "fcx_detonador_remoto": {
+      "textures": [
+        "textures/items/fcx_detonador_remoto"
+      ]
+    },
+    "fcx_taladro_tunel": {
+      "textures": [
+        "textures/items/fcx_taladro_tunel"
+      ]
+    },
+    "fcx_torito_infernal": {
+      "textures": [
+        "textures/items/fcx_torito_infernal"
+      ]
+    },
+    "fcx_lluvia_cohetes": {
+      "textures": [
+        "textures/items/fcx_lluvia_cohetes"
+      ]
+    },
+    "fcx_bateria_apocalipsis_150": {
+      "textures": [
+        "textures/items/fcx_bateria_apocalipsis_150"
+      ]
     }
   }
 }

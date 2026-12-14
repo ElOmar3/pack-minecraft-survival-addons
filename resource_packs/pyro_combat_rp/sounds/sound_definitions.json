@@ -88,6 +88,72 @@
           "load_on_low_memory": true
         }
       ]
+    },
+    "fcx.pc.flashbang_ring": {
+      "category": "neutral",
+      "max_distance": 76,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/flashbang_ring",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.cryo_shatter": {
+      "category": "neutral",
+      "max_distance": 76,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/cryo_shatter",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.shockwave_boom": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/shockwave_boom",
+          "volume": 0.98,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.torpedo_detonate": {
+      "category": "neutral",
+      "max_distance": 88,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/torpedo_detonate",
+          "volume": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.c4_click_arm": {
+      "category": "neutral",
+      "max_distance": 48,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/c4_click_arm",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.airstrike_siren": {
+      "category": "neutral",
+      "max_distance": 96,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/airstrike_siren",
+          "volume": 0.98,
+          "load_on_low_memory": true
+        }
+      ]
     }
   }
 }

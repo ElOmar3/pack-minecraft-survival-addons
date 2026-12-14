@@ -1,0 +1,42 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_torpedo_agua_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "IGI",
+      "CTC",
+      " P "
+    ],
+    "key": {
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "C": {
+        "item": "minecraft:copper_ingot"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "P": {
+        "item": "minecraft:prismarine_shard"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:tnt"
+      }
+    ],
+    "result": {
+      "item": "fcx:torpedo_agua",
+      "count": 2
+    }
+  }
+}

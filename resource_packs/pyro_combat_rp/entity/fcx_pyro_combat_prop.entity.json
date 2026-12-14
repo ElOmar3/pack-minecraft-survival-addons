@@ -18,27 +18,50 @@
         "barril_polvora": "geometry.fcx_pc_barril_polvora",
         "manojo_dinamita": "geometry.fcx_pc_manojo_dinamita",
         "mortero_artilleria": "geometry.fcx_pc_mortero_artilleria",
-        "bateria_caos": "geometry.fcx_pc_bateria_caos"
+        "bateria_caos": "geometry.fcx_pc_bateria_caos",
+        "flashbang": "geometry.fcx_pc_flashbang",
+        "bomba_criogenica": "geometry.fcx_pc_bomba_criogenica",
+        "torpedo_agua": "geometry.fcx_pc_torpedo_agua",
+        "carga_c4": "geometry.fcx_pc_carga_c4",
+        "bengala_bombardeo": "geometry.fcx_pc_bengala_bombardeo",
+        "torito_infernal": "geometry.fcx_pc_torito_infernal",
+        "bateria_apocalipsis": "geometry.fcx_pc_bateria_apocalipsis_150"
       },
       "animations": {
         "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
         "mine_blink": "animation.fcx_pyro_combat.mine_blink",
         "mortar_recoil": "animation.fcx_pyro_combat.mortar_recoil",
-        "homing_wiggle": "animation.fcx_pyro_combat.homing_wiggle"
+        "homing_wiggle": "animation.fcx_pyro_combat.homing_wiggle",
+        "c4_blink": "animation.fcx_pyro_combat.c4_blink",
+        "torpedo_propeller": "animation.fcx_pyro_combat.torpedo_propeller",
+        "torito_infernal_charge": "animation.fcx_pyro_combat.torito_infernal_charge",
+        "flare_vibrate": "animation.fcx_pyro_combat.flare_vibrate"
       },
       "scripts": {
         "animate": [
           {
-            "fuse_pulse": "query.mark_variant == 1 && query.variant != 2 && query.variant != 4 && query.variant != 7"
+            "fuse_pulse": "query.mark_variant == 1 && query.variant != 2 && query.variant != 4 && query.variant != 7 && query.variant != 11 && query.variant != 12 && query.variant != 13"
           },
           {
             "mine_blink": "query.variant == 2"
           },
           {
-            "mortar_recoil": "query.mark_variant == 3 && (query.variant == 7 || query.variant == 8)"
+            "mortar_recoil": "query.mark_variant == 3 && (query.variant == 7 || query.variant == 8 || query.variant == 15)"
           },
           {
             "homing_wiggle": "query.variant == 4"
+          },
+          {
+            "torpedo_propeller": "query.variant == 11"
+          },
+          {
+            "c4_blink": "query.variant == 12"
+          },
+          {
+            "flare_vibrate": "query.variant == 13"
+          },
+          {
+            "torito_infernal_charge": "query.variant == 14 && query.mark_variant == 3"
           }
         ]
       },

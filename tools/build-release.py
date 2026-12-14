@@ -28,6 +28,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+MANIFEST_ADDONS = ROOT / "manifest_addons.json"
 RP_MANIFEST = ROOT / "resource_packs" / "christmas_event_rp" / "manifest.json"
 
 EXCLUDED_DIR_NAMES = {
@@ -83,7 +84,13 @@ BDS_COMPLETE_ROOT_FILES = (
 )
 
 
-def read_version(manifest_path: Path) -> str:
+def read_version(manifest_path: Path = MANIFEST_ADDONS) -> str:
+    if MANIFEST_ADDONS.is_file():
+        with MANIFEST_ADDONS.open("r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+        rel_ver = meta.get("release_version")
+        if isinstance(rel_ver, str) and rel_ver.strip():
+            return rel_ver.strip().lstrip("v")
     if not manifest_path.is_file():
         raise FileNotFoundError(f"No se encontró el manifest: {manifest_path}")
     with manifest_path.open("r", encoding="utf-8") as fh:
@@ -249,7 +256,7 @@ def build_release(version: str) -> Path:
             bds_entries.append((fpath, fname))
     write_archive(bds_zip, bds_entries)
 
-    # 2. All Addons (.mcaddon: 27 BP + 1 RP como carpetas de primer nivel)
+    # 2. All Addons (.mcaddon: 28 BP + 2 RP como carpetas de primer nivel)
     all_entries: list[tuple[Path, str]] = []
     bp_root = ROOT / "behavior_packs"
     rp_root = ROOT / "resource_packs"
@@ -286,7 +293,7 @@ def build_release(version: str) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Construye artefactos de release BDS y .mcaddon")
-    parser.add_argument("--version", help="Versión explícita (ej. 1.11.0). Por defecto lee christmas_event_rp/manifest.json")
+    parser.add_argument("--version", help="Versión explícita (ej. 1.12.0). Por defecto lee release_version de manifest_addons.json")
     args = parser.parse_args()
 
     version = args.version.lstrip("v") if args.version else read_version(RP_MANIFEST)
