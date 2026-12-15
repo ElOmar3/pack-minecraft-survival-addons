@@ -1,0 +1,26 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.fcx_survival_prop": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.shop_classic",
+            "Geometry.shop_gold",
+            "Geometry.waystone_stone",
+            "Geometry.waystone_obsidian"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ]
+    }
+  }
+}

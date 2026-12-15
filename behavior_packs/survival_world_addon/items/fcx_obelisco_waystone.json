@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:obelisco_waystone",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_obelisco_waystone",
+      "minecraft:display_name": {
+        "value": "Obelisco Waystone 3D"
+      },
+      "minecraft:max_stack_size": 4,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

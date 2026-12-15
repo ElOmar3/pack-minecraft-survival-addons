@@ -1,0 +1,37 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "fcx:survival_prop",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/survival_plus_atlas"
+      },
+      "geometry": {
+        "shop_classic": "geometry.fcx_sp_shop_classic",
+        "shop_gold": "geometry.fcx_sp_shop_gold",
+        "waystone_stone": "geometry.fcx_sp_waystone_stone",
+        "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian"
+      },
+      "animations": {
+        "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
+        "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float"
+      },
+      "scripts": {
+        "animate": [
+          {
+            "shop_awning_idle": "query.variant == 0 || query.variant == 1"
+          },
+          {
+            "waystone_crystal_float": "query.variant == 2 || query.variant == 3"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.fcx_survival_prop"
+      ]
+    }
+  }
+}

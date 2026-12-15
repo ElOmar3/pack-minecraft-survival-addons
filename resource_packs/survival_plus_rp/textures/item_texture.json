@@ -26,6 +26,16 @@
       "textures": [
         "textures/items/fcx_silbato_mascotas"
       ]
+    },
+    "fcx_tienda_jugador": {
+      "textures": [
+        "textures/items/fcx_tienda_jugador"
+      ]
+    },
+    "fcx_obelisco_waystone": {
+      "textures": [
+        "textures/items/fcx_obelisco_waystone"
+      ]
     }
   }
 }

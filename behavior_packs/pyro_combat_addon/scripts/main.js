@@ -958,7 +958,7 @@ function grantAnticheatMoveGrace(entity, durationMs = 4500) {
 }
 
 function applySafeKnockback(entity, origin, horiz, vert) {
-  if (!isValidEntity(entity)) return;
+  if (!isValidEntity(entity) || entity.typeId === "fcx:survival_prop") return;
   grantAnticheatMoveGrace(entity, 4500);
   try {
     let dx = entity.location.x - origin.x;
@@ -1005,7 +1005,7 @@ function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
 
   if (target) {
     if (!isValidEntity(target)) return { allowed: false, reason: "invalid_target" };
-    if (target.typeId === PROP_ENTITY_ID || target.typeId === "minecraft:armor_stand" || target.typeId === "minecraft:xp_orb") {
+    if (target.typeId === PROP_ENTITY_ID || target.typeId === "fcx:survival_prop" || target.typeId === "minecraft:armor_stand" || target.typeId === "minecraft:xp_orb") {
       return { allowed: false, reason: "protected_prop" };
     }
     if (isTamedPet(target)) {
@@ -1273,10 +1273,10 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
     const targets = dim.getEntities({
       location: pos,
       maxDistance: dmgRadius,
-      excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID],
+      excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "fcx:survival_prop"],
     });
     for (const target of targets) {
-      if (!isValidEntity(target)) continue;
+      if (!isValidEntity(target) || target.typeId === "fcx:survival_prop") continue;
       if (isTamedPet(target)) continue;
       const dist = Math.hypot(
         target.location.x - pos.x,
@@ -2141,7 +2141,7 @@ function launchBuscapiesCazador(player) {
         excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
       });
       for (const c of candidates) {
-        if (!isValidEntity(c) || c.id === player.id || isTamedPet(c)) continue;
+        if (!isValidEntity(c) || c.id === player.id || isTamedPet(c) || c.typeId === "fcx:survival_prop") continue;
         if (c.typeId === "minecraft:player") {
           try {
             const gm = c.getGameMode();
@@ -3340,7 +3340,7 @@ function launchToritoInfernal(player) {
         excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "minecraft:armor_stand"],
       });
       for (const c of candidates) {
-        if (!isValidEntity(c) || c.id === player.id || isTamedPet(c)) continue;
+        if (!isValidEntity(c) || c.id === player.id || isTamedPet(c) || c.typeId === "fcx:survival_prop") continue;
         if (c.typeId === "minecraft:player") {
           if (isPlayerProtectedFromPvp(c, player)) continue;
         }

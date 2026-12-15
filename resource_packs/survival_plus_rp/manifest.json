@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Survival+ RP Unificado",
-    "description": "Resource Pack Unificado Survival+ v1.0.0: íconos pixel-art 16x16 de Mochilas Tácticas y Silbato de Mascotas, partícula emisiva 1.10.0 y audio OGG Vorbis.",
+    "description": "Resource Pack Unificado Survival+ v1.1.0: íconos 16x16, entidad 3D fcx:survival_prop (Tiendas y Waystones), partículas 1.10.0 y audio OGG Vorbis.",
     "uuid": "f31d8843-a973-4ab8-9390-ee5736f114d2",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "7f2309e4-9848-4130-a7b4-75013213e495",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }

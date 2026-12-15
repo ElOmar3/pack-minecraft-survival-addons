@@ -44,6 +44,39 @@
           "load_on_low_memory": true
         }
       ]
+    },
+    "fcx.sp.shop_register": {
+      "category": "neutral",
+      "max_distance": 24,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/shop_register",
+          "volume": 0.92,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.sp.waystone_activate": {
+      "category": "neutral",
+      "max_distance": 36,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/waystone_activate",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.sp.waystone_warp": {
+      "category": "neutral",
+      "max_distance": 36,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/waystone_warp",
+          "volume": 0.94,
+          "load_on_low_memory": true
+        }
+      ]
     }
   }
 }

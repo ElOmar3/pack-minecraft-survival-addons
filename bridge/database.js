@@ -30,6 +30,9 @@ const CRITICAL_COLLECTION_KEYS = new Set([
   'bank_clan_accounts_v1',
   'bank_stocks_market_v1',
   'bank_payrolls_v1',
+  'player_shops_db',
+  'waystones_db',
+  'offline_payouts_db',
 ]);
 
 function isCriticalKey(key) {

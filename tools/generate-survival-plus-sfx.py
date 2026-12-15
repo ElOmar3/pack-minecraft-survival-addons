@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """
-Generador DSP fisico + post-procesado ffmpeg de los 4 SFX custom OGG Vorbis
-para Survival+ Paso 1 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
+Generador DSP fisico + post-procesado ffmpeg de los 7 SFX custom OGG Vorbis
+para Survival+ Paso 1 & Paso 2 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
 
-  1. backpack_open.ogg (~0.65s) — cremallera tactil + cuero abriendose
-  2. pet_whistle.ogg   (~0.85s) — silbido limpio ascendente de dos tonos
-  3. pet_revive.ogg    (~1.50s) — acorde magico calido ascendente con brillo cristalino
-  4. qol_chain.ogg     (~0.55s) — crujido seco organico + pop suave al completar tala/veta/cosecha
+  1. backpack_open.ogg     (~0.65s) — cremallera tactil + cuero abriendose
+  2. pet_whistle.ogg       (~0.85s) — silbido limpio ascendente de dos tonos
+  3. pet_revive.ogg        (~1.50s) — acorde magico calido ascendente con brillo cristalino
+  4. qol_chain.ogg         (~0.55s) — crujido seco organico + pop suave al completar tala/veta/cosecha
+  5. shop_register.ogg     (~0.75s) — timbre metalico limpio de caja registradora + tintineo monedas
+  6. waystone_activate.ogg (~1.20s) — resonancia petrea profunda + acorde cristalino al consagrar obelisco
+  7. waystone_warp.ogg     (~1.35s) — barrido espacial luminoso y suave de teletransporte
 
 Especificaciones obligatorias:
   - Trim de silencio inicial
   - Normalizacion de pico a -1.0 dBFS
   - OGG Vorbis (libvorbis), mono (-ac 1), 22050 Hz (-ar 22050), -q:a 1.5
-  - Peso combinado < 55 KB, verificados con ffprobe
+  - Peso combinado 3 nuevos SFX < 40 KB (total 7 < 95 KB), verificados con ffprobe
   - sound_definitions.json (format_version 1.14.0)
 """
 
@@ -245,11 +248,129 @@ def synth_qol_chain() -> list[float]:
     return normalize_peak(fade_edges(out, 0.002, 0.05))
 
 
+def synth_shop_register() -> list[float]:
+    """5. shop_register (~0.75s): timbre metalico limpio de caja registradora + tintineo monedas."""
+    dur = 0.75
+    n = int(dur * SR)
+    out = [0.0] * n
+
+    # Golpe mecanico cajon (0.00..0.09s)
+    for i in range(int(0.09 * SR)):
+        lt = i / SR
+        out[i] += math.sin(2.0 * math.pi * 190.0 * math.exp(-lt * 14.0) * lt) * math.exp(-lt * 42.0) * 0.60
+
+    # Timbre "Ka-Ching!" metalico de campana doble (t=0.05s y t=0.14s)
+    bells = [
+        (0.05, 1760.0, 0.55, 11.0),
+        (0.14, 2349.32, 0.75, 7.5),
+    ]
+    for start_s, f0, gain, decay_rate in bells:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.003) * math.exp(-lt * decay_rate)
+            bell = (
+                math.sin(2.0 * math.pi * f0 * lt) * 0.70
+                + math.sin(2.0 * math.pi * f0 * 2.01 * lt) * 0.22 * math.exp(-lt * 10.0)
+                + math.sin(2.0 * math.pi * f0 * 3.03 * lt) * 0.08 * math.exp(-lt * 16.0)
+            )
+            out[i] += bell * env * gain
+
+    # Tres micro-monedas cayendo (0.28s, 0.37s, 0.48s)
+    for idx, (t0, cf) in enumerate(((0.28, 3136.0), (0.37, 3520.0), (0.48, 3951.0))):
+        i0 = int(t0 * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.002) * math.exp(-lt * 18.0)
+            out[i] += (math.sin(2.0 * math.pi * cf * lt) * 0.7 + math.sin(2.0 * math.pi * cf * 1.48 * lt) * 0.3) * env * 0.34
+
+    return normalize_peak(fade_edges(out, 0.002, 0.06))
+
+
+def synth_waystone_activate() -> list[float]:
+    """6. waystone_activate (~1.20s): resonancia petrea profunda + acorde cristalino al consagrar obelisco."""
+    rng = random.Random(306)
+    dur = 1.20
+    n = int(dur * SR)
+    out = [0.0] * n
+    lp_stone = Biquad("lp", 340.0, 1.2)
+
+    # Impacto petreo grave + rumble inicial (0.00..0.55s)
+    for i in range(int(0.60 * SR)):
+        lt = i / SR
+        stone_tone = math.sin(2.0 * math.pi * (82.0 - 18.0 * min(1.0, lt / 0.35)) * lt) * math.exp(-lt * 5.2)
+        stone_grit = lp_stone.step(rng.uniform(-1.0, 1.0)) * math.exp(-lt * 7.5)
+        out[i] += stone_tone * 0.72 + stone_grit * 0.55
+
+    # Acorde cristalino etereo ascendente (D5 -> A5 -> D6 -> F#6)
+    chime_notes = [
+        (0.12, 587.33, 0.45),
+        (0.22, 880.00, 0.50),
+        (0.34, 1174.66, 0.58),
+        (0.46, 1479.98, 0.48),
+    ]
+    for start_s, freq, gain in chime_notes:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.014) * math.exp(-lt * 3.1)
+            sig = (
+                math.sin(2.0 * math.pi * freq * lt) * 0.72
+                + math.sin(2.0 * math.pi * freq * 2.0 * lt) * 0.20 * math.exp(-lt * 4.5)
+                + math.sin(2.0 * math.pi * freq * 3.0 * lt) * 0.08 * math.exp(-lt * 7.0)
+            )
+            out[i] += sig * env * gain
+
+    return normalize_peak(fade_edges(out, 0.003, 0.10))
+
+
+def synth_waystone_warp() -> list[float]:
+    """7. waystone_warp (~1.35s): barrido espacial luminoso y suave de teletransporte."""
+    rng = random.Random(307)
+    dur = 1.35
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_whoosh = Biquad("bp", 900.0, 1.4)
+    p1 = 0.0
+    p2 = 0.0
+
+    for i in range(n):
+        t = i / SR
+        norm = t / dur
+        # Barrido suave ascendente con vibrato sutil
+        f_base = 280.0 + 780.0 * (norm ** 1.35)
+        f_harm = f_base * 1.5
+        p1 += 2.0 * math.pi * f_base / SR
+        p2 += 2.0 * math.pi * f_harm / SR
+        sweep_env = (math.sin(math.pi * min(1.0, norm / 0.85)) ** 0.9) * math.exp(-max(0.0, t - 0.65) * 3.4)
+
+        if i % 64 == 0:
+            bp_whoosh.set_params("bp", min(3800.0, 520.0 + norm * 2400.0), 1.5)
+        air = bp_whoosh.step(rng.uniform(-0.6, 0.6)) * sweep_env * 0.38
+
+        tonal = (math.sin(p1) * 0.62 + math.sin(p2) * 0.30) * sweep_env * 0.68
+        out[i] += tonal + air
+
+        # Destello de llegada cristalino (t=0.58s..1.30s)
+        if t >= 0.58:
+            lt = t - 0.58
+            chime_env = min(1.0, lt / 0.012) * math.exp(-lt * 4.2)
+            out[i] += (
+                math.sin(2.0 * math.pi * 1318.51 * lt) * 0.42
+                + math.sin(2.0 * math.pi * 1975.53 * lt) * 0.25
+            ) * chime_env
+
+    return normalize_peak(fade_edges(out, 0.004, 0.11))
+
+
 SFX_SPECS = [
     ("backpack_open", "fcx.sp.backpack_open", synth_backpack_open, 16, 0.90),
     ("pet_whistle", "fcx.sp.pet_whistle", synth_pet_whistle, 32, 0.95),
     ("pet_revive", "fcx.sp.pet_revive", synth_pet_revive, 36, 0.96),
     ("qol_chain", "fcx.sp.qol_chain", synth_qol_chain, 24, 0.85),
+    ("shop_register", "fcx.sp.shop_register", synth_shop_register, 24, 0.92),
+    ("waystone_activate", "fcx.sp.waystone_activate", synth_waystone_activate, 36, 0.96),
+    ("waystone_warp", "fcx.sp.waystone_warp", synth_waystone_warp, 36, 0.94),
 ]
 
 
@@ -345,8 +466,8 @@ def main() -> int:
 
     total_kb = total_bytes / 1024.0
     print(f"TOTAL_SFX: {total_bytes} bytes ({total_kb:.2f} KB)")
-    if total_kb >= 55.0:
-        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 55 KB!", file=sys.stderr)
+    if total_kb >= 95.0:
+        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 95 KB!", file=sys.stderr)
         return 1
     return 0
 

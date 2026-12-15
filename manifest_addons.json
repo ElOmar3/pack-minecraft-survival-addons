@@ -1,8 +1,8 @@
 {
-  "release_version": "1.16.0",
+  "release_version": "1.17.0",
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
-  "total_packs": 29,
+  "total_packs": 30,
   "packs": [
     {
       "order": 1,
@@ -322,6 +322,17 @@
         0,
         0
       ]
+    },
+    {
+      "order": 30,
+      "folder": "survival_world_addon",
+      "name": "FCX Survival+ Mundo (Tiendas 3D y Waystones)",
+      "uuid": "cdaec7d3-d4ef-48ba-823f-6413a747df8b",
+      "version": [
+        1,
+        0,
+        0
+      ]
     }
   ],
   "total_resource_packs": 3,
@@ -355,7 +366,7 @@
       "uuid": "f31d8843-a973-4ab8-9390-ee5736f114d2",
       "version": [
         1,
-        0,
+        1,
         0
       ]
     }

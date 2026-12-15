@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """
-Generador reproducible de assets visuales, items BP, recetas, particula y traducciones
-para Survival+ Paso 1 (resource_packs/survival_plus_rp y behavior_packs/survival_utility_addon):
+Generador reproducible de assets visuales, entidad 3D, items BP, recetas, particulas y traducciones
+para Survival+ Paso 1 y Paso 2 (resource_packs/survival_plus_rp, behavior_packs/survival_utility_addon
+y behavior_packs/survival_world_addon):
 
-- 5 iconos 16x16 RGBA pixel-art de alta nitidez (auto-verificacion std >= 6.0):
-    1. fcx:mochila_cuero     (Mochila Tactica de Cuero)
-    2. fcx:mochila_hierro    (Mochila Tactica de Hierro)
-    3. fcx:mochila_diamante  (Mochila Tactica de Diamante)
-    4. fcx:mochila_netherita (Mochila Tactica de Netherita, glint)
-    5. fcx:silbato_mascotas  (Silbato de Mascotas, glint)
-- 1 textura de particula 16x16 (textures/particle/fcx_sp_spark.png) + particula emisiva
-  1.10.0 (particles/fcx_sp_pet_sparkle.particle.json) compatible con MolangVariableMap.
-- pack_icon.png (128x128) para BP y RP.
-- Items BP (1.21.50), Recetas (1.20.10 con unlock), item_texture.json y textos UTF-8 sin BOM.
-- Panel QA visual en docs/qa_audit/survival_plus_phase1_qa.png (fuera de Git).
+Paso 1:
+- 5 iconos 16x16 RGBA pixel-art (mochila_cuero/hierro/diamante/netherita, silbato_mascotas)
+- Particula fcx:sp_pet_sparkle + textura fcx_sp_spark.png
+- Panel QA Paso 1 en docs/qa_audit/survival_plus_phase1_qa.png
+
+Paso 2:
+- Atlas 3D survival_plus_atlas.png (128x128, optimize=True, tiles libres reservados para Paso 3)
+- Entidad 3D compartida fcx:survival_prop (4 variantes: 0 Mostrador Clasico, 1 Mostrador Dorado,
+  2 Waystone Piedra Runica, 3 Waystone Obsidiana Dorada) + animaciones waystone_crystal_float/shop_awning_idle
+- 2 iconos 16x16 (fcx:tienda_jugador, fcx:obelisco_waystone) + items BP + 2 recetas + textos UTF-8 sin BOM
+- 2 particulas 1.10.0 (fcx:sp_waystone_warp, fcx:sp_shop_coin)
+- Panel QA 3D en docs/qa_audit/survival_plus_phase2_qa.png (fuera de Git)
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 RP = ROOT / "resource_packs" / "survival_plus_rp"
 BP = ROOT / "behavior_packs" / "survival_utility_addon"
+BP_WORLD = ROOT / "behavior_packs" / "survival_world_addon"
 QA_DIR = ROOT / "docs" / "qa_audit"
 
 MIN_STD_THRESHOLD = 6.0
@@ -34,12 +37,21 @@ MIN_STD_THRESHOLD = 6.0
 def ensure_dirs() -> None:
     for d in (
         RP / "textures" / "items",
+        RP / "textures" / "entity",
         RP / "textures" / "particle",
         RP / "particles",
+        RP / "models" / "entity",
+        RP / "animations",
+        RP / "render_controllers",
+        RP / "entity",
         RP / "texts",
         BP / "items",
         BP / "recipes",
         BP / "texts",
+        BP_WORLD / "items",
+        BP_WORLD / "recipes",
+        BP_WORLD / "entities",
+        BP_WORLD / "texts",
         QA_DIR,
     ):
         d.mkdir(parents=True, exist_ok=True)
@@ -537,6 +549,8 @@ def write_item_textures_and_bp_defs() -> None:
         (tdir / "es_ES.lang").write_text("\n".join(es_lines) + "\n", encoding="utf-8")
         (tdir / "en_US.lang").write_text("\n".join(en_lines) + "\n", encoding="utf-8")
 
+    return tex_data, es_lines, en_lines
+
 
 def render_qa_sheet(
     icons: list[tuple[str, str, Image.Image, float]], spark_img: Image.Image
@@ -593,18 +607,1139 @@ def render_qa_sheet(
     return out_path
 
 
+def clamp_u8(val: float) -> int:
+    return max(0, min(255, int(round(val))))
+
+
+# =============================================================================
+# PASO 2: ATLAS 128x128, ENTIDAD 3D fcx:survival_prop, 2 ICONOS, 2 PARTICULAS
+# =============================================================================
+
+ATLAS_TILES = {
+    "oak_plank": (0, 0),
+    "oak_beam": (16, 0),
+    "awning_red": (32, 0),
+    "counter_drawers": (48, 0),
+    "brass_register": (64, 0),
+    "spruce_plank": (80, 0),
+    "awning_navy": (96, 0),
+    "vitrine_lantern": (112, 0),
+    "gold_register": (0, 16),
+    "emerald_velvet": (16, 16),
+    "stone_pedestal": (32, 16),
+    "stone_rune": (48, 16),
+    "cyan_crystal": (64, 16),
+    "obsidian_gold": (80, 16),
+    "obsidian_rune": (96, 16),
+    "prism_crystal": (112, 16),
+}
+
+
+def _fill_tile(atlas: Image.Image, tile_name: str, fn) -> None:
+    tx, ty = ATLAS_TILES[tile_name]
+    tile = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
+    for y in range(16):
+        for x in range(16):
+            tile.putpixel((x, y), fn(x, y))
+    std = compute_rgba_std(tile)
+    assert std >= MIN_STD_THRESHOLD, f"Atlas tile {tile_name}: std={std:.2f} < {MIN_STD_THRESHOLD}"
+    atlas.paste(tile, (tx, ty))
+
+
+def build_survival_plus_atlas() -> Image.Image:
+    """Genera textures/entity/survival_plus_atlas.png (128x128) dejando filas y=32..127 libres para Paso 3."""
+    atlas = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+
+    def oak_plank(x: int, y: int):
+        if y in (0, 8, 15) or x in (0, 15):
+            return (112, 72, 36, 255)
+        grain = ((x * 5 + y * 3) % 7) - 3
+        return (clamp_u8(178 + grain * 4), clamp_u8(124 + grain * 3), clamp_u8(70 + grain * 2), 255)
+
+    def oak_beam(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (74, 44, 20, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (142, 92, 46, 255)
+        stripe = 1 if (y % 4 == 0) else 0
+        return (116 + stripe * 14, 72 + stripe * 10, 34 + stripe * 6, 255)
+
+    def awning_red(x: int, y: int):
+        if y >= 13:
+            return (245, 224, 170, 255) if (x % 2 == 0) else (164, 28, 30, 255)
+        stripe = ((x // 4) % 2) == 0
+        shade = -18 if y in (0, 12) else (10 if y in (3, 4) else 0)
+        if stripe:
+            return (clamp_u8(212 + shade), clamp_u8(42 + shade // 2), clamp_u8(44 + shade // 2), 255)
+        return (clamp_u8(244 + shade // 2), clamp_u8(232 + shade // 2), clamp_u8(212 + shade // 2), 255)
+
+    def counter_drawers(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (82, 48, 22, 255)
+        if y in (7, 8):
+            return (96, 58, 28, 255)
+        # Dos cajones apilados con manijas de bronce
+        in_top = 2 <= y <= 5 and 2 <= x <= 13
+        in_bot = 10 <= y <= 13 and 2 <= x <= 13
+        if in_top or in_bot:
+            if (y in (3, 11)) and (x in (7, 8)):
+                return (236, 186, 68, 255)
+            if x in (2, 13) or y in (2, 5, 10, 13):
+                return (118, 72, 34, 255)
+            return (162, 108, 58, 255)
+        return (146, 94, 48, 255)
+
+    def brass_register(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (94, 62, 18, 255)
+        if 2 <= y <= 5 and 3 <= x <= 12:
+            # Pantalla / visor de precio crema con digitos
+            return (36, 96, 54, 255) if (y in (3, 4) and x in (5, 7, 9, 10)) else (238, 234, 206, 255)
+        if 8 <= y <= 13 and 2 <= x <= 13 and (x + y) % 2 == 0:
+            return (248, 214, 112, 255)
+        return (196, 142, 46, 255)
+
+    def spruce_plank(x: int, y: int):
+        if y in (0, 15) or x in (0, 15):
+            return (42, 26, 18, 255)
+        if y in (1, 14):
+            return (226, 178, 60, 255)  # filete dorado elegante
+        grain = ((x * 3 + y * 5) % 5) - 2
+        return (clamp_u8(84 + grain * 4), clamp_u8(54 + grain * 3), clamp_u8(38 + grain * 2), 255)
+
+    def awning_navy(x: int, y: int):
+        if y >= 13:
+            return (250, 204, 72, 255) if (x % 2 == 0) else (22, 44, 84, 255)
+        stripe = ((x // 4) % 2) == 0
+        shade = -14 if y in (0, 12) else (12 if y in (3, 4) else 0)
+        if stripe:
+            return (clamp_u8(28 + shade // 2), clamp_u8(58 + shade // 2), clamp_u8(116 + shade), 255)
+        return (clamp_u8(240 + shade // 2), clamp_u8(192 + shade // 2), clamp_u8(58 + shade // 2), 255)
+
+    def vitrine_lantern(x: int, y: int):
+        if x in (0, 1, 14, 15) or y in (0, 1, 14, 15):
+            return (198, 150, 44, 255) if ((x + y) % 2 == 0) else (58, 42, 26, 255)
+        dist = math.hypot(x - 7.5, y - 7.5)
+        if dist < 2.8:
+            return (255, 246, 172, 255)
+        if dist < 5.0:
+            return (252, 188, 66, 255)
+        return (126, 198, 214, 255)
+
+    def gold_register(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (124, 84, 14, 255)
+        if 2 <= y <= 5 and 3 <= x <= 12:
+            return (44, 232, 178, 255) if (y in (3, 4) and x in (4, 6, 8, 11)) else (22, 62, 58, 255)
+        if 8 <= y <= 13 and 2 <= x <= 13 and (x % 3 != 0 and y % 2 == 0):
+            return (255, 244, 158, 255)
+        return (236, 184, 48, 255)
+
+    def emerald_velvet(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (232, 182, 52, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (14, 82, 52, 255)
+        dx, dy = abs(x - 7.5), abs(y - 7.5)
+        if abs(dx + dy - 4.0) < 0.8:
+            return (248, 210, 88, 255)
+        return (24, 134, 84, 255)
+
+    def stone_pedestal(x: int, y: int):
+        if x in (0, 15) or y in (0, 15) or y == 8 or (x == 8 and y < 8) or (x == 4 and y > 8):
+            return (64, 70, 78, 255)
+        if x in (1, 9) or y in (1, 9):
+            return (156, 166, 178, 255)
+        noise = ((x * 7 + y * 11) % 5) - 2
+        return (clamp_u8(118 + noise * 5), clamp_u8(126 + noise * 5), clamp_u8(136 + noise * 5), 255)
+
+    def stone_rune(x: int, y: int):
+        dx = abs(x - 7.5)
+        dy = abs(y - 7.5)
+        if (abs(dx + dy - 4.5) <= 0.8) or (abs(dx) <= 0.6 and 2 <= y <= 13) or (dx <= 1.2 and dy <= 1.2):
+            if dx <= 1.2 and dy <= 1.2:
+                return (206, 255, 252, 255)
+            return (36, 232, 224, 255)
+        if (abs(dx + dy - 5.5) <= 1.0) or (abs(dx) <= 1.6 and 1 <= y <= 14):
+            return (34, 62, 74, 255)
+        return stone_pedestal(x, y)
+
+    def cyan_crystal(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (18, 114, 128, 255)
+        if x + y < 10:
+            return (212, 255, 252, 255)
+        if x + y < 20:
+            return (46, 236, 232, 255)
+        return (20, 158, 174, 255)
+
+    def obsidian_gold(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (242, 186, 52, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (148, 98, 22, 255)
+        fleck = ((x * 13 + y * 7) % 11) == 0
+        if fleck:
+            return (78, 48, 112, 255)
+        return (28, 20, 42, 255)
+
+    def obsidian_rune(x: int, y: int):
+        dx = abs(x - 7.5)
+        dy = abs(y - 7.5)
+        if x in (0, 15) or y in (0, 15):
+            return (218, 166, 44, 255)
+        if abs(dx - dy) <= 0.8 and 2 <= x <= 13 and 2 <= y <= 13:
+            return (236, 134, 255, 255)
+        if (abs(dx) <= 1.2 and dy <= 1.2) or (abs(dy) <= 0.6 and 3 <= x <= 12):
+            return (255, 224, 132, 255)
+        return (30, 22, 46, 255)
+
+    def prism_crystal(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (242, 190, 62, 255)
+        if x + y < 9:
+            return (255, 236, 255, 255)
+        if x + y < 19:
+            return (206, 86, 255, 255)
+        return (116, 36, 184, 255)
+
+    fillers = {
+        "oak_plank": oak_plank,
+        "oak_beam": oak_beam,
+        "awning_red": awning_red,
+        "counter_drawers": counter_drawers,
+        "brass_register": brass_register,
+        "spruce_plank": spruce_plank,
+        "awning_navy": awning_navy,
+        "vitrine_lantern": vitrine_lantern,
+        "gold_register": gold_register,
+        "emerald_velvet": emerald_velvet,
+        "stone_pedestal": stone_pedestal,
+        "stone_rune": stone_rune,
+        "cyan_crystal": cyan_crystal,
+        "obsidian_gold": obsidian_gold,
+        "obsidian_rune": obsidian_rune,
+        "prism_crystal": prism_crystal,
+    }
+    for name, fn in fillers.items():
+        _fill_tile(atlas, name, fn)
+
+    out_path = RP / "textures" / "entity" / "survival_plus_atlas.png"
+    atlas.save(out_path, "PNG", optimize=True)
+    return atlas
+
+
+def _uv_box(faces_tiles: dict[str, str] | str) -> dict:
+    """Genera mapa de UVs por cara con margen anti-sangrado (0.25..15.75)."""
+    face_names = ("north", "south", "east", "west", "up", "down")
+    uv_obj = {}
+    for fname in face_names:
+        tname = faces_tiles if isinstance(faces_tiles, str) else faces_tiles.get(fname, faces_tiles.get("default", "oak_plank"))
+        tx, ty = ATLAS_TILES[tname]
+        uv_obj[fname] = {
+            "uv": [tx + 0.25, ty + 0.25],
+            "uv_size": [15.5, 15.5],
+        }
+    return uv_obj
+
+
+def _cube(origin, size, tiles, rotation=None, pivot=None) -> dict:
+    c = {
+        "origin": [float(v) for v in origin],
+        "size": [float(v) for v in size],
+        "uv": _uv_box(tiles),
+    }
+    if rotation is not None:
+        c["rotation"] = [float(v) for v in rotation]
+    if pivot is not None:
+        c["pivot"] = [float(v) for v in pivot]
+    return c
+
+
+def build_survival_prop_geometries() -> list[dict]:
+    """Construye los 4 modelos 3D (v0..v3) de fcx:survival_prop en 1.12.0."""
+    # v0: Mostrador de Tienda Clasico 3D (Madera Roble + Toldo Rojo/Crema + Caja Bronce)
+    shop_classic = {
+        "description": {
+            "identifier": "geometry.fcx_sp_shop_classic",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.4,
+            "visible_bounds_height": 2.8,
+            "visible_bounds_offset": [0.0, 1.0, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    # Cuerpo mostrador + cajones frontales
+                    _cube([-11, 0, -7], [22, 11, 14], {"north": "counter_drawers", "default": "oak_plank"}),
+                    # Patas esquineras de viga oscura
+                    _cube([-11.5, 0, -7.5], [2, 11, 2], "oak_beam"),
+                    _cube([9.5, 0, -7.5], [2, 11, 2], "oak_beam"),
+                    _cube([-11.5, 0, 5.5], [2, 11, 2], "oak_beam"),
+                    _cube([9.5, 0, 5.5], [2, 11, 2], "oak_beam"),
+                    # Tablero superior
+                    _cube([-12, 11, -8], [24, 2, 16], {"up": "oak_plank", "default": "oak_beam"}),
+                    # Tarima exhibicion izquierda + mercancia 3D
+                    _cube([-9.8, 13, -5.8], [9.5, 1.5, 7.5], "oak_beam"),
+                    _cube([-8.8, 14.5, -4.4], [3.6, 2.8, 3.6], "oak_plank"),
+                    _cube([-4.2, 14.5, -3.5], [3.2, 3.2, 3.2], "awning_red"),
+                    # Caja registradora bronce a la derecha
+                    _cube([2.2, 13, -4.6], [6.2, 2.8, 5.2], "brass_register"),
+                    _cube([2.8, 15.8, -2.5], [5.0, 3.2, 3.0], "brass_register"),
+                    # Postes de toldo (traseros mas altos, delanteros mas bajos)
+                    _cube([-11, 13, 5.2], [2, 15, 2], "oak_beam"),
+                    _cube([9, 13, 5.2], [2, 15, 2], "oak_beam"),
+                    _cube([-11, 13, -7.2], [2, 12.2, 2], "oak_beam"),
+                    _cube([9, 13, -7.2], [2, 12.2, 2], "oak_beam"),
+                ],
+            },
+            {
+                "name": "awning",
+                "parent": "root",
+                "pivot": [0.0, 26.0, 0.0],
+                "cubes": [
+                    _cube([-13, 25.0, -9.2], [26, 2.0, 18.0], "awning_red", rotation=[9.0, 0.0, 0.0], pivot=[0.0, 26.0, 0.0]),
+                    _cube([-13, 23.0, -9.5], [26, 2.2, 1.5], "awning_red", rotation=[9.0, 0.0, 0.0], pivot=[0.0, 26.0, 0.0]),
+                ],
+            },
+        ],
+    }
+
+    # v1: Mostrador de Tienda Premium Dorado 3D (Abeto Oscuro + Toldo Azul/Oro + Farol + Vitrina)
+    shop_gold = {
+        "description": {
+            "identifier": "geometry.fcx_sp_shop_gold",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.6,
+            "visible_bounds_height": 2.9,
+            "visible_bounds_offset": [0.0, 1.0, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    _cube([-11, 0, -7], [22, 11, 14], {"north": "spruce_plank", "default": "spruce_plank"}),
+                    _cube([-11.5, 0, -7.5], [2.2, 11.2, 2.2], "obsidian_gold"),
+                    _cube([9.3, 0, -7.5], [2.2, 11.2, 2.2], "obsidian_gold"),
+                    _cube([-11.5, 0, 5.3], [2.2, 11.2, 2.2], "obsidian_gold"),
+                    _cube([9.3, 0, 5.3], [2.2, 11.2, 2.2], "obsidian_gold"),
+                    _cube([-12, 11, -8], [24, 2, 16], {"up": "emerald_velvet", "default": "spruce_plank"}),
+                    # Vitrina luminosa izquierda + bandeja dorada
+                    _cube([-9.8, 13, -5.8], [9.4, 5.6, 7.6], {"up": "gold_register", "default": "vitrine_lantern"}),
+                    # Caja registradora dorada
+                    _cube([2.2, 13, -4.6], [6.4, 2.8, 5.2], "gold_register"),
+                    _cube([2.8, 15.8, -2.5], [5.2, 3.4, 3.0], "gold_register"),
+                    # Postes + brazo con farolito lateral derecho
+                    _cube([-11, 13, 5.2], [2, 15.5, 2], "spruce_plank"),
+                    _cube([9, 13, 5.2], [2, 15.5, 2], "spruce_plank"),
+                    _cube([-11, 13, -7.2], [2, 12.6, 2], "spruce_plank"),
+                    _cube([9, 13, -7.2], [2, 12.6, 2], "spruce_plank"),
+                    _cube([10.5, 22.0, -7.0], [3.6, 1.2, 1.4], "obsidian_gold"),
+                    _cube([12.0, 17.5, -7.8], [3.0, 4.5, 3.0], "vitrine_lantern"),
+                ],
+            },
+            {
+                "name": "awning",
+                "parent": "root",
+                "pivot": [0.0, 26.5, 0.0],
+                "cubes": [
+                    _cube([-13, 25.5, -9.2], [26, 2.0, 18.0], "awning_navy", rotation=[9.0, 0.0, 0.0], pivot=[0.0, 26.5, 0.0]),
+                    _cube([-13, 23.5, -9.5], [26, 2.2, 1.5], "awning_navy", rotation=[9.0, 0.0, 0.0], pivot=[0.0, 26.5, 0.0]),
+                    _cube([-5.0, 27.6, -2.2], [10.0, 2.8, 2.0], {"north": "emerald_velvet", "south": "emerald_velvet", "default": "obsidian_gold"}, rotation=[9.0, 0.0, 0.0], pivot=[0.0, 26.5, 0.0]),
+                ],
+            },
+        ],
+    }
+
+    # v2: Obelisco Waystone de Piedra Runica 3D (Pedestal escalonado + Pilar runas cian + Cristal flotante)
+    waystone_stone = {
+        "description": {
+            "identifier": "geometry.fcx_sp_waystone_stone",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.0,
+            "visible_bounds_height": 3.4,
+            "visible_bounds_offset": [0.0, 1.4, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    _cube([-10, 0, -10], [20, 4, 20], "stone_pedestal"),
+                    _cube([-8, 4, -8], [16, 4, 16], "stone_pedestal"),
+                    _cube([-5, 8, -5], [10, 17, 10], {"up": "stone_pedestal", "down": "stone_pedestal", "default": "stone_rune"}),
+                    _cube([-6.2, 8, -6.2], [2.2, 15, 2.2], "stone_pedestal"),
+                    _cube([4.0, 8, -6.2], [2.2, 15, 2.2], "stone_pedestal"),
+                    _cube([-6.2, 8, 4.0], [2.2, 15, 2.2], "stone_pedestal"),
+                    _cube([4.0, 8, 4.0], [2.2, 15, 2.2], "stone_pedestal"),
+                    _cube([-7, 24, -7], [14, 2, 14], "stone_pedestal"),
+                    _cube([-5.5, 26, -5.5], [11, 2, 11], "stone_rune"),
+                ],
+            },
+            {
+                "name": "crystal",
+                "parent": "root",
+                "pivot": [0.0, 35.0, 0.0],
+                "cubes": [
+                    _cube([-3.0, 31.5, -3.0], [6.0, 7.0, 6.0], "cyan_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 35.0, 0.0]),
+                    _cube([-2.0, 38.5, -2.0], [4.0, 2.5, 4.0], "cyan_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 35.0, 0.0]),
+                    _cube([-2.0, 29.0, -2.0], [4.0, 2.5, 4.0], "cyan_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 35.0, 0.0]),
+                ],
+            },
+        ],
+    }
+
+    # v3: Obelisco Waystone de Obsidiana Dorada 3D (Pedestal obsidiana/oro + Aletas + Cristal prismatico)
+    waystone_obsidian = {
+        "description": {
+            "identifier": "geometry.fcx_sp_waystone_obsidian",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.2,
+            "visible_bounds_height": 3.6,
+            "visible_bounds_offset": [0.0, 1.5, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    _cube([-10.5, 0, -10.5], [21, 4, 21], "obsidian_gold"),
+                    _cube([-8, 4, -8], [16, 4.5, 16], "obsidian_gold"),
+                    _cube([-5, 8.5, -5], [10, 18.5, 10], {"up": "obsidian_gold", "down": "obsidian_gold", "default": "obsidian_rune"}),
+                    # 4 Aletas doradas laterales
+                    _cube([-7.5, 10, -1.5], [2.5, 13, 3.0], "obsidian_gold"),
+                    _cube([5.0, 10, -1.5], [2.5, 13, 3.0], "obsidian_gold"),
+                    _cube([-1.5, 10, -7.5], [3.0, 13, 2.5], "obsidian_gold"),
+                    _cube([-1.5, 10, 5.0], [3.0, 13, 2.5], "obsidian_gold"),
+                    _cube([-7, 26.5, -7], [14, 2.5, 14], "obsidian_gold"),
+                ],
+            },
+            {
+                "name": "crystal",
+                "parent": "root",
+                "pivot": [0.0, 36.5, 0.0],
+                "cubes": [
+                    _cube([-3.2, 32.5, -3.2], [6.4, 8.0, 6.4], "prism_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 36.5, 0.0]),
+                    _cube([-4.8, 35.8, -4.8], [9.6, 1.6, 9.6], "obsidian_gold", rotation=[10.0, 22.0, -10.0], pivot=[0.0, 36.5, 0.0]),
+                    _cube([-2.0, 40.5, -2.0], [4.0, 2.5, 4.0], "prism_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 36.5, 0.0]),
+                    _cube([-2.0, 30.0, -2.0], [4.0, 2.5, 4.0], "prism_crystal", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 36.5, 0.0]),
+                ],
+            },
+        ],
+    }
+
+    geos = [shop_classic, shop_gold, waystone_stone, waystone_obsidian]
+    geo_doc = {
+        "format_version": "1.12.0",
+        "minecraft:geometry": geos,
+    }
+    (RP / "models" / "entity" / "fcx_survival_prop.geo.json").write_text(
+        json.dumps(geo_doc, indent=2) + "\n", encoding="utf-8"
+    )
+    return geos
+
+
+def write_survival_prop_defs() -> None:
+    """Genera client_entity, render_controller, animations y BP entity de fcx:survival_prop."""
+    client_entity = {
+        "format_version": "1.10.0",
+        "minecraft:client_entity": {
+            "description": {
+                "identifier": "fcx:survival_prop",
+                "materials": {"default": "entity_alphatest"},
+                "textures": {"default": "textures/entity/survival_plus_atlas"},
+                "geometry": {
+                    "shop_classic": "geometry.fcx_sp_shop_classic",
+                    "shop_gold": "geometry.fcx_sp_shop_gold",
+                    "waystone_stone": "geometry.fcx_sp_waystone_stone",
+                    "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian",
+                },
+                "animations": {
+                    "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
+                    "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float",
+                },
+                "scripts": {
+                    "animate": [
+                        {"shop_awning_idle": "query.variant == 0 || query.variant == 1"},
+                        {"waystone_crystal_float": "query.variant == 2 || query.variant == 3"},
+                    ]
+                },
+                "render_controllers": ["controller.render.fcx_survival_prop"],
+            }
+        },
+    }
+    (RP / "entity" / "fcx_survival_prop.entity.json").write_text(
+        json.dumps(client_entity, indent=2) + "\n", encoding="utf-8"
+    )
+
+    render_ctrl = {
+        "format_version": "1.8.0",
+        "render_controllers": {
+            "controller.render.fcx_survival_prop": {
+                "arrays": {
+                    "geometries": {
+                        "Array.geos": [
+                            "Geometry.shop_classic",
+                            "Geometry.shop_gold",
+                            "Geometry.waystone_stone",
+                            "Geometry.waystone_obsidian",
+                        ]
+                    }
+                },
+                "geometry": "Array.geos[query.variant]",
+                "materials": [{"*": "Material.default"}],
+                "textures": ["Texture.default"],
+            }
+        },
+    }
+    (RP / "render_controllers" / "fcx_survival_prop.render_controllers.json").write_text(
+        json.dumps(render_ctrl, indent=2) + "\n", encoding="utf-8"
+    )
+
+    anims = {
+        "format_version": "1.8.0",
+        "animations": {
+            "animation.fcx_survival_prop.waystone_crystal_float": {
+                "loop": True,
+                "bones": {
+                    "crystal": {
+                        "position": [0.0, "math.sin(query.life_time * 150.0) * 1.4", 0.0],
+                        "rotation": [0.0, "query.life_time * 55.0", "math.sin(query.life_time * 90.0) * 4.0"],
+                    }
+                },
+            },
+            "animation.fcx_survival_prop.shop_awning_idle": {
+                "loop": True,
+                "bones": {
+                    "awning": {
+                        "position": [0.0, "math.sin(query.life_time * 90.0) * 0.14", 0.0],
+                        "rotation": ["math.sin(query.life_time * 75.0) * 0.65", 0.0, 0.0],
+                    }
+                },
+            },
+        },
+    }
+    (RP / "animations" / "fcx_survival_prop.animation.json").write_text(
+        json.dumps(anims, indent=2) + "\n", encoding="utf-8"
+    )
+
+    # Behavior Pack Entity (1.21.0): persistente, invulnerable, no empujable, 4 variantes
+    var_cboxes = [
+        (1.35, 1.70),
+        (1.40, 1.75),
+        (0.95, 2.25),
+        (1.00, 2.35),
+    ]
+    comp_groups = {}
+    events = {}
+    all_var_names = [f"fcx:var_{i}" for i in range(4)]
+    for i, (cw, ch) in enumerate(var_cboxes):
+        gname = f"fcx:var_{i}"
+        comp_groups[gname] = {
+            "minecraft:variant": {"value": i},
+            "minecraft:collision_box": {"width": cw, "height": ch},
+        }
+        events[f"fcx:set_var_{i}"] = {
+            "remove": {"component_groups": [g for g in all_var_names if g != gname]},
+            "add": {"component_groups": [gname]},
+        }
+
+    bp_entity = {
+        "format_version": "1.21.0",
+        "minecraft:entity": {
+            "description": {
+                "identifier": "fcx:survival_prop",
+                "is_spawnable": False,
+                "is_summonable": True,
+                "is_experimental": False,
+            },
+            "component_groups": comp_groups,
+            "components": {
+                "minecraft:type_family": {"family": ["inanimate", "fcx_survival_prop"]},
+                "minecraft:variant": {"value": 0},
+                "minecraft:collision_box": {"width": 1.35, "height": 1.70},
+                "minecraft:health": {"value": 9999, "max": 9999},
+                "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+                "minecraft:fire_immune": {},
+                "minecraft:breathable": {
+                    "breathes_air": True,
+                    "breathes_water": True,
+                    "generates_bubbles": False,
+                },
+                "minecraft:knockback_resistance": {"value": 1.0},
+                "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+                "minecraft:physics": {"has_gravity": False, "has_collision": True},
+                "minecraft:persistent": {},
+                "minecraft:nameable": {"always_show": True, "allow_name_tag_renaming": False},
+                "minecraft:interact": {
+                    "interactions": [{"interact_text": "Interactuar", "swing": True}]
+                },
+            },
+            "events": events,
+        },
+    }
+    (BP_WORLD / "entities" / "fcx_survival_prop.json").write_text(
+        json.dumps(bp_entity, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def build_phase2_icons() -> list[tuple[str, str, Image.Image, float]]:
+    results: list[tuple[str, str, Image.Image, float]] = []
+
+    # 6. fcx:tienda_jugador (mini mostrador roble + toldo rojo/blanco + moneda dorada abajo-der)
+    shop_grid = [
+        "................",
+        "..oooooooooooo..",
+        ".oRRWWRRWWRRWwo.",
+        ".orRwwrRwwrRwwO.",
+        "oooooooooooooooo",
+        ".oBo........oBo.",
+        ".oBo.oooooo.oBo.",
+        ".oBo.oLLLLo.oBo.",
+        "ooBoooBBBBoooBoo",
+        ".oLLLLLLLLLLLLo.",
+        ".oBBBBBBBBooYYo.",
+        ".oBDDDDDDoYLLLYo",
+        ".oBDDdDDDoYLGYLo",
+        ".oBDDDDDDoYBBBYo",
+        ".oooooooo.oYYYo.",
+        "...........oooo.",
+    ]
+    shop_pal = {
+        "o": (30, 18, 10, 255),
+        "R": (218, 42, 46, 255),
+        "r": (162, 26, 30, 255),
+        "W": (246, 238, 224, 255),
+        "w": (208, 194, 174, 255),
+        "O": (44, 24, 14, 255),
+        "L": (196, 134, 72, 255),
+        "B": (156, 98, 48, 255),
+        "D": (116, 68, 30, 255),
+        "d": (80, 44, 18, 255),
+        "Y": (242, 186, 46, 255),
+        "G": (255, 246, 162, 255),
+    }
+    img = save_icon_from_grid(shop_grid, shop_pal, RP / "textures/items/fcx_tienda_jugador.png", "tienda_jugador")
+    results.append(("fcx_tienda_jugador", "Tienda Jugador 3D", img, compute_rgba_std(img)))
+
+    # 7. fcx:obelisco_waystone (obelisco de piedra con runas cian + cristal cian flotando)
+    waystone_grid = [
+        "......oooo......",
+        ".....oCCCCo.....",
+        "....oCCWWCCo....",
+        "....oCTBBTCo....",
+        ".....oCTTo......",
+        "......oooo......",
+        "....oooooooo....",
+        "....oSSCCSSo....",
+        "....oSSCCSSo....",
+        "....oSCWWCSo....",
+        "....oSSCCSSo....",
+        "....oSSCCSSo....",
+        "...ooSDDDDSoo...",
+        "..oSSDDDDDDSSo..",
+        ".oSDDDDDDDDDDSo.",
+        ".oooooooooooooo.",
+    ]
+    waystone_pal = {
+        "o": (16, 24, 34, 255),
+        "C": (42, 236, 230, 255),
+        "W": (218, 255, 252, 255),
+        "T": (20, 152, 168, 255),
+        "B": (88, 248, 242, 255),
+        "S": (146, 156, 170, 255),
+        "D": (88, 96, 110, 255),
+    }
+    img = save_icon_from_grid(waystone_grid, waystone_pal, RP / "textures/items/fcx_obelisco_waystone.png", "obelisco_waystone")
+    results.append(("fcx_obelisco_waystone", "Obelisco Waystone", img, compute_rgba_std(img)))
+    return results
+
+
+def write_phase2_particles() -> None:
+    """Genera 2 particulas 1.10.0 con MolangVariableMap seguro (fcx:sp_waystone_warp y fcx:sp_shop_coin)."""
+    warp = {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:sp_waystone_warp",
+                "basic_render_parameters": {
+                    "material": "particles_add",
+                    "texture": "textures/particle/fcx_sp_spark",
+                },
+            },
+            "components": {
+                "minecraft:emitter_initialization": {
+                    "creation_expression": (
+                        "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;"
+                        "variable.cr = variable.has_rgb ? variable.r : 0.22;"
+                        "variable.cg = variable.has_rgb ? variable.g : 0.92;"
+                        "variable.cb = variable.has_rgb ? variable.b : 0.96;"
+                    )
+                },
+                "minecraft:emitter_rate_instant": {"num_particles": 36},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.15},
+                "minecraft:emitter_shape_disc": {
+                    "offset": [0.0, 0.2, 0.0],
+                    "radius": 0.85,
+                    "plane_normal": "y",
+                    "surface_only": True,
+                    "direction": [
+                        "math.cos(v.particle_random_1 * 6.283) * 0.45",
+                        2.6,
+                        "math.sin(v.particle_random_1 * 6.283) * 0.45",
+                    ],
+                },
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.85, 1.55)"},
+                "minecraft:particle_initial_speed": "math.random(1.8, 3.6)",
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": [
+                        "math.sin(v.particle_age * 480.0 + v.particle_random_2 * 6.28) * 1.4",
+                        1.8,
+                        "math.cos(v.particle_age * 480.0 + v.particle_random_2 * 6.28) * 1.4",
+                    ],
+                    "linear_drag_coefficient": 1.6,
+                },
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "0.17 + math.abs(math.sin(v.particle_age * 420.0)) * 0.08",
+                        "0.17 + math.abs(math.sin(v.particle_age * 420.0)) * 0.08",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.clamp(variable.cr * (0.75 + 0.25 * math.sin(v.particle_random_3 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cg * (0.78 + 0.22 * math.cos(v.particle_random_1 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cb * (0.80 + 0.20 * math.sin(v.particle_random_2 * 6.28)), 0.05, 1.0)",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.5)",
+                    ]
+                },
+            },
+        },
+    }
+    (RP / "particles" / "fcx_sp_waystone_warp.particle.json").write_text(
+        json.dumps(warp, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    coin = {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:sp_shop_coin",
+                "basic_render_parameters": {
+                    "material": "particles_add",
+                    "texture": "textures/particle/fcx_sp_spark",
+                },
+            },
+            "components": {
+                "minecraft:emitter_initialization": {
+                    "creation_expression": (
+                        "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;"
+                        "variable.cr = variable.has_rgb ? variable.r : 1.0;"
+                        "variable.cg = variable.has_rgb ? variable.g : 0.84;"
+                        "variable.cb = variable.has_rgb ? variable.b : 0.22;"
+                    )
+                },
+                "minecraft:emitter_rate_instant": {"num_particles": 22},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.1},
+                "minecraft:emitter_shape_sphere": {"radius": 0.45, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.65, 1.15)"},
+                "minecraft:particle_initial_speed": "math.random(1.5, 3.2)",
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": [0.0, 2.4, 0.0],
+                    "linear_drag_coefficient": 2.4,
+                },
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "0.14 + math.abs(math.cos(v.particle_age * 540.0)) * 0.07",
+                        "0.14 + math.abs(math.cos(v.particle_age * 540.0)) * 0.07",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.clamp(variable.cr, 0.1, 1.0)",
+                        "math.clamp(variable.cg * (0.82 + 0.18 * math.sin(v.particle_random_1 * 6.28)), 0.1, 1.0)",
+                        "math.clamp(variable.cb * (0.75 + 0.25 * math.cos(v.particle_random_2 * 6.28)), 0.05, 1.0)",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.6)",
+                    ]
+                },
+            },
+        },
+    }
+    (RP / "particles" / "fcx_sp_shop_coin.particle.json").write_text(
+        json.dumps(coin, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def write_phase2_items_recipes_and_langs(p1_tex_data: dict, p1_es: list[str], p1_en: list[str]) -> None:
+    p2_specs = [
+        {
+            "key": "tienda_jugador",
+            "category": "items",
+            "name_es": "Puesto de Tienda 3D",
+            "name_en": "3D Player Shop Stall",
+            "max_stack": 8,
+            "glint": False,
+        },
+        {
+            "key": "obelisco_waystone",
+            "category": "items",
+            "name_es": "Obelisco Waystone 3D",
+            "name_en": "3D Waystone Obelisk",
+            "max_stack": 4,
+            "glint": True,
+        },
+    ]
+
+    merged_tex = dict(p1_tex_data)
+    p2_es = []
+    p2_en = []
+    for s in p2_specs:
+        tex_key = f"fcx_{s['key']}"
+        merged_tex[tex_key] = {"textures": [f"textures/items/{tex_key}"]}
+
+        comps = {
+            "minecraft:icon": tex_key,
+            "minecraft:display_name": {"value": s["name_es"]},
+            "minecraft:max_stack_size": s["max_stack"],
+            "minecraft:hand_equipped": False,
+        }
+        if s["glint"]:
+            comps["minecraft:glint"] = True
+
+        item_doc = {
+            "format_version": "1.21.50",
+            "minecraft:item": {
+                "description": {
+                    "identifier": f"fcx:{s['key']}",
+                    "menu_category": {"category": s["category"]},
+                },
+                "components": comps,
+            },
+        }
+        (BP_WORLD / "items" / f"{tex_key}.json").write_text(
+            json.dumps(item_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        full = f"fcx:{s['key']}"
+        p2_es.append(f"item.{full}={s['name_es']}")
+        p2_es.append(f"item.{full}.name={s['name_es']}")
+        p2_en.append(f"item.{full}={s['name_en']}")
+        p2_en.append(f"item.{full}.name={s['name_en']}")
+
+    p2_es.append("entity.fcx:survival_prop.name=Estructura Survival+")
+    p2_en.append("entity.fcx:survival_prop.name=Survival+ Structure")
+
+    # Actualizar item_texture.json unificado en RP (Paso 1 + Paso 2 = 7 items)
+    item_tex_doc = {
+        "resource_pack_name": "survival_plus_rp",
+        "texture_name": "atlas.items",
+        "texture_data": merged_tex,
+    }
+    (RP / "textures" / "item_texture.json").write_text(
+        json.dumps(item_tex_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    # Recetas Paso 2 (1.20.10 con unlock)
+    p2_recipes = [
+        {
+            "file": "fcx_tienda_jugador.json",
+            "id": "fcx:tienda_jugador_recipe",
+            "pattern": ["RWR", "GCG", "PPP"],
+            "key": {
+                "R": {"item": "minecraft:red_wool"},
+                "W": {"item": "minecraft:white_wool"},
+                "G": {"item": "minecraft:gold_ingot"},
+                "C": {"item": "minecraft:chest"},
+                "P": {"item": "minecraft:oak_planks"},
+            },
+            "unlock": [{"item": "minecraft:chest"}, {"item": "minecraft:gold_ingot"}],
+            "result": {"item": "fcx:tienda_jugador", "count": 1},
+        },
+        {
+            "file": "fcx_obelisco_waystone.json",
+            "id": "fcx:obelisco_waystone_recipe",
+            "pattern": [" E ", "SDS", "OSO"],
+            "key": {
+                "E": {"item": "minecraft:ender_pearl"},
+                "D": {"item": "minecraft:diamond"},
+                "S": {"item": "minecraft:stone_bricks"},
+                "O": {"item": "minecraft:obsidian"},
+            },
+            "unlock": [{"item": "minecraft:ender_pearl"}, {"item": "minecraft:obsidian"}],
+            "result": {"item": "fcx:obelisco_waystone", "count": 1},
+        },
+    ]
+    for r in p2_recipes:
+        doc = {
+            "format_version": "1.20.10",
+            "minecraft:recipe_shaped": {
+                "description": {"identifier": r["id"]},
+                "tags": ["crafting_table"],
+                "pattern": r["pattern"],
+                "key": r["key"],
+                "unlock": r["unlock"],
+                "result": r["result"],
+            },
+        }
+        (BP_WORLD / "recipes" / r["file"]).write_text(
+            json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    langs_json = json.dumps(["es_MX", "es_ES", "en_US"], indent=2) + "\n"
+    # RP tiene ambos Paso 1 + Paso 2
+    rp_es = p1_es + p2_es
+    rp_en = p1_en + p2_en
+    (RP / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (RP / "texts" / "es_MX.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "es_ES.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "en_US.lang").write_text("\n".join(rp_en) + "\n", encoding="utf-8")
+
+    # BP_WORLD tiene los textos propios de Paso 2
+    (BP_WORLD / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (BP_WORLD / "texts" / "es_MX.lang").write_text("\n".join(p2_es) + "\n", encoding="utf-8")
+    (BP_WORLD / "texts" / "es_ES.lang").write_text("\n".join(p2_es) + "\n", encoding="utf-8")
+    (BP_WORLD / "texts" / "en_US.lang").write_text("\n".join(p2_en) + "\n", encoding="utf-8")
+
+
+# =============================================================================
+# RENDER QA 3D PER-TEXEL (docs/qa_audit/survival_plus_phase2_qa.png)
+# =============================================================================
+
+def _rot_xyz(pt, rot, piv=None):
+    if not rot or (rot[0] == 0 and rot[1] == 0 and rot[2] == 0):
+        return pt
+    px, py, pz = piv or (0.0, 0.0, 0.0)
+    x, y, z = pt[0] - px, pt[1] - py, pt[2] - pz
+    rx, ry, rz = [math.radians(a) for a in rot]
+    c, s = math.cos(rx), math.sin(rx)
+    y, z = y * c + z * s, -y * s + z * c
+    c, s = math.cos(ry), math.sin(ry)
+    x, z = x * c + z * s, -x * s + z * c
+    c, s = math.cos(rz), math.sin(rz)
+    x, y = x * c - y * s, x * s + y * c
+    return (x + px, y + py, z + pz)
+
+
+def _raster_tri(dst_px, w, h, p0, p1, p2, tex_px, tw, th, light):
+    x0, y0, u0, v0 = p0
+    x1, y1, u1, v1 = p1
+    x2, y2, u2, v2 = p2
+    area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+    if abs(area) < 1e-6:
+        return
+    minx = max(0, int(math.floor(min(x0, x1, x2))))
+    maxx = min(w - 1, int(math.ceil(max(x0, x1, x2))))
+    miny = max(0, int(math.floor(min(y0, y1, y2))))
+    maxy = min(h - 1, int(math.ceil(max(y0, y1, y2))))
+    inv = 1.0 / area
+    for py in range(miny, maxy + 1):
+        cy = py + 0.5
+        for px_i in range(minx, maxx + 1):
+            cx = px_i + 0.5
+            w0 = ((x1 - cx) * (y2 - cy) - (x2 - cx) * (y1 - cy)) * inv
+            w1 = ((x2 - cx) * (y0 - cy) - (x0 - cx) * (y2 - cy)) * inv
+            w2 = 1.0 - w0 - w1
+            if w0 >= -1e-4 and w1 >= -1e-4 and w2 >= -1e-4:
+                u = w0 * u0 + w1 * u1 + w2 * u2
+                v = w0 * v0 + w1 * v1 + w2 * v2
+                tx = max(0, min(tw - 1, int(u)))
+                ty = max(0, min(th - 1, int(v)))
+                r, g, b, a = tex_px[tx, ty]
+                if a < 20:
+                    continue
+                dst_px[px_i, py] = (clamp_u8(r * light), clamp_u8(g * light), clamp_u8(b * light), 255)
+
+
+def render_geo_tile(geo, tex_img, w=185, h=205, yaw_deg=26.0, pitch_deg=-22.0, fixed_scale=4.0, ground_y_px=172):
+    tw, th = tex_img.size
+    tex_px = tex_img.load()
+    face_defs = [
+        ("north", (0, 1, 2, 3), 1.00),
+        ("south", (5, 4, 7, 6), 0.80),
+        ("west",  (4, 0, 3, 7), 0.86),
+        ("east",  (1, 5, 6, 2), 0.94),
+        ("up",    (4, 5, 1, 0), 1.10),
+        ("down",  (3, 2, 6, 7), 0.60),
+    ]
+    yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+
+    def proj(p):
+        x, y, z = p
+        x1 = x * cy + z * sy
+        z1 = -x * sy + z * cy
+        y2 = y * cp - z1 * sp
+        z2 = y * sp + z1 * cp
+        return (x1, y2, z2)
+
+    quads = []
+    for b in geo["bones"]:
+        for c in b.get("cubes", []):
+            ox, oy, oz = c["origin"]
+            sx, sy_, sz = c["size"]
+            corners = [
+                (ox, oy + sy_, oz),
+                (ox + sx, oy + sy_, oz),
+                (ox + sx, oy, oz),
+                (ox, oy, oz),
+                (ox, oy + sy_, oz + sz),
+                (ox + sx, oy + sy_, oz + sz),
+                (ox + sx, oy, oz + sz),
+                (ox, oy, oz + sz),
+            ]
+            if "rotation" in c:
+                corners = [_rot_xyz(pt, c["rotation"], c.get("pivot")) for pt in corners]
+            uv_map = c["uv"]
+            for fname, idxs, light in face_defs:
+                f = uv_map[fname]
+                u0, v0 = f["uv"]
+                uw, vh = f["uv_size"]
+                pts3 = [proj(corners[i]) for i in idxs]
+                ux, uy = pts3[1][0] - pts3[0][0], pts3[1][1] - pts3[0][1]
+                vx, vy = pts3[2][0] - pts3[0][0], pts3[2][1] - pts3[0][1]
+                if ux * vy - uy * vx > 0:
+                    continue
+                depth = sum(p[2] for p in pts3) * 0.25
+                uvs = [(u0, v0), (u0 + uw, v0), (u0 + uw, v0 + vh), (u0, v0 + vh)]
+                quads.append((depth, pts3, uvs, light))
+
+    tile = Image.new("RGBA", (w, h), (18, 22, 34, 255))
+    if not quads:
+        return tile
+    xs = [p[0] for q in quads for p in q[1]]
+    ys = [p[1] for q in quads for p in q[1]]
+    span_x = max(1.0, max(xs) - min(xs))
+    span_y = max(1.0, max(ys) - min(ys))
+    scale = min(fixed_scale, (w - 22) / span_x, (h - 32) / span_y)
+    cx = (min(xs) + max(xs)) * 0.5
+    base_y = proj((0.0, 0.0, 0.0))[1]
+
+    def to_sy(py_val):
+        return ground_y_px - (py_val - base_y) * scale
+
+    quads.sort(key=lambda q: q[0], reverse=True)
+    dst_px = tile.load()
+    for _, pts3, uvs, light in quads:
+        spts = [
+            (w * 0.5 + (p[0] - cx) * scale, to_sy(p[1]), uvs[i][0], uvs[i][1])
+            for i, p in enumerate(pts3)
+        ]
+        _raster_tri(dst_px, w, h, spts[0], spts[1], spts[2], tex_px, tw, th, light)
+        _raster_tri(dst_px, w, h, spts[0], spts[2], spts[3], tex_px, tw, th, light)
+    return tile
+
+
+def render_phase2_qa_sheet(
+    geos: list[dict],
+    atlas_img: Image.Image,
+    p2_icons: list[tuple[str, str, Image.Image, float]],
+) -> Path:
+    pad = 12
+    tile_w = 185
+    tile_h = 205
+    pair_w = tile_w * 2 + 4
+    labels = [
+        "v0: Mostrador Tienda Clasico 3D",
+        "v1: Mostrador Tienda Premium Dorado 3D",
+        "v2: Obelisco Waystone Piedra Runica 3D",
+        "v3: Obelisco Waystone Obsidiana Dorada 3D",
+    ]
+    cols = 2
+    rows = 2
+    w = cols * pair_w + (cols + 1) * pad
+    row_h = tile_h + 26
+    h = 44 + rows * (row_h + pad) + 220 + pad
+
+    sheet = Image.new("RGBA", (w, h), (11, 14, 22, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, 14), "Survival+ Paso 2 QA - 4 Variantes 3D (Frontal/Trasera 3/4) + Atlas 128x128 + 2 Iconos 16x16", fill=(102, 232, 240, 255))
+
+    for i, lbl in enumerate(labels):
+        col = i % cols
+        row = i // cols
+        x0 = pad + col * (pair_w + pad)
+        y0 = 44 + row * (row_h + pad)
+        front = render_geo_tile(geos[i], atlas_img, tile_w, tile_h, yaw_deg=26.0, pitch_deg=-22.0, fixed_scale=4.0, ground_y_px=172)
+        back = render_geo_tile(geos[i], atlas_img, tile_w, tile_h, yaw_deg=206.0, pitch_deg=-22.0, fixed_scale=4.0, ground_y_px=172)
+        ImageDraw.Draw(front).line([(6, 172), (tile_w - 6, 172)], fill=(68, 86, 118, 255), width=1)
+        ImageDraw.Draw(back).line([(6, 172), (tile_w - 6, 172)], fill=(68, 86, 118, 255), width=1)
+        ImageDraw.Draw(front).text((6, 6), "Frontal 3/4", fill=(180, 212, 250, 255))
+        ImageDraw.Draw(back).text((6, 6), "Trasera 3/4", fill=(180, 212, 250, 255))
+        sheet.paste(front, (x0, y0))
+        sheet.paste(back, (x0 + tile_w + 4, y0))
+        draw.rectangle([x0, y0 + tile_h, x0 + pair_w, y0 + row_h], fill=(24, 30, 44, 255))
+        draw.text((x0 + 8, y0 + tile_h + 7), lbl, fill=(246, 248, 255, 255))
+
+    # Panel inferior: Atlas 128x128 + 2 nuevos iconos 16x16 ampliados con y sin grilla
+    y_bot = 44 + rows * (row_h + pad)
+    draw.rectangle([pad, y_bot, pad + 216, y_bot + 206], fill=(20, 25, 38, 255), outline=(60, 76, 102, 255))
+    atlas_scaled = atlas_img.resize((168, 168), Image.NEAREST)
+    sheet.paste(atlas_scaled, (pad + 24, y_bot + 10), atlas_scaled)
+    draw.text((pad + 18, y_bot + 184), f"Atlas 128x128 ({len(ATLAS_TILES)} tiles)", fill=(242, 246, 255, 255))
+
+    ix = pad + 230
+    for idx, (key, title, ic_img, std) in enumerate(p2_icons):
+        cx = ix + idx * 268
+        draw.rectangle([cx, y_bot, cx + 256, y_bot + 206], fill=(22, 28, 42, 255), outline=(60, 76, 102, 255))
+        draw.text((cx + 12, y_bot + 10), f"{title} ({key})", fill=(246, 214, 110, 255))
+        draw.text((cx + 12, y_bot + 26), f"16x16 RGBA | std={std:.2f}", fill=(176, 204, 226, 255))
+        clean_x, clean_y = cx + 14, y_bot + 52
+        draw.rectangle([clean_x - 2, clean_y - 2, clean_x + 98, clean_y + 98], fill=(44, 52, 68, 255))
+        sc = ic_img.resize((96, 96), Image.NEAREST)
+        sheet.paste(sc, (clean_x, clean_y), sc)
+        draw.text((clean_x + 22, clean_y + 104), "Clean 6x", fill=(160, 178, 200, 255))
+
+        grid_x, grid_y = cx + 134, y_bot + 52
+        draw.rectangle([grid_x - 2, grid_y - 2, grid_x + 98, grid_y + 98], fill=(18, 22, 30, 255))
+        sheet.paste(sc, (grid_x, grid_y), sc)
+        for g in range(1, 16):
+            draw.line([(grid_x + g * 6, grid_y), (grid_x + g * 6, grid_y + 95)], fill=(255, 255, 255, 42))
+            draw.line([(grid_x, grid_y + g * 6), (grid_x + 95, grid_y + g * 6)], fill=(255, 255, 255, 42))
+        draw.text((grid_x + 14, grid_y + 104), "Grid 16x16", fill=(160, 178, 200, 255))
+
+    out_path = QA_DIR / "survival_plus_phase2_qa.png"
+    sheet.save(out_path, "PNG")
+    return out_path
+
+
 def main() -> None:
     ensure_dirs()
     icons = build_all_icons()
     spark_img = build_particle_texture()
     build_pack_icon()
+    # Copiar pack_icon.png tambien a survival_world_addon
+    Image.open(RP / "pack_icon.png").save(BP_WORLD / "pack_icon.png", "PNG")
+
     write_particle_json()
-    write_item_textures_and_bp_defs()
+    p1_tex_data, p1_es, p1_en = write_item_textures_and_bp_defs()
     qa_path = render_qa_sheet(icons, spark_img)
-    for key, _, _, std in icons:
+
+    # Paso 2
+    atlas_img = build_survival_plus_atlas()
+    geos = build_survival_prop_geometries()
+    write_survival_prop_defs()
+    p2_icons = build_phase2_icons()
+    write_phase2_particles()
+    write_phase2_items_recipes_and_langs(p1_tex_data, p1_es, p1_en)
+    qa2_path = render_phase2_qa_sheet(geos, atlas_img, p2_icons)
+
+    for key, _, _, std in icons + p2_icons:
         print(f"OK icon {key}: 16x16 RGBA std={std:.2f}")
     print(f"OK particle fcx_sp_spark: 16x16 RGBA std={compute_rgba_std(spark_img):.2f}")
-    print(f"OK QA render: {qa_path.relative_to(ROOT).as_posix()}")
+    print(f"OK atlas survival_plus_atlas.png: {atlas_img.size[0]}x{atlas_img.size[1]} ({len(ATLAS_TILES)} tiles)")
+    print(f"OK QA render p1: {qa_path.relative_to(ROOT).as_posix()}")
+    print(f"OK QA render p2: {qa2_path.relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

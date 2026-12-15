@@ -90,6 +90,7 @@ jobs:
           node tools/validate-pyro-combat-pack.mjs
           node tools/validate-survival-plus-pack.mjs
           node tools/test-survival-utility.js
+          node tools/test-survival-world.js
           node tools/test-shared-block.js
           node tools/test-persistence-restart.js
           node tools/audit_security.js
@@ -192,15 +193,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (29 BP + 3 RP + SQLite V3)"
+          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (30 BP + 3 RP + SQLite V3)"
           generate_release_notes: true
           make_latest: true
           files: dist/v${{ steps.version.outputs.version }}/*
           body: |
             ### Descargas disponibles
 
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **29 Behavior Packs**, **3 Resource Packs** (`christmas_event_rp`, `pyro_combat_rp` y `survival_plus_rp`), puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los 29 Behavior Packs y 3 Resource Packs listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **30 Behavior Packs**, **3 Resource Packs** (`christmas_event_rp`, `pyro_combat_rp` y `survival_plus_rp`), puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los 30 Behavior Packs y 3 Resource Packs listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
             - **`christmas-event-pirotecnia-v${{ steps.version.outputs.version }}.mcaddon`**: Paquete independiente del **Evento Navideño + Pirotecnia Mexicana** (`christmas_event_addon` + `christmas_event_rp`).
             - **`SHA256SUMS.txt`**: Sumas de verificación SHA-256 para validar la integridad de cada descarga (`sha256sum -c SHA256SUMS.txt`).
 

@@ -1,0 +1,5 @@
+item.fcx:tienda_jugador=3D Player Shop Stall
+item.fcx:tienda_jugador.name=3D Player Shop Stall
+item.fcx:obelisco_waystone=3D Waystone Obelisk
+item.fcx:obelisco_waystone.name=3D Waystone Obelisk
+entity.fcx:survival_prop.name=Survival+ Structure

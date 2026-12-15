@@ -1,0 +1,39 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.fcx_survival_prop.waystone_crystal_float": {
+      "loop": true,
+      "bones": {
+        "crystal": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 150.0) * 1.4",
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            "query.life_time * 55.0",
+            "math.sin(query.life_time * 90.0) * 4.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_survival_prop.shop_awning_idle": {
+      "loop": true,
+      "bones": {
+        "awning": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 90.0) * 0.14",
+            0.0
+          ],
+          "rotation": [
+            "math.sin(query.life_time * 75.0) * 0.65",
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1536,7 +1536,9 @@ CATEGORIES.push({
   name: "Utilidades Survival+",
   items: [
     { name: "Mochila Táctica de Cuero", id: "fcx:mochila_cuero", buyPrice: 1200, sellPrice: 0, searchAliases: "mochila tactica cuero backpack almacenamiento survival+" },
-    { name: "Silbato de Mascotas", id: "fcx:silbato_mascotas", buyPrice: 900, sellPrice: 0, searchAliases: "silbato mascotas pet whistle guardar invocar revivir survival+" }
+    { name: "Silbato de Mascotas", id: "fcx:silbato_mascotas", buyPrice: 900, sellPrice: 0, searchAliases: "silbato mascotas pet whistle guardar invocar revivir survival+" },
+    { name: "Puesto de Tienda 3D", id: "fcx:tienda_jugador", buyPrice: 1800, sellPrice: 0, searchAliases: "tienda jugador 3d mostrador comercio offline survival+" },
+    { name: "Obelisco Waystone 3D", id: "fcx:obelisco_waystone", buyPrice: 3500, sellPrice: 0, searchAliases: "obelisco waystone 3d teletransporte clan peaje survival+" }
   ]
 });
 

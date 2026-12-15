@@ -1,0 +1,50 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "FCX Survival+ Mundo (Tiendas 3D y Waystones)",
+    "description": "Survival+ Paso 2 v1.0.0: Tiendas Físicas 3D de Jugadores con ventas offline 24/7 en SQLite V3 y Red de Obeliscos / Waystones 3D (Privado, Clan o Público con peaje).",
+    "uuid": "cdaec7d3-d4ef-48ba-823f-6413a747df8b",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      50
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "80208a39-5ae3-4298-b4d8-523383b1b8b5",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "8959ed1c-882e-47d7-8f4f-5571e8eab84f",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}
