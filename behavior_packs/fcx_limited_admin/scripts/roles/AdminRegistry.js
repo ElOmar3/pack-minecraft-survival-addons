@@ -39,7 +39,10 @@ export class AdminRegistry {
       const parsed = typeof raw === "object" ? raw : globalThis.__sqlite_read_json_v3__(raw);
       if (parsed?.schemaVersion !== 1 || !Array.isArray(parsed.administrators) || !Array.isArray(parsed.revokedPrincipalIds)) throw new Error("registry_schema_invalid");
       if (!Number.isSafeInteger(parsed.policyVersion) || parsed.policyVersion < 1) throw new Error("policy_version_invalid");
-      parsed.adminSystemLocked = Boolean(this.config.adminSystemLocked);
+      // Respeta el lockdown persistido; ADMIN_CONFIG solo actúa como valor por defecto inicial.
+      if (typeof parsed.adminSystemLocked !== "boolean") {
+        parsed.adminSystemLocked = Boolean(this.config.adminSystemLocked);
+      }
       this.state = parsed;
       this.ready = true;
       return { ok: true, created: false };

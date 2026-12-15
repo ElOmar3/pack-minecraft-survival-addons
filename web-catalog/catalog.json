@@ -9,9 +9,9 @@
     "summary": "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
     "url": "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE"
   },
-  "packVersion": "1.20.0",
+  "packVersion": "1.20.1",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-15T20:09:25.527Z",
+  "generatedAt": "2026-12-15T20:27:14.303Z",
   "stats": {
     "totalAddons": 31,
     "behaviorPacks": 31,
@@ -35,7 +35,7 @@
       "slug": "core-commands",
       "name": "Core Commands Addon",
       "rawName": "Core Commands Addon",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "packs": [
         "BP"
       ],
@@ -59,7 +59,7 @@
       "slug": "currency",
       "name": "Virtual Currency Addon",
       "rawName": "Virtual Currency Addon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -72,6 +72,7 @@
       },
       "dependencies": [
         "auction-house",
+        "clans",
         "protection",
         "survival-world"
       ],
@@ -107,7 +108,7 @@
       "slug": "shop",
       "name": "Shop UI Addon",
       "rawName": "Shop UI Addon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -156,7 +157,7 @@
       "slug": "quests",
       "name": "Side Quests Addon",
       "rawName": "Side Quests Addon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -251,7 +252,7 @@
       "slug": "auction-house",
       "name": "Auction House Addon",
       "rawName": "Auction House Addon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -425,7 +426,7 @@
       "slug": "clans",
       "name": "Clans Addon",
       "rawName": "Clans Addon",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "packs": [
         "BP"
       ],
@@ -437,7 +438,8 @@
         "rp": null
       },
       "dependencies": [
-        "currency"
+        "currency",
+        "ranks"
       ],
       "minEngineVersion": "1.26.0",
       "sourcePaths": [
@@ -449,7 +451,7 @@
       "slug": "protection",
       "name": "Zone Protection Addon",
       "rawName": "Zone Protection Addon",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "packs": [
         "BP"
       ],
@@ -592,7 +594,7 @@
       "slug": "fcx-limited-admin",
       "name": "FCX Limited Admin",
       "rawName": "FCX Limited Admin",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -636,7 +638,7 @@
       "slug": "server-boosters",
       "name": "Server Boosters and Perks Addon",
       "rawName": "Server Boosters and Perks Addon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP"
       ],
@@ -649,7 +651,8 @@
       },
       "dependencies": [
         "currency",
-        "fcx-limited-admin"
+        "fcx-limited-admin",
+        "quests"
       ],
       "minEngineVersion": "1.26.0",
       "sourcePaths": [

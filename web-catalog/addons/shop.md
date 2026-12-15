@@ -1,7 +1,7 @@
 ---
 slug: shop
 name: Shop UI Addon
-version: 1.0.0
+version: 1.0.1
 category: Economía
 status: estable
 packs: [BP]
@@ -19,7 +19,7 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Tienda interactiva completa en un Behavior Pack:** `scripts/main.js` (2900 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques ni Resource Pack propios. Usa `@minecraft/server-ui` para todos los menús.
+- **Tienda interactiva completa en un Behavior Pack:** `scripts/main.js` (2879 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques ni Resource Pack propios. Usa `@minecraft/server-ui` para todos los menús.
 - **Catálogo extenso por categorías:** 29 categorías construidas en código (28 con listas de objetos y una categoría especial de encantamientos con 28 libros); en la evaluación del catálogo fuente se generan 1,517 entradas de compra de objetos más 28 opciones de libros encantados (la validación con `new ItemStack` puede omitir IDs no disponibles en la build concreta de BDS).
 - **Compra con IVA y tarjeta de débito:** precio unitario por objeto, cantidad `1..9999`, IVA configurable (por defecto 5%) y pago con efectivo o, si el efectivo no alcanza, con la tarjeta de débito bancaria (`bank_debit_card_enabled_v1`) usando ahorros.
 - **Venta con cupo global por hora y precios dinámicos:** recompra únicamente objetos vanilla simples autorizados (sin nombre, lore, encantamientos ni daño), con tope de `$20,000` por hora UTC por jugador, arancel de venta (5% por defecto) y multiplicador de demanda que puede bajar el precio de venta hasta el 60% del precio base.
@@ -82,7 +82,7 @@ Los conteos siguientes provienen de ejecutar la construcción del catálogo fuen
 - **Entrega y rollback:** tras cobrar, `giveItem` ejecuta `/give @s <tipo> <cantidad> [dataValue]` (con `dataValue` para camas y valores especiales de pociones; acepta prefijo `fcx:` cuando `CHRISTMAS_EVENT_ENABLED` y `minecraft:` en todos los casos, cantidad `1..9999`). Si el comando devuelve `successCount` 0 o falla, `refundShopPayment` devuelve el importe por la misma vía usada (efectivo con `changeBalance` o ahorros con evento `debit_adjust` de reembolso) y se revierte el ingreso a bóveda; si el reembolso falla se registra `[ECONOMY_CRITICAL]`. No se comprueba espacio libre antes de cobrar; el éxito de `/give` se considera entrega válida.
 - **Lock de operación:** `beginEconomyOperation(player)` usa `player.id || player.name` en `activeEconomyOperations` para impedir compras/ventas simultáneas del mismo jugador; se libera en `finally`.
 - **Libros encantados (`tryGiveEnchantedBook`):** aplica la misma tasa de IVA y el mismo lock; crea `minecraft:enchanted_book` con `EnchantmentTypes` y nivel, lo agrega al contenedor y, si sobra, lo suelta en la ubicación del jugador. Si el componente `minecraft:enchantable` no existe o falla la creación, reembolsa el importe. Registra la compra con `recordMarketSupply("minecraft:enchanted_book", -1)` y `logShopTransaction`.
-- **Ingreso a bóveda:** tanto `openPurchaseQuantity` como `tryGiveEnchantedBook` llaman a `notifyCurrencyVaultDelta(costoFinal, "Venta Tienda", ...)`; esa función escribe directamente `bank_vault_funds` en el scoreboard `bank_vault` y en SQLite `currency_addon/world/bank_vault_funds` con `immediate: true`, y además emite `currency:vault_tx` con `delta = costoFinal` (precio completo más IVA, no solo el impuesto). En caso de rollback envía el delta negativo correspondiente.
+- **Ingreso a bóveda:** tanto `openPurchaseQuantity` como `tryGiveEnchantedBook` llaman a `notifyCurrencyVaultDelta(costoFinal, "Venta Tienda", ...)`; esa función únicamente emite `currency:vault_tx` con `delta = costoFinal` (precio completo más IVA, no solo el impuesto), `logType`, `actor` y `details`. No escribe `bank_vault_funds` en SQLite ni `bank_vault` en scoreboard: `currency_addon` es el único que aplica el delta en la bóveda. En caso de rollback envía el delta negativo correspondiente.
 
 ### Venta: cupo horario, demanda dinámica, arancel y validaciones
 
@@ -97,7 +97,7 @@ Los conteos siguientes provienen de ejecutar la construcción del catálogo fuen
 
 - **Normalización y búsqueda:** `normalizeShopSearch` aplica NFD, elimina diacríticos, minúsculas y reemplaza no alfanuméricos por espacio; `shopSearchVariants` agrega formas sin plural `-s`/`-es` y alias de `SHOP_SEARCH_ALIASES`; `matchesShopSearch` exige todos los tokens de la consulta y `isShopTypoMatch` solo se usa como respaldo cuando la búsqueda directa no devuelve nada.
 - **Máquina de Comida:** `/s:maquinacomida` (permiso `CommandPermissionLevel.Admin`) invoca un `minecraft:npc` en la posición del jugador, con `nameTag` "§e§lMáquina de Comida" y tag `npc_maquinacomida`. `world.afterEvents.playerInteractWithEntity` detecta ese tag y abre `openBuyCategory(player, 3)` (categoría Comida) 5 ticks después; no hay límite de NPCS ni comprobación de dueño.
-- **SQLite V3 y claves:** `market_supply_hourly_v1` (mundo, JSON por hora UTC con conteo por ítem; solo conserva la hora actual, elimina horas anteriores al registrar), `shop_sell_quota_v5_hourly_global` (jugador, JSON `{hour, payout}`) y `shop_sell_quota_last_notice_v1` (jugador). El addon incluye el puente SQLite V3 y solicita sincronización al arrancar; también lee/escribe `currency_addon` (`bank_savings_v1`, `bank_debit_card_enabled_v1`, `tax_shop_buy_rate_v1`, `tax_shop_sell_rate_v1`, `bank_vault_funds`) y los scoreboards `money`, `bank_savings` y `bank_vault`.
+- **SQLite V3 y claves:** `market_supply_hourly_v1` (mundo, JSON por hora UTC con conteo por ítem; solo conserva la hora actual, elimina horas anteriores al registrar), `shop_sell_quota_v5_hourly_global` (jugador, JSON `{hour, payout}`) y `shop_sell_quota_last_notice_v1` (jugador). El addon incluye el puente SQLite V3 y solicita sincronización al arrancar; también lee/escribe `currency_addon` (`bank_savings_v1`, `bank_debit_card_enabled_v1`, `tax_shop_buy_rate_v1`, `tax_shop_sell_rate_v1`) y los scoreboards `money` y `bank_savings`; no escribe `bank_vault_funds` ni `bank_vault` (solo notifica `currency:vault_tx`).
 - **Legacy de dinero:** `getBalance` intenta borrar la propiedad SQLite `shop_addon/world/shop_money_tenths_<nombre>` (resto de una economía antigua); el efectivo depende exclusivamente de `money`.
 - **Logs:** `[ECONOMY_LOG] [BUY]` y `[ECONOMY_LOG] [SELL]` por operación; errores con `ErrorReporter` local; `[ECONOMY_CRITICAL]` si falla un reembolso o reversión de bóveda.
 
@@ -127,20 +127,21 @@ El addon no añade recetas, ítems, bloques ni Resource Pack; la única entidad 
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.0` (UUID `d86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e2f`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.1` (UUID `d86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e2f`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. `safeOpenForm` valida validez del jugador, reintenta `UserBusy` hasta 5 veces cada 10 ticks y captura cancelaciones; además se parchean los prototipos de `.show()` de los tres formularios para reintentar `UserBusy` hasta 5 veces cada 5 ticks.
 - **Dependencia del catálogo:** `currency`.
 - **Contratos verificados con `currency_addon` y otros packs:**
-  - Scoreboards `money` (efectivo), `bank_savings` (ahorros) y `bank_vault` (bóveda, clave `bank_vault_funds`); propiedades SQLite `currency_addon` por jugador `bank_debit_card_enabled_v1` y `bank_savings_v1`, y claves de mundo `tax_shop_buy_rate_v1`, `tax_shop_sell_rate_v1` y `bank_vault_funds`.
-  - Emite `currency:sync_tx` (`debit_adjust` al pagar/reembolsar con tarjeta y `tx_log` para registrar compras/ventas), `currency:wealth_ping` tras cambios de saldo y `currency:vault_tx` por ingresos/retenciones/reembolsos de bóveda.
+  - Scoreboards `money` (efectivo) y `bank_savings` (ahorros); propiedades SQLite `currency_addon` por jugador `bank_debit_card_enabled_v1` y `bank_savings_v1`, y claves de mundo `tax_shop_buy_rate_v1` y `tax_shop_sell_rate_v1`. Desde v1.20.1 no lee ni escribe `bank_vault_funds`/`bank_vault`.
+  - Emite `currency:sync_tx` (`debit_adjust` al pagar/reembolsar con tarjeta y `tx_log` para registrar compras/ventas), `currency:wealth_ping` tras cambios de saldo y `currency:vault_tx` por ingresos/retenciones/reembolsos de bóveda; este último es solo una notificación y `currency_addon` aplica el delta una vez.
   - Comparte el patrón de tarjeta de débito usado por `survival_world_addon`, `survival_rpg_addon` y `survival_utility_addon` (propiedad `bank_debit_card_enabled_v1` y lectura/escritura de `bank_savings` + `bank_savings_v1`).
 - **Persistencia:** SQLite V3 bajo `shop_addon` (`market_supply_hourly_v1` mundo; `shop_sell_quota_v5_hourly_global` y `shop_sell_quota_last_notice_v1` jugador) con handshake `sqlite:*` y rechazo de eventos de jugador. No hay estado de negocio en `setDynamicProperty`.
 - **Inventario y vanilla:** la compra normal se entrega con el comando `/give @s` y la venta retira del contenedor `minecraft:inventory`; los libros encantados se crean con `ItemStack` y `EnchantmentTypes`; no se consultan zonas de `protection_addon` ni el estado de combate/anticheat para abrir la tienda o comerciar.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.0`, min_engine `1.26.0`; descripción del manifiesto: "Tienda interactiva con Interfaz Gráfica (UI)".
+- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Tienda interactiva con Interfaz Gráfica (UI)".
 - No existen archivos de changelog por addon; los datos de catálogo, precios y flujos corresponden al `main.js` y manifiesto vigentes.
+- **Hotfix v1.20.1 (2026-12-15):** `notifyCurrencyVaultDelta` deja de escribir directamente `bank_vault_funds`/`bank_vault` y solo emite `currency:vault_tx`; `currency_addon` aplica el delta una única vez, eliminando el doble crédito en bóveda.
 - **Discrepancias y observaciones detectadas en código:**
   - La guía de la tienda habla de "cuotas diarias" de venta, pero el código aplica un cupo global de `$20,000` por **hora UTC**; además sugiere encantar herramientas sostenidas en la mano, pero la categoría de encantamientos solo vende libros encantados para aplicar con yunque.
   - `openShopMainMenu` llama a `cleanupOldDailyLogs()` dentro de un `try/catch`; esa función no está definida en el archivo, por lo que el error se captura silenciosamente en cada apertura.
@@ -148,7 +149,7 @@ El addon no añade recetas, ítems, bloques ni Resource Pack; la única entidad 
   - La allowance de venta usa `rule.price` base en `floor(cupoRestante / rule.price)`, mientras el pago se calcula con el precio dinámico reducido por demanda; con multiplicador menor que 1, la cantidad permitida puede producir un bruto que supere el cupo restante de `$20,000`.
   - En la compra con tarjeta de débito se exige que los ahorros cubran el costo completo; no se combina efectivo y ahorros aunque `getEffectivePurchaseBalanceForShop` calcula `maxSinglePayment = max(efectivo, ahorros)` y la UI sugiere un disponible conjunto.
   - La compra no verifica espacio libre en inventario antes de cobrar; si `/give` reporta éxito, se considera entregado (puede soltar sobrantes según el comportamiento de BDS), y el reembolso solo ocurre cuando el comando falla o el libro encantado no se puede crear.
-  - El ingreso a bóveda por compra envía el importe total (`precio + IVA`), no solo el impuesto, como `delta` de `currency:vault_tx`, después de haber escrito directamente `bank_vault_funds`; el receptor de `currency_addon` vuelve a sumar el delta sobre el valor escrito, con riesgo de doble crédito en bóveda. El arancel de venta tiene el mismo patrón de escritura directa más evento.
+  - El ingreso a bóveda por compra envía el importe total (`precio + IVA`), no solo el impuesto, como `delta` de `currency:vault_tx`; desde v1.20.1 no hay escritura directa de la bóveda y `currency_addon` aplica el delta una sola vez, pero el monto completo de la venta se contabiliza en la bóveda. El arancel de venta usa el mismo contrato de evento único.
   - La guía menciona ítems "sin metadata" y "sellPrice" de catálogo, pero la lista `SELL_RULES` incluye objetos con `sellPrice` 0 que nunca se añaden y bloquea nombres/lore/encantamientos/duración dañada; los objetos `fcx:*` no son revendibles.
   - El listener de chat usa `world.beforeEvents.chatSend` de forma opcional; si la build no lo expone, los atajos de chat `s:tienda`/`!tienda` no funcionan, aunque los comandos custom y los scriptevents sí.
   - El catálogo se valida con `new ItemStack` al construir supervivencia, por lo que la cifra de 1,517 entradas es la del catálogo fuente en entorno sin restricciones y puede ser menor en una build concreta de BDS.

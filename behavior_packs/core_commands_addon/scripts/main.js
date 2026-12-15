@@ -1317,7 +1317,7 @@ function openAdminBanForm(player) {
     const target = players[response.formValues[0]];
     const duration = response.formValues[1] || "1h";
     const reason = response.formValues[2] || "Incumplimiento de normas";
-    runCommandSafe(player, `s:ban "${target}" "${duration}" "${reason}"`);
+    runCommandSafe(player, `s:tempban "${target}" "${duration}" "${reason}"`);
   }, () => openAdminMenu(player));
 }
 

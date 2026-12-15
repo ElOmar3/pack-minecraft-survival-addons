@@ -1,7 +1,7 @@
 ---
 slug: currency
 name: Virtual Currency Addon
-version: 1.0.0
+version: 1.0.1
 category: Economía
 status: estable
 packs: [BP]
@@ -9,7 +9,7 @@ bpUuid: "c11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e2"
 rpUuid: ""
 minEngineVersion: "1.26.0"
 sourcePaths: ["behavior_packs/currency_addon"]
-dependencies: ["auction-house", "protection", "survival-world"]
+dependencies: ["auction-house", "clans", "protection", "survival-world"]
 lastUpdated: 2026-12-15
 ---
 
@@ -19,7 +19,7 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Economía central del servidor en un Behavior Pack:** `scripts/main.js` (5919 líneas), `scripts/EconomyLogic.js` (337 líneas de lógica pura exportable y probada por `tools/test-economy-audit.js`) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack.
+- **Economía central del servidor en un Behavior Pack:** `scripts/main.js` (5991 líneas), `scripts/EconomyLogic.js` (337 líneas de lógica pura exportable y probada por `tools/test-economy-audit.js`) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack.
 - **Moneda única basada en scoreboard:** objetivo `money` con símbolo `$`, mostrado en la lista de jugadores (pausa) en orden descendente y sincronizado con SQLite V3. Un jugador nuevo sin puntuación en `money` tiene saldo `$0`; el addon no concede saldo inicial ni bonificación de primera entrada.
 - **Banca general completa:** cuenta de ahorros con interés diario y saldo mínimo, depósitos y retiros, préstamos con score crediticio, plazo fijo, tarjeta de débito, banca de clan, bolsa de valores de 4 sectores, cheques al portador, nómina, CBU/alias, facturación, tarjetas de regalo, contratos de contratistas, fondos destinados y panel administrativo para operadores.
 - **Sistema fiscal y de transparencia:** IVA de tienda, arancel de venta, ITF de transferencias, impuesto diario a la riqueza y predial calculado con las zonas protegidas de `protection_addon`; la recaudación se reparte entre bóveda central y cuatro fondos públicos con libro de hacienda y portal de transparencia.
@@ -71,7 +71,7 @@ Los valores se leen con `getSharedValue(key, default)`, que prioriza el objetivo
 
 - **Panel de impuestos del operador:** permite editar IVA compra, arancel venta e ITF en rango `0..50` (se redondean a entero al guardar), umbral de riqueza entero `0..100,000,000`, tasa de riqueza `0..5%` y tasa predial `$0..10` por bloque. Las tasas de riqueza y predial se guardan además escaladas por 1000 en `tax_wealth_rate_v1_scaled` y `tax_predial_rate_v1_scaled` para la UI.
 - **Distribución de impuestos internos (`depositTaxRevenue`):** de cada cobro de ITF, riqueza o predial reparte `40%` a la bóveda central (`bank_vault` / `bank_vault_funds`), `25%` a Obras y Construcción (`bank_fund_construction`), `15%` a Eventos y Recompensas (`bank_fund_events`), `10%` a Reserva Económica (`bank_fund_reserve`) y el remanente (aproximadamente `10%`) a Servicios y Bienestar (`bank_fund_social`). Registra una entrada "Recaudación Fiscal" en `bank_public_hacienda_ledger_v1` (máximo 30 entradas en este addon).
-- **Impuestos de tienda:** el IVA de compra y el arancel de venta los aplica `shop_addon` leyendo directamente `currency_addon/world/tax_shop_buy_rate_v1` y `tax_shop_sell_rate_v1`; `shop_addon` envía el IVA y el arancel a la bóveda mediante su propio flujo `currency:vault_tx`.
+- **Impuestos de tienda:** el IVA de compra y el arancel de venta los aplica `shop_addon` leyendo directamente `currency_addon/world/tax_shop_buy_rate_v1` y `tax_shop_sell_rate_v1`; `shop_addon` notifica el ingreso o reembolso con `currency:vault_tx` y `currency_addon` aplica el delta en la bóveda central.
 
 ### Banco General: ahorros, intereses y niveles de cuenta
 
@@ -88,7 +88,7 @@ Los valores se leen con `getSharedValue(key, default)`, que prioriza el objetivo
 | Preferencial | $50,000 a $199,999 | $150,000 | 0.5% | 0.75 |
 | Empresarial / VIP | $200,000 o más | $500,000 | 1.0% | 0.5 |
 
-- **Uso real de los niveles:** `getAccountTier` alimenta el límite base de préstamo (`maxLoan`) y la tasa mostrada en el menú del banco (`tasa + interestBonus`). El bono de interés no se suma en el cálculo real del interés diario y `itfDiscount` no se aplica en ninguna transferencia; además, el botón "Rangos y Beneficios de Cuenta" del menú llama a `openBankTierInfoDialog`, función que no existe en el archivo.
+- **Uso real de los niveles:** `getAccountTier` alimenta el límite base de préstamo (`maxLoan`) y la tasa mostrada en el menú del banco (`tasa + interestBonus`). El bono de interés no se suma en el cálculo real del interés diario y `itfDiscount` no se aplica en ninguna transferencia. El botón "Rangos y Beneficios de Cuenta" abre `openBankTierInfoDialog` (implementado en v1.20.1), que muestra el nivel actual y los tres niveles con sus umbrales, límites de préstamo, bonos de tasa y descuentos ITF configurados.
 - **Estadísticas y salud económica:** `/s:banco` → "Estadísticas de la Economía" suma efectivo, ahorros, inversiones/pendientes, deuda y bóveda del índice de riqueza. "Salud Económica e Inflación" calcula masa monetaria (`efectivo + ahorros + inversiones + bóveda + fondos destinados`), riqueza promedio por cuenta, riesgo de inflación `min(100, floor(promedio / 200000 × 100))` y estado `ESTABLE` (<40%), `INFLACIÓN MODERADA` (40–74%) o `HIPER-INFLACIÓN` (75% o más) con una recomendación textual; no modifica tasas automáticamente.
 
 ### Préstamos, score crediticio y plazo fijo
@@ -118,7 +118,7 @@ Los valores se leen con `getSharedValue(key, default)`, que prioriza el objetivo
 - **Cobro de cheques:** valida `typeId`, nombre, sello de lore y ID; si el ID existe en `bank_redeemed_checks_v1` rechaza el duplicado. Los cheques legados sin ID se aceptan solo si tienen exactamente 2 líneas de lore esperadas, sello y `amount === 1`. El registro de cheques cobrados guarda el ID con timestamp, poda a 90 días y máximo 2000 entradas; si no puede persistir el registro antes de acreditar, cancela el cobro. Descuenta 1 unidad del inventario, acredita con `addScore` y revierte el ítem/marca si falla la acreditación.
 - **Nómina de sueldos (`bank_payrolls_v1`):** el menú permite registrar un contrato diario `{id, employer, employee, amount, lastPaid}` eligiendo un empleado online y monto `1..1,000,000`, y cancelar contratos propios como empleador. No existe en el código un bucle que pague las nóminas; el registro se guarda pero no se ejecuta automáticamente.
 - **Tarjeta de débito (`bank_debit_card_enabled_v1`):** activada por defecto si la propiedad no existe; el botón del banco la alterna y guarda el booleano por jugador. `shop_addon`, `survival_world_addon`, `survival_rpg_addon` y `survival_utility_addon` leen esta propiedad para permitir pagos desde ahorros cuando el efectivo no alcanza.
-- **Banca de clan (`bank_clan_accounts_v1`):** determina el clan por tag `clan:<nombre>` o `clan_<nombre>` y usa `"General"` si no hay tag. Cualquier miembro puede depositar desde su efectivo; solo el líder puede retirar. Se considera líder si tiene tag `clan_leader` o `clan_lider`, o si el nombre es `elomar3` (hardcodeado). Guarda saldo e historial de hasta 5 movimientos por clan; no consulta `clans_db` ni otros registros del addon de clanes.
+- **Banca de clan (`bank_clan_accounts_v1`):** `getClanBankContext` consulta el sistema real de clanes: lee `clans_addon/world/clans_db` y `clans_addon` jugador `clan_key`, resuelve el clan por clave o por nombre y considera líder únicamente a quien coincide con `clan.owner` (con respaldo legacy `clan.leader`). Si no hay datos de clanes disponibles, usa un respaldo seguro basado en los tags `clan:<nombre>`/`clan_<nombre>` y `clan_leader`/`clan_lider`, sin nombres propios hardcodeados; sin clan usa `"General"`. Cualquier miembro puede depositar desde su efectivo; solo el líder puede retirar, y ambos flujos revalidan el contexto de clan al confirmar el modal. Guarda saldo e historial de hasta 5 movimientos por clan.
 
 ### Facturación, tarjetas de regalo, CBU/alias y contratos públicos
 
@@ -147,7 +147,7 @@ Los valores se leen con `getSharedValue(key, default)`, que prioriza el objetivo
 | `scriptevent` | Origen permitido | Payload / uso | Efecto en `currency_addon` |
 |---|---|---|---|
 | `currency:sync_tx` | Solo servidor u otro addon (se rechaza `minecraft:player`) | JSON con `action: "debit_adjust"` o `"tx_log"`, `playerName`, `delta`, `after` opcional, `txType`, `details`, `amount` | `debit_adjust`: ajusta ahorros al valor `after` o suma `delta` (acotado `0..100,000,000`) y actualiza jugador online/registro; `tx_log`: registra movimiento y sincroniza riqueza |
-| `currency:vault_tx` | Solo servidor u otro addon | JSON con `delta`, `logType`, `actor`, `details` | Suma `delta` a `bank_vault_funds` (acotado `0..2,147,483,647`), registra movimiento en el libro público si hay `logType` y refresca sidebar |
+| `currency:vault_tx` | Solo servidor u otro addon | JSON con `delta`, `logType`, `actor`, `details` | Único punto que modifica `bank_vault_funds` y el scoreboard `bank_vault`: suma `delta` (acotado `0..2,147,483,647`), registra movimiento en el libro público si hay `logType` y refresca sidebar; los emisores externos no deben escribir la bóveda directamente |
 | `currency:wealth_ping` | Solo servidor u otro addon | Nombre de jugador o JSON `{ "playerName": "..." }` | Si el jugador está online, sincroniza su snapshot de riqueza; refresca sidebar |
 | `cmd` | Solo `sourceEntity` jugador | Texto `"comando args..."` con comandos de `targetCommands`: `dinero`, `bal`, `money`, `pay`, `moneyadd`, `moneyremove`, `banco`, `bank`, `baltop`, `ricos`, `topdinero` | Ejecuta `handleCommand` como el jugador; `moneyadd`/`moneyremove` vuelven a comprobar `isPlayerOp` |
 
@@ -183,15 +183,15 @@ El addon no añade recetas, ítems, bloques ni Resource Pack; su uso es por coma
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.0` (UUID `c11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e2`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.1` (UUID `c11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e2`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`; parchea los prototipos `ActionFormData.show`, `ModalFormData.show` y `MessageFormData.show` para validar validez del jugador y reintentar `UserBusy` hasta 5 veces cada 5 ticks, además de usar `safeOpenForm` con reintentos cada 10 ticks en varios flujos.
-- **Dependencias del catálogo:** `auction-house`, `protection` y `survival-world`.
+- **Dependencias del catálogo:** `auction-house`, `clans`, `protection` y `survival-world`.
 - **Integraciones verificadas en código:**
-  - **`shop_addon`:** lee/escribe `money`, lee `tax_shop_buy_rate_v1` y `tax_shop_sell_rate_v1` desde `currency_addon`; puede debitar ahorros con `bank_debit_card_enabled_v1` / `bank_savings` / `bank_savings_v1`, escribe ambos y envía `currency:sync_tx` (`debit_adjust`/`tx_log`), `currency:wealth_ping` y `currency:vault_tx`.
+  - **`shop_addon`:** lee/escribe `money`, lee `tax_shop_buy_rate_v1` y `tax_shop_sell_rate_v1` desde `currency_addon`; puede debitar ahorros con `bank_debit_card_enabled_v1` / `bank_savings` / `bank_savings_v1`, escribe ambos y envía `currency:sync_tx` (`debit_adjust`/`tx_log`), `currency:wealth_ping` y `currency:vault_tx`; desde v1.20.1 no escribe directamente `bank_vault_funds` ni `bank_vault`.
   - **`casino_addon`:** usa `money`, envía `currency:wealth_ping` y usa `emission_day`/`emission_earned` como techo de emisión diario de 50,000; no lee ahorros.
   - **`trade_addon`:** usa `money` y envía `currency:wealth_ping`.
-  - **`auction_house_addon`:** usa `money`, envía `currency:wealth_ping` y `currency:vault_tx`; escribe `auction_house_addon/world/auction_pending_proceeds_v1` y claves de fondos de `currency_addon`; `currency_addon` incluye ese pendiente en el ranking.
-  - **`protection_addon`:** escribe zona/claims en `protection_addon/world/protecciones_db` (base del impuesto predial), usa `money`, `bank_vault_funds` y emite `currency:vault_tx`/`currency:wealth_ping`.
+  - **`auction_house_addon`:** usa `money`, envía `currency:wealth_ping` y `currency:vault_tx` (sin escribir directamente `bank_vault_funds`/`bank_vault` desde v1.20.1); escribe `auction_house_addon/world/auction_pending_proceeds_v1` y claves de fondos `bank_fund_*` de `currency_addon`; `currency_addon` incluye ese pendiente en el ranking.
+  - **`protection_addon`:** escribe zona/claims en `protection_addon/world/protecciones_db` (base del impuesto predial), usa `money` y emite `currency:vault_tx`/`currency:wealth_ping`; desde v1.20.1 ya no escribe `bank_vault_funds` ni `bank_vault` directamente.
   - **`survival_world_addon`, `survival_rpg_addon`, `survival_utility_addon`:** leen/escriben `bank_savings`/`bank_savings_v1` y `bank_debit_card_enabled_v1`; envían `currency:sync_tx` y `currency:wealth_ping`; `survival_world_addon` alimenta `offline_payouts_db`, incluido en el ranking de riqueza.
   - **`pyro_combat_addon`:** envía `currency:sync_tx` con `action: "tx_log"` y `currency:wealth_ping` para premios.
   - **Otros emisores de `currency:wealth_ping`:** `blood_moon`, `christmas-event`, `clans`, `crates`, `home-spawn`, `horde-event`, `jobs`, `mining-fever`, `quests`, `ranks`, `rewards` y `server-boosters` notifican cambios de saldo para refrescar el ranking.
@@ -199,17 +199,17 @@ El addon no añade recetas, ítems, bloques ni Resource Pack; su uso es por coma
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.0`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Moneda Virtual integrado con Scoreboards".
+- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Moneda Virtual integrado con Scoreboards".
 - No existen archivos de changelog por addon; las mecánicas descritas corresponden a `main.js`, `EconomyLogic.js` y al manifiesto vigentes.
+- **Hotfix v1.20.1 (2026-12-15):** `currency_addon` queda como único escritor de `bank_vault_funds`/`bank_vault` al recibir `currency:vault_tx`; la banca de clan lee el liderazgo real de `clans_addon` y admite respaldo por tags sin nombres hardcodeados; se implementa `openBankTierInfoDialog` con los niveles reales.
 - **Discrepancias y observaciones detectadas en código:**
-  - **Nivel de cuenta incompleto:** `interestBonus` solo se muestra en el menú, nunca se suma al pago real de intereses; `itfDiscount` no se usa; el botón de información de rangos (`sel === 20`) invoca `openBankTierInfoDialog`, que no está definida, por lo que el clic no abre nada (el error queda atrapado por `.catch` del formulario).
+  - **Nivel de cuenta incompleto:** `interestBonus` solo se muestra en el menú, nunca se suma al pago real de intereses; `itfDiscount` no se usa en transferencias. El botón de información de rangos (`sel === 20`) ya abre `openBankTierInfoDialog`, que muestra la tabla informativa de los tres niveles.
   - **Tope de préstamo limitado por entrada:** el límite calculado por score y nivel puede llegar a cientos de miles (por ejemplo VIP con score alto), pero la solicitud valida primero el monto contra `MAX_LOAN_AMOUNT * 2 = 100,000`, por lo que nunca se puede pedir más de `$100,000` aunque la UI muestre un límite mayor.
   - **Plazo fijo grande:** el cobro al vencimiento usa `addScore(totalPayout)`, que rechaza deltas mayores a `1,000,000`; si un plazo fijo genera un pago mayor, el código borra el registro antes de acreditar y no revierte, pudiendo perderse el capital/interés.
   - **Nómina sin procesador:** `bank_payrolls_v1` guarda contratos de sueldo diarios, pero no existe ningún bucle o evento que los ejecute; solo se crean y cancelan desde el menú.
-  - **Banca de clan con nombre hardcodeado:** `elomar3` se considera líder de clan aunque no tenga tags de líder; además el clan se deduce de tags `clan:`/`clan_` y no del sistema de clanes.
   - **Transferencia CBU y gift cards sin tope operativo:** la transferencia CBU acredita al destinatario online con `setScore(getScore + neto)` sin comprobar `MAX_OPERATIONAL_BALANCE`; el canje de gift card también acredita con `setScore` directo y sin comprobar el tope operativo de 100,000,000 (solo el límite duro del scoreboard).
   - **Mensajes de `/s:pay`:** el destinatario recibe un mensaje que indica el monto bruto transferido, aunque su saldo se acredita neto tras el ITF.
-  - **`currency:vault_tx` y posible doble crédito:** los emisores actuales (`shop_addon`, `protection_addon`, `auction_house_addon`) escriben primero `bank_vault_funds` en scoreboard/SQLite y luego envían `currency:vault_tx` con el delta; el receptor de `currency_addon` lee el valor ya actualizado y vuelve a sumar el delta, por lo que el contrato puede duplicar el ingreso en bóveda. Además, `shop_addon` envía como delta el importe total de la compra (precio + IVA), no solo el impuesto.
+  - **`currency:vault_tx` sin doble crédito, pero delta de tienda amplio:** desde v1.20.1 los emisores (`shop_addon`, `protection_addon`, `auction_house_addon`) ya no escriben `bank_vault_funds` ni `bank_vault`; solo emiten `currency:vault_tx` y `currency_addon` aplica el delta una única vez. `shop_addon` sigue enviando como delta el importe total de la compra (precio + IVA), no solo el impuesto, por lo que la bóveda recibe el monto completo de cada venta.
   - **`currency:sync_tx` offline:** en `debit_adjust` para un jugador desconectado se actualiza `savings` del registro global, pero al volver a entrar `applyPlayerSpawnBankSync` solo migra `registry.savings` si `bank_savings_v1` nunca existió; si el jugador ya tenía la propiedad SQLite, el cambio offline del registro puede no reflejarse en su cuenta online.
   - **`emission_day`/`emission_earned`:** el addon no implementa ni lee el techo de emisión diaria; esos scoreboards son responsabilidad de los addons que pagan recompensas (como `casino_addon`).
   - El diagnóstico de arranque `[DP_AUDIT_WORLD_V1]` recorre un arreglo vacío literal (`[]`) y siempre reporta `total_chars=0`; no afecta la operación.

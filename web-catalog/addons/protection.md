@@ -1,7 +1,7 @@
 ---
 slug: protection
 name: Zone Protection Addon
-version: 1.1.1
+version: 1.1.2
 category: Seguridad
 status: estable
 packs: [BP]
@@ -19,7 +19,7 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Protección territorial completa en un Behavior Pack:** un script principal `scripts/main.js` (5341 líneas, puente SQLite V3 incluido) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack propios.
+- **Protección territorial completa en un Behavior Pack:** un script principal `scripts/main.js` (5330 líneas, puente SQLite V3 incluido) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack propios.
 - **Cuatro tipos de zona:** claims privados de jugadores, safezones administrativas, zonas comunitarias con granjas de acceso pagado, cofres de suministro y subáreas TNT, y coliseos PvP con duelos formales, snapshot estructural y premio económico.
 - **Gestión por comandos y formularios:** selección de esquinas, trust/untrust, banderas de PvP/explosiones/puertas, GUI de terrenos, GUI comunitaria, tutorial, marcadores de límites con bloque de redstone y vista previa de bordes con partículas.
 - **Protección de bloques, contenedores, entidades, PvP, explosiones, pistones, líquidos, fuego, rayos, Withers, mobs y efectos dañinos**, con excepciones controladas para coliseos, automatización TNT y zonas comunitarias.
@@ -85,7 +85,7 @@ lastUpdated: 2026-12-15
 
 **Cubetas, encendedores, perlas de ender y fuego**
 
-- **Agua y lava:** las cubetas de agua/lava y los bloques `water`/`flowing_water`/`lava`/`flowing_lava` se prohíben en cualquier zona que devuelva `isRestrictedLiquidZoneAt` (zonas con `isAdmin: true`, `isCommunity: true` o `zoneType: "community"`, lo que incluye safezones, comunitarias y coliseos). En la suscripción de interacción con bloque (`playerInteractWithBlock`), la comprobación de agua/lava se hace antes de permitir el bypass de duelo activo.
+- **Agua y lava:** las cubetas de agua/lava y los bloques `water`/`flowing_water`/`lava`/`flowing_lava` se prohíben en cualquier zona que devuelva `isRestrictedLiquidZoneAt`: zonas `isAdmin: true`, `isCommunity: true` o `zoneType: "community"` (safezones y comunitarias) excluyendo explícitamente `zoneType === "coliseum"`. Así las cubetas de agua y lava funcionan dentro de los coliseos como anuncia la UI, mientras siguen bloqueadas en safezones y zonas admin normales. En la suscripción de interacción con bloque (`playerInteractWithBlock`), la comprobación de agua/lava se hace antes de permitir el bypass de duelo activo.
 - **Otras cubetas y cubetas de peces/polvo de nieve:** la lista `isLiquidBucket` incluye `water_bucket`, `lava_bucket`, `powder_snow_bucket`, `cod_bucket`, `salmon_bucket`, `tropical_fish_bucket`, `pufferfish_bucket`, `axolotl_bucket` y `tadpole_bucket`; al interactuar con un bloque, fuera del agua/lava restringida, el uso requiere `checkPermission(..., "use")` en origen y destino (o devuelve `true` dentro de un duelo activo). La suscripción `itemUse` también valida perlas de ender y cubetas en la ubicación del jugador, con retorno temprano si hay un duelo activo.
 - **Encendedores (`flint_and_steel`, `fire_charge`):** bloqueados en safezones/comunitarias (`isFireProtectedZoneAt`, que excluye coliseos) y sujetos a `checkPermission(..., "use")` en origen/destino; en duelo activo se permite. Un respaldo `afterEvents.playerInteractWithBlock` apaga el fuego colocado si la zona o el permiso lo bloquean.
 - **Barrido de fuego:** cada 10 ticks (`FIRE_GUARD_INTERVAL_TICKS`), para jugadores en zonas safezone/comunitaria, apaga `fire`/`soul_fire` en un volumen acotado por zona y radio de 12 bloques en X/Z y 10 en Y alrededor de cada jugador; usa `fillBlocks` si el volumen es de hasta 32768 bloques y respaldo por iteración si es de hasta 1024.
@@ -131,7 +131,7 @@ lastUpdated: 2026-12-15
 - **Cofres de suministro:** desde la GUI (con una comunidad actual) un OP mira un cofre simple o trampa a 8 bloques o menos y registra tipo `tnt` (`minecraft:tnt`) o `hueso` (`minecraft:bone_meal`), o retira el registro. Se rellenan cada 100 ticks (5 segundos): todos los slots se fijan a 64 unidades del ítem del suministro, salvo los que ya tengan 64 de ese mismo ítem; no se permite abrir, romper ni colocar embudos adyacentes, ni romper/interactuar con dispensadores/soltadores de la automatización; un embudo existente puede extraer del cofre técnico. Los cofres deben estar exclusivamente dentro de una zona comunitaria (sin solaparse con otra protección).
 - **Granjas de pago:** desde la GUI un OP puede crear un área pagada dentro de una comunidad con las esquinas administrativas; el nombre admite hasta 32 caracteres, el precio entero debe estar entre `$1` y `$1,000,000`, sin nombre duplicado ni solapamiento 3D con otra área pagada; la sala (`lobby`) se fija en la posición del OP y la entrada (`entry`) en el centro de la selección (`min.y + 1`). También puede vincular un botón mirando a un botón a 8 bloques o menos, fijar el punto de entrada estando dentro del área, fijar la salida/retorno en la posición actual y eliminar un área con confirmación (al eliminarla, los jugadores con sesión activa de esa área son devueltos al lobby y su sesión se cancela).
 - **Pago y acceso de granja:** al pulsar un botón vinculado (`afterEvents.buttonPush`), si el jugador no tiene ya una sesión activa (`community_paid_farm_session_v1` por jugador en SQLite), tiene saldo suficiente y el área está configurada con entrada/salida/precio válido, se descuenta el precio, se acredita en `bank_vault`/`currency_addon` con `currency:vault_tx`, se crea una sesión de 20 minutos (`PAID_FARM_DURATION_MS = 20 * 60 * 1000`) y se teletransporta a la entrada. Si el teletransporte falla, se reembolsa el precio y se borra la sesión.
-- **Ingreso al banco:** `depositPaidFarmRevenue` usa el objetivo `bank_vault`, clave `bank_vault_funds`, con tope `100,000,000`; lee el valor del scoreboard o, como respaldo, de SQLite `currency_addon/world/bank_vault_funds`, escribe ambos (`immediate: true` en SQLite) y envía `currency:vault_tx` con `{ delta, logType: "Granja de Pago", actor: "Sistema", details: "Ingreso de granja de pago (+$<monto>)" }`.
+- **Ingreso al banco:** `depositPaidFarmRevenue` ya no lee ni escribe `bank_vault`/`bank_vault_funds`; únicamente emite `currency:vault_tx` por `system.sendScriptEvent` con `{ delta, logType: "Granja de Pago", actor: "Sistema", details: "Ingreso de granja de pago (+$<monto>)" }`. `currency_addon` es el único que aplica el ingreso a la bóveda (con tope `2,147,483,647`), eliminando el doble crédito.
 - **Vigilancia de granjas:** cada 20 ticks, los jugadores no OP con sesión expirada o de área eliminada son teletransportados al lobby y pierden la sesión; salir del área cancela la sesión sin reembolso; entrar sin sesión a un área con lobby provoca teletransporte al lobby con aviso "Debes pagar en la sala para acceder a esta granja.". Los OP están exentos de esta vigilancia, pero `handlePaidFarmButton` no tiene bypass de OP y cobra a quien pulse el botón si no tiene sesión activa.
 - **Subáreas TNT (`automationAreas`):** `/s:admincomauto <nombre>` crea una subárea dentro de una única zona comunitaria con esquinas `adminpos1`/`adminpos2` en la misma dimensión; el nombre debe tener 1 a 32 caracteres, no repetirse y no solaparse horizontalmente con otra subárea; se almacena con `min.y = -64` y `max.y = 320`, pero `isInsideAutomationArea` evalúa solo X/Z. Desde la GUI de la comunidad se pueden listar y eliminar subáreas (`handleDeleteAutomationArea`); no hay comando registrado para eliminarlas.
 - **Automatización TNT:** una explosión de TNT dentro de una subárea solo afecta bloques de esa misma subárea que estén en la lista de cosecha (`isAutomationHarvestBlock`) y no sean hojas; los troncos y bloques de rendimiento garantizado se convierten en ítems uno a uno un tick después. Los bloques de hojas de árboles comunitarios no pueden romperse ni ser destruidos por TNT; los árboles comunitarios pueden plantarse en zonas exclusivamente comunitarias.
@@ -197,37 +197,36 @@ Los comandos se registran en el namespace `s`. Los administrativos usan `ADMIN_P
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.1.1` (UUID `e21a4504-27f2-4be4-970a-a441725b303d`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.1.2` (UUID `e21a4504-27f2-4be4-970a-a441725b303d`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`; formularios `ActionFormData`/`ModalFormData` abiertos mediante `safeOpenForm` con reintentos de `UserBusy` (hasta 5, cada 10 ticks) y manejo de `canceled`.
 - **Dependencias del catálogo:** `clans` y `currency`.
 - **Integración con `currency_addon`:**
   - Scoreboard `money` para saldos y cobros de claims, entradas, premios y granjas; `addBalance` hace relectura de verificación y emite `currency:wealth_ping` por `system.sendScriptEvent`.
-  - Scoreboard `bank_vault` con clave `bank_vault_funds` y respaldo/escritura en SQLite `currency_addon/world/bank_vault_funds` (`immediate: true`); emite `currency:vault_tx` por `system.sendScriptEvent` con `{ delta, logType: "Granja de Pago", actor: "Sistema", details }`.
+  - Emite `currency:vault_tx` por `system.sendScriptEvent` con `{ delta, logType: "Granja de Pago", actor: "Sistema", details }`; desde v1.20.1 no lee ni escribe `bank_vault` ni `currency_addon/world/bank_vault_funds`, ya que `currency_addon` aplica el delta una sola vez.
   - Tope operativo `MAX_OPERATIONAL_BALANCE = 100,000,000`.
 - **Integración con `clans_addon`:**
   - Cada 200 ticks ejecuta `scriptevent clans:sync_coliseums <json>` desde Overworld con `{ activeId, zones }`.
   - En muerte letal de jugador con tag `bounty_target` o `bounty_hunter` ejecuta `scriptevent clans:bounty_death <nombre>` desde Overworld.
   - Lee `bounty_coliseum_session` de SQLite para `/s:coliseodebug`; los tags `bounty_target`/`bounty_hunter` y el tag interno `event_mode` se consultan con `hasTag`.
 - **Persistencia SQLite V3 (`protection_addon`):**
-  - Mundo: `protecciones_db` (JSON string, `immediate: true`, guard anti-wipe), `boundary_markers_v1` (JSON string, `immediate: true`), `active_coliseum_id`, `coliseum_economy_v1` (JSON string), `bounty_coliseum_session` (lectura), `extra_zones_registry_v1` (lectura), `bans_db` (JSON string, escrito con motivo de abandono de coliseo), y escritura cruzada en `currency_addon/world/bank_vault_funds`.
+  - Mundo: `protecciones_db` (JSON string, `immediate: true`, guard anti-wipe), `boundary_markers_v1` (JSON string, `immediate: true`), `active_coliseum_id`, `coliseum_economy_v1` (JSON string), `bounty_coliseum_session` (lectura), `extra_zones_registry_v1` (lectura) y `bans_db` (JSON string, escrito con motivo de abandono de coliseo); sin escritura cruzada en `currency_addon` (la bóveda se notifica por `currency:vault_tx`).
   - Jugador: `community_paid_farm_session_v1` (JSON string/undefined), propiedades de extras `extra_zones`, `extra_zones_v1`, `extra_protections`, `extra_claims`, `purchased_extra_zones` (lectura); el tag temporal `event_mode` es un tag de entidad, no una propiedad SQLite.
-  - También lee el scoreboard `extra_zones_shared` y el objetivo `bank_vault`.
+  - También lee el scoreboard `extra_zones_shared`.
 - **Puente SQLite V3:** protocolo 3 con `sqlite:load`, `sqlite:load_chunk`, `sqlite:sync` y `sqlite:sync_complete`, rechazando eventos con `sourceEntity.typeId === "minecraft:player"`; modo degradado tras ~200 ticks (10 s) si no hay demonio. `runReconcileOverlappingWhenReady` espera hidratación antes de tocar zonas.
 - **Exposición a otros addons:** `globalThis.__protection_check_v1__` y `globalThis.isLocationProtectedFromPlayer`; `checkPermission` es la única lógica de permiso de construcción/interacción y se usa también para validar callbacks diferidos de otros packs.
 - **Comandos vanilla usados:** `structure save`, `structure load` y `structure delete` para snapshots de coliseo; `execute as @s in <dim> run tp ...` como respaldo de teletransporte; `scriptevent` para clanes; `kick` no se usa en este addon.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.1.1`, min_engine `1.26.0`; descripción: "Protección de parcelas, bases y safezones administrativas".
+- Versión actual del manifiesto: `1.1.2`, min_engine `1.26.0`; descripción: "Protección de parcelas, bases y safezones administrativas".
 - No existen archivos de changelog por addon; las mecánicas y cifras descritas corresponden al código y manifiesto vigentes.
+- **Hotfix v1.20.1 (2026-12-15):** `isRestrictedLiquidZoneAt` excluye `zoneType === "coliseum"` para permitir cubetas de agua/lava en coliseos manteniendo el bloqueo en safezones y zonas admin; `depositPaidFarmRevenue` deja de escribir directamente `bank_vault_funds`/`bank_vault` y solo emite `currency:vault_tx`.
 - **Discrepancias y observaciones detectadas en código:**
   - Los textos internos mencionan `/s:adminautomatizacion <nombre>` y `/s:adminautomatizacioneliminar <nombre>`, pero no están registrados; las funciones reales son `/s:admincomauto <nombre>` y la eliminación desde la GUI comunitaria.
   - `/s:zona` registra `subcomando` y `jugador` como parámetros obligatorios, aunque la ayuda muestra `/s:zona bordes`, `/s:zona banderas` y `/s:zona ayuda` con un solo argumento.
   - `/s:admincomunidad` no registra parámetro `nombre`; el flujo con nombre opcional de `handleAdminCommunityCommand` no es alcanzable desde el comando y el nombre de la comunidad se autogenera como `Comunitaria_<4 dígitos>`.
   - Varios comandos (`proteger`, `adminproteger`, `admincoliseo`, `admineliminar`, `admincoliseolimpiar`) declaran su parámetro como opcional en el registro, pero sus handlers exigen nombre y responden con error de uso si falta.
-  - Los mensajes del coliseo indican que dentro se permite "usar cubetas"; sin embargo, las comprobaciones de líquidos restringidos usan `isRestrictedLiquidZoneAt` sin excluir coliseos (y el coliseo se crea con `isAdmin: true`), por lo que las cubetas de agua y lava quedan bloqueadas también dentro del coliseo; las demás cubetas sí pueden usarse durante un duelo activo si `checkPermission` lo permite.
   - Las zonas comunitarias creadas por `/s:admincomunidad` tienen `isAdmin: true` e `isCommunity: true`, mientras que un claim privado convertido a comunitario con el toggle conserva `isAdmin: false`; esto produce diferencias en reglas que consultan `isAdmin` (por ejemplo eliminación de efectos dañinos o remoción de mobs al aparecer) y en `checkPermission` para construcción.
   - `/s:admineliminar` elimina cualquier zona por nombre (no solo administrativas), y `/s:admincomunidad`/la GUI comunitaria no tienen validación de tamaño máximo para zonas administrativas/comunitarias (el límite `100x100` solo aplica a claims privados).
-  - El renderizado de fuego usa `isSafezoneOrCommunityZone` (excluye coliseos) mientras la restricción de líquidos usa `isCommunityOrAdminZone` (incluye coliseos por `isAdmin: true`); esta diferencia explica el comportamiento cruzado de fuego frente a agua/lava.
   - La sesión de granja pagada se guarda por jugador en SQLite, pero las sesiones activas y los temporizadores de coliseo (`activeColiseumMatches`, `coliseumCombatWarmups`, `playerSelections`) viven en memoria y se pierden ante `/reload` o reinicio; los snapshots de coliseo guardados con `structure save` pueden quedar huérfanos si el proceso se interrumpe.
   - El bloque de diagnóstico `[DP_AUDIT_PROTECTION_V1]` del arranque recorre un arreglo vacío literal (`[]`), por lo que reporta siempre `total_chars=0`; no afecta la protección.

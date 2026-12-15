@@ -399,6 +399,15 @@ function advanceCommunityQuests() {
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", "world", "booster_jobs_active", 1);
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", "world", "booster_jobs_endTime", endTime);
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", "world", "booster_jobs_buyer", "Comunidad");
+    try {
+      if (typeof system?.sendScriptEvent === "function") {
+        system.sendScriptEvent("boosters:activate_jobs", JSON.stringify({
+          endTime,
+          buyer: "Comunidad",
+          durationMs: 30 * 60 * 1000
+        }));
+      }
+    } catch (e) {}
     
     world.sendMessage("§6§l========================================");
     world.sendMessage("§6  ¡META COMUNITARIA DEL SERVIDOR ALCANZADA!");

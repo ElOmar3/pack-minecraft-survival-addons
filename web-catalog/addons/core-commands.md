@@ -1,7 +1,7 @@
 ---
 slug: core-commands
 name: Core Commands Addon
-version: 1.0.1
+version: 1.0.2
 category: Utilidades
 status: estable
 packs: [BP]
@@ -41,7 +41,7 @@ lastUpdated: 2026-12-15
 - **Clanes y Coliseo:** ejecuta `s:clan help`, `s:c <mensaje>` mediante formulario, `s:coliseopvp "<jugador>"` mediante formulario, `s:dueloaceptar` y `s:duelorechazar`. Los duelos y el coliseo pertenecen a `protection_addon`; el menú solo actúa como lanzador.
 - **Utilidades y Reglas:** ejecuta `s:tumba`, `s:camara`, `s:reglas`, `s:guias` y `s:tebex`.
 - **Buscador:** `openSearchForm` usa un `ModalFormData` con un campo de texto; `showSearchResults` lista las coincidencias en un `ActionFormData` y, al seleccionar una entrada con `cmd`, llama a `runCommandSafe`; si la entrada tiene `form`, invoca esa función local.
-- **Panel de Administración:** `openAdminMenu` vuelve a comprobar `isPlayerOp` y muestra botones para limpiar suelo, remover NPCs en radio 15, iniciar horda, iniciar fiebre, administrar expedición, moderar jugadores, auditar bloque e historial de bloques. El formulario de moderación se titula "TEMPBAN" y ejecuta `s:ban "<jugador>" "<duracion>" "<motivo>"`; el formulario de auditoría ejecuta `s:blockaudit <x> <y> <z>` y el de historial `s:blockhistory "<jugador>"`.
+- **Panel de Administración:** `openAdminMenu` vuelve a comprobar `isPlayerOp` y muestra botones para limpiar suelo, remover NPCs en radio 15, iniciar horda, iniciar fiebre, administrar expedición, moderar jugadores, auditar bloque e historial de bloques. El formulario de moderación se titula "TEMPBAN" y ejecuta `s:tempban "<jugador>" "<duracion>" "<motivo>"` con el orden exacto de parámetros que espera `fcx_limited_admin`; el formulario de auditoría ejecuta `s:blockaudit <x> <y> <z>` y el de historial `s:blockhistory "<jugador>"`.
 
 ### Ejecución segura de comandos y permisos
 
@@ -100,26 +100,26 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es por coma
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.1` (UUID `1cb55f74-69ff-4b7f-9b2a-5c9fa0a45e61`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.2` (UUID `1cb55f74-69ff-4b7f-9b2a-5c9fa0a45e61`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`; importa `ActionFormData`, `ModalFormData` y `MessageFormData`. No incluye `ErrorReporter.js`.
 - **Dependencias del catálogo:** `christmas-event`.
 - **Interacciones verificadas:**
   - `christmas_event_addon`: `navidad:open_menu` abre el hub navideño; el botón de Navidad y el comando interno `navidad` están condicionados por `CHRISTMAS_EVENT_ENABLED = true`.
   - Resto de addons: el hub delega mediante `player.runCommand` en comandos de `home_spawn_addon`, `newbie_addon`, `currency_addon`, `shop_addon`, `auction_house_addon`, `trade_addon`, `protection_addon`, `clans_addon`, `rewards_addon`, `ranks_addon`, `jobs_addon`, `quests_addon`, `crates_addon`, `casino_addon`, `warps_addon`, `fcx_limited_admin`, `horde_event_addon`, `mining_fever_addon`, `block_audit_addon`, `lag_cleaner_addon` y `camera_follower_addon`. Si el comando destino no existe o el jugador no tiene permiso, `runCommandSafe` solo registra advertencias en consola.
-  - `fcx_limited_admin`: su comando `/s:ban` es veto permanente con parámetros `jugador` y `motivo`; el formulario TEMPBAN del hub le pasa tres argumentos (`jugador`, `duracion`, `motivo`), por lo que no utiliza el comando temporal `/s:tempban` ni respeta la firma esperada de `/s:ban`.
+  - `fcx_limited_admin`: su comando `/s:tempban` espera `jugador`, `duracion` y `motivo`; desde v1.20.1 el formulario TEMPBAN del hub invoca `s:tempban "<jugador>" "<duracion>" "<motivo>"` con esa firma exacta (`/s:ban` es veto permanente con parámetros `jugador` y `motivo` y no se usa en ese formulario).
   - `lag_cleaner_addon`: el botón "Limpiar Suelo" ejecuta `s:limpiar`, que solo limpia objetos en el suelo; no ejecuta el limitador de entidades.
 - **Persistencia:** handshake SQLite V3 sin claves de negocio. El parche `patchShow` modifica prototipos de UI en memoria y no se persiste.
 - **UI:** `safeOpenForm` reintenta `UserBusy` hasta 5 veces con 10 ticks y captura errores de formulario; el parche de prototipos añade reintentos de 5 ticks.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Comandos base del servidor para validar chat y scripting". No existen archivos de changelog por addon.
+- Versión actual del manifiesto: `1.0.2`, min_engine `1.26.0`; descripción del manifiesto: "Comandos base del servidor para validar chat y scripting". No existen archivos de changelog por addon.
+- **Hotfix v1.20.1 (2026-12-15):** el formulario "MODERACIÓN: TEMPBAN" del panel admin invoca `s:tempban "<jugador>" "<duracion>" "<motivo>"` en lugar de `s:ban`, con el orden exacto de parámetros de `fcx_limited_admin`.
 - **Discrepancias y observaciones detectadas en código:**
   - **Descripción del manifiesto obsoleta:** el manifiesto describe "comandos base para validar chat y scripting", pero el addon es un hub gráfico con buscador, ayuda categorizada, panel de administración y apertura de Navidad; no valida chat ni scripting.
   - **Alias y funciones atribuidas que no existen en este addon:** las guías mencionan `/s:hub` como alias de `/s:menu` y `/s:guias` como parte de `core_commands_addon`; el código no registra `/s:hub` ni `/s:guias` (esta última pertenece a `home_spawn_addon`). Tampoco hay comandos `s:ping` con medición de latencia: `/s:ping` solo devuelve `Pong`.
   - **Buscador no predictivo:** el filtro de `ALL_COMMANDS` es una coincidencia de subcadena en minúsculas sobre nombre, descripción y categoría, sin normalización de acentos ni ordenamiento por relevancia. El arreglo contiene 63 entradas fijas y varias están desactualizadas.
-  - **Entradas y ayuda desactualizadas:** `/s:cajas` y `/s:crates` aparecen en la ayuda y en `ALL_COMMANDS`, pero `crates_addon` no registra esos comandos. La entrada `/s:clan crear <nombre>` del buscador abre `s:clan ayuda` en lugar de un formulario de creación. La ayuda dice que `/s:limpiar` limpia "ítems del suelo y entidades", mientras `lag_cleaner_addon` solo elimina ítems del suelo en la limpieza manual. `/s:clan mejorar` se describe como mejora de "capacidad" aunque el código de clanes no aplica límites de miembros, y `/s:duelo` se agrupa bajo Clanes aunque pertenece a `protection_addon`.
-  - **Formulario TEMPBAN inconsistente:** el formulario se titula "MODERACIÓN: TEMPBAN" y llama a `s:ban "<objetivo>" "<duración>" "<razón>"`; en `fcx_limited_admin`, `/s:ban` es veto permanente con parámetros `jugador` y `motivo`, mientras el veto temporal es `/s:tempban`/`/s:vetartemporal` con `jugador`, `duracion` y `motivo`.
+  - **Entradas y ayuda desactualizadas:** `/s:cajas` y `/s:crates` aparecen en la ayuda y en `ALL_COMMANDS`, pero `crates_addon` no registra esos comandos. La entrada `/s:clan crear <nombre>` del buscador abre `s:clan ayuda` en lugar de un formulario de creación. La ayuda dice que `/s:limpiar` limpia "ítems del suelo y entidades", mientras `lag_cleaner_addon` solo elimina ítems del suelo en la limpieza manual; `/s:duelo` se agrupa bajo Clanes aunque pertenece a `protection_addon`.
   - **`patchShow` global:** el parche reemplaza `.show()` en los prototipos de los tres formularios de `@minecraft/server-ui` sin aislar por addon; puede afectar a otros addons que compartan esas clases y suma reintentos a los de `safeOpenForm`. Solo reintenta el motivo `UserBusy`, no otros bloqueos de UI.
   - **`isPlayerOp` laxo:** el panel de administración se muestra a cualquier jugador con `PlayerPermissionLevel.Operator`, `isOp()` verdadero o los tags `op`/`admin`, sin consultar el sistema de roles de `fcx_limited_admin`. Las acciones sensibles dependen de los permisos de los comandos destino.
   - **`handleCommand` y `scriptevent`:** el `scriptevent cmd` ejecuta `handleCommand` pero no devuelve el error al emisor; `/s:cmd` devuelve el resultado de `handleCommand`. El comando `navidad` solo responde si `CHRISTMAS_EVENT_ENABLED` está activo.

@@ -857,10 +857,34 @@ function getFcxAdminRolePrefix(player) {
 
 function getSpecialLabelPrefix(player) {
   try {
-    const label = String(globalThis.__sqlite_get_prop_v2__("clans_addon", player, SPECIAL_LABEL_PROPERTY) ?? "");
-    const equippedTitle = String(globalThis.__sqlite_get_prop_v2__("clans_addon", player, "equipped_title") ?? "").toUpperCase();
+    const label = String(globalThis.__sqlite_get_prop_v2__("ranks_addon", player, SPECIAL_LABEL_PROPERTY) ?? "");
+    const equippedTitle = String(globalThis.__sqlite_get_prop_v2__("ranks_addon", player, "equipped_title") ?? "").toUpperCase();
     if (label === "VIP" && equippedTitle === "VIP") return "";
     return SPECIAL_LABELS[label] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function getBadgePrefix(player) {
+  try {
+    const tags = player.getTags();
+    let badgePrefix = "";
+    for (const tag of tags) {
+      if (tag.startsWith("badge:")) {
+        const bName = tag.substring(6);
+        let bColor = "§e";
+        for (const t of tags) {
+          if (t.startsWith("badge_color:")) {
+            const c = t.substring(12);
+            const colors = { "white": "§f", "red": "§c", "blue": "§b", "green": "§a", "yellow": "§e", "purple": "§d", "orange": "§6", "gray": "§7", "black": "§0", "gold": "§g", "aqua": "§b", "light_purple": "§d" };
+            bColor = colors[c] || "§e";
+          }
+        }
+        badgePrefix = `${bColor}[${bName}] §r`;
+      }
+    }
+    return badgePrefix;
   } catch {
     return "";
   }
@@ -882,21 +906,7 @@ function applyClanNametag(player) {
 
     let rolePrefix = getFcxAdminRolePrefix(player);
     const specialLabelPrefix = getSpecialLabelPrefix(player);
-    let badgePrefix = "";
-    for (const tag of player.getTags()) {
-      if (tag.startsWith("badge:")) {
-        const bName = tag.substring(6);
-        let bColor = "§e";
-        for (const t of player.getTags()) {
-          if (t.startsWith("badge_color:")) {
-             const c = t.substring(12);
-             const colors = { "white": "§f", "red": "§c", "blue": "§b", "green": "§a", "yellow": "§e", "purple": "§d", "orange": "§6", "gray": "§7", "black": "§0", "gold": "§g", "aqua": "§b", "light_purple": "§d" };
-             bColor = colors[c] || "§e";
-          }
-        }
-        badgePrefix = `${bColor}[${bName}] §r`;
-      }
-    }
+    const badgePrefix = getBadgePrefix(player);
 
     if (!clanKey) {
       player.nameTag = `${rolePrefix}${specialLabelPrefix}${badgePrefix}${player.name}${heartBar}`;
@@ -1336,6 +1346,11 @@ async function handleClanCommand(player, command, args) {
       player.sendMessage("§b§l[§3Clanes§b§l]§r §cSolo el líder del clan puede invitar jugadores.");
       return;
     }
+    const maxMembers = CLAN_LEVEL_CONFIG[getClanLevel(clan)].maxMembers;
+    if ((clan.members?.length || 0) >= maxMembers) {
+      player.sendMessage(`§b§l[§3Clanes§b§l]§r §cTu clan alcanzó el límite de ${maxMembers} miembros para su nivel actual. Mejora el clan con /s:clan mejorar.`);
+      return;
+    }
     if (!targetName) {
       player.sendMessage("§b§l[§3Clanes§b§l]§r §cUso: /s:clan invite <jugador>");
       return;
@@ -1384,6 +1399,11 @@ async function handleClanCommand(player, command, args) {
     
     if (playerClanKey) {
       player.sendMessage("§b§l[§3Clanes§b§l]§r §cYa perteneces a un clan.");
+      return;
+    }
+    const maxMembers = CLAN_LEVEL_CONFIG[getClanLevel(clan)].maxMembers;
+    if ((clan.members?.length || 0) >= maxMembers) {
+      player.sendMessage(`§b§l[§3Clanes§b§l]§r §cEl clan §e${clan.name}§c ya alcanzó el límite de ${maxMembers} miembros para su nivel actual.`);
       return;
     }
     
@@ -1761,13 +1781,14 @@ system.runInterval(() => {
 
       const heartBar = `${heartColor}❤ §7${Math.round(current)}/${Math.round(max)}`;
       
-      const title = globalThis.__sqlite_get_prop_v2__("clans_addon", player, "equipped_title") || "";
+      const title = globalThis.__sqlite_get_prop_v2__("ranks_addon", player, "equipped_title") || "";
       let titlePrefix = "";
       if (title) {
         const titleColor = TITLE_COLORS[title] || "§7";
         titlePrefix = `${titleColor}[${title}] §r`;
       }
       const specialLabelPrefix = getSpecialLabelPrefix(player);
+      const badgePrefix = getBadgePrefix(player);
 
       const clanKey = globalThis.__sqlite_get_prop_v2__("clans_addon", player, "clan_key");
       let clanPrefix = "";
@@ -1790,7 +1811,7 @@ system.runInterval(() => {
       const rolePrefix = getFcxAdminRolePrefix(player);
 
       // Actualizar el nametag del jugador
-      const nextNameTag = `${titlePrefix}${specialLabelPrefix}${clanPrefix}${rolePrefix}${player.name}\n${heartBar}`;
+      const nextNameTag = `${titlePrefix}${specialLabelPrefix}${badgePrefix}${clanPrefix}${rolePrefix}${player.name}\n${heartBar}`;
       if (lastRenderedNameTags.get(player.id) !== nextNameTag) {
         player.nameTag = nextNameTag;
         lastRenderedNameTags.set(player.id, nextNameTag);

@@ -1599,30 +1599,10 @@ function notifyCurrencyWealthPing(player) {
   }
 }
 
-function getLiveVaultFundsScore() {
-  try {
-    const obj = world.scoreboard.getObjective("bank_vault");
-    if (obj) {
-      const val = obj.getScore("bank_vault_funds");
-      if (val !== undefined && val !== null && Number.isFinite(Number(val))) {
-        return Math.max(0, Math.floor(Number(val)));
-      }
-    }
-  } catch (e) {}
-  return Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
-}
-
 function notifyCurrencyVaultDelta(delta, logType, actor, details) {
   const cleanDelta = Math.trunc(Number(delta) || 0);
   if (cleanDelta === 0) return;
-  try {
-    const nextVault = Math.max(0, Math.min(MAX_SCOREBOARD_BALANCE, getLiveVaultFundsScore() + cleanDelta));
-    try {
-      const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
-      if (obj) obj.setScore("bank_vault_funds", nextVault);
-    } catch (e) {}
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault, { immediate: true });
-  } catch (e) {}
+  // Contrato único: solo currency_addon aplica el delta en bank_vault_funds/bank_vault.
   if (typeof system?.sendScriptEvent === "function") {
     try {
       system.sendScriptEvent("currency:vault_tx", JSON.stringify({

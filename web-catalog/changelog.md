@@ -192,3 +192,16 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 - Cocina Gourmet 3D (`13ec40e`): `survival_world_addon` `v1.1.0` y `survival_plus_rp` `v1.3.0` con la estación `fcx:estacion_cocina` (`variant 5` de `fcx:survival_prop`), límite de 4 estaciones por jugador en `kitchen_stations_db`, recetario de 12 platillos y bebidas consumibles cocinables en porciones de 1, 4 y 8, cooldown de 2.0 s, curación/limpieza de negativos y buffs vanilla compatibles con Anticheat V2; añade ítems, recetas, texturas, partícula `fcx_sp_kitchen_steam`, SFX `kitchen_cook.ogg` y `gourmet_eat.ogg`; actualiza `core-commands`, `home-spawn`, `lag-cleaner`, `shop`, `survival-utility`, `bridge/`, `manifest_addons.json`, `world_config` y las guías del repositorio.
 - Catálogo web Fase 1 (`e1d1704`): exportador `scripts/export-web-catalog.mjs`, `web-catalog/catalog.json`, plantilla `web-catalog/addons/_TEMPLATE.md` y flujo `web-catalog/WEB_DELTA.md` para la Fuente Única de Verdad de addons.
 - Licencia Source-Available ARR (`5529ff0`): sustituye la licencia MIT inicial por la licencia Source-Available (All Rights Reserved) de FCX Bedrock Addons y actualiza el catálogo web; afecta a `LICENSE`, `README.md`, `scripts/export-web-catalog.mjs` y `web-catalog/catalog.json`.
+
+## v1.20.1 — 2026-12-15
+
+### Corregido
+
+- Hotfix crítico de economía y seguridad: suben `server_boosters_addon` a `v1.0.1`, `quests_addon` a `v1.0.1`, `currency_addon` a `v1.0.1`, `shop_addon` a `v1.0.1`, `auction_house_addon` a `v1.0.1`, `fcx_limited_admin` a `v1.0.1`, `protection_addon` a `v1.1.2`, `clans_addon` a `v1.0.2` y `core_commands_addon` a `v1.0.2`; `manifest_addons.json.release_version` queda en `1.20.1`.
+- `server-boosters`: separa débito y guardado de `perm_speed`, `perm_haste` y `perm_nightvision` para no reembolsar si el débito falla; `persistExtraZones` revierte escrituras previas ante fallos; se retira la recuperación hardcodeada de `adz866` y `quests_addon` activa `booster_jobs_*` en caliente mediante `boosters:activate_jobs` y relectura periódica.
+- `currency` + `shop` + `protection` + `auction-house`: contrato único de `currency:vault_tx` para que solo `currency_addon` modifique `bank_vault_funds`/`bank_vault`; `currency` elimina el liderazgo hardcodeado `elomar3`, consulta `clans_db`/`clan_key` y las tags de respaldo, e implementa `openBankTierInfoDialog` con los niveles reales.
+- `fcx-limited-admin`: `AdminRegistry.load()` respeta `adminSystemLocked` persistido y usa `ADMIN_CONFIG` solo como default sin estado previo.
+- `protection`: `isRestrictedLiquidZoneAt` excluye `zoneType === "coliseum"` para permitir cubetas de agua/lava en coliseos manteniendo el bloqueo en safezones y zonas admin.
+- `clans`: valida `maxMembers` según el nivel del clan al invitar y al unirse; corrige la lectura de `equipped_title` y `ranks:special_label_v1` en el namespace `ranks_addon` e incluye el prefijo `badge:` en el bucle de nametags.
+- `core-commands`: el formulario "MODERACIÓN: TEMPBAN" invoca `s:tempban "<jugador>" "<duracion>" "<motivo>"` con el orden de parámetros esperado por `fcx_limited_admin`.
+- Catálogo web sincronizado: `web-catalog/catalog.json` refleja las 9 versiones actualizadas preservando los 31 `summary`; se actualizan las fichas de los addons modificados.

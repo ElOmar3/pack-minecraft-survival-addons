@@ -1,7 +1,7 @@
 ---
 slug: auction-house
 name: Auction House Addon
-version: 1.0.0
+version: 1.0.1
 category: Economía
 status: estable
 packs: [BP]
@@ -19,7 +19,7 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Mercado de subastas de precio fijo entre jugadores:** `scripts/main.js` (4324 líneas, con tablas de traducción de nombres de objetos al español) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack.
+- **Mercado de subastas de precio fijo entre jugadores:** `scripts/main.js` (4305 líneas, con tablas de traducción de nombres de objetos al español) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades ni Resource Pack.
 - **Publicación de pilas completas:** `/s:vender <precio>` retira la pila sostenida en la mano principal del jugador y la publica como un lote cerrado con precio total y duración de 24 horas; no hay pujas ni ofertas, la compra es directa.
 - **Comisiones y distribución:** comisión de publicación del `2%` con mínimo `$1` y comisión de venta del `5%` descontada al vendedor; las comisiones se envían a la hacienda pública de `currency_addon` mediante `depositAuctionTaxToBank` y eventos `currency:vault_tx`, además de `currency:wealth_ping`.
 - **Gestión de vencidos y pagos offline:** las publicaciones caducadas pasan a estado `expired` y el vendedor las recupera desde el botón "Mis publicaciones vencidas"; las ganancias de vendedores desconectados se guardan en `auction_pending_proceeds_v1` y se entregan automáticamente al entrar.
@@ -80,7 +80,7 @@ lastUpdated: 2026-12-15
   3. **Entrega del objeto (`giveItemSafely`):** reconstruye el ítem (o lote de flechas legacy), aplica `nameTag`, `lore`, encantamientos con `EnchantmentTypes` y poción con `Potions.resolve`, y lo agrega con `addItem` respetando `maxAmount`; si `leftover` existe devuelve `false`. Si la entrega falla, restaura saldo del comprador, revierte el pago al vendedor (pendiente o scoreboard), restaura `active`, borra `transaction`, guarda la base y avisa.
   4. **Cierre:** calcula `saleFee = price - sellerProceeds`; si es mayor que 0 llama a `depositAuctionTaxToBank(saleFee, "Comisión Venta Subasta", ...)`; elimina el anuncio con `splice` y guarda la base. Si el guardado final falla, registra un aviso crítico indicando que el anuncio permanece reservado y no puede recomprarse. Avisa al comprador y, si está online, al vendedor con el importe neto recibido.
 - **Entrega de ganancias offline (`deliverPendingAuctionProceeds`):** se ejecuta en `world.afterEvents.playerSpawn` solo cuando `event.initialSpawn` es verdadero; si el puente SQLite no está listo, reintenta hasta 24 veces cada 10 ticks. Busca la entrada por nombre normalizado del jugador; si `saldo + amount` supera `2,147,483,647` o `100,000,000`, avisa "libera saldo para recibirlas" y deja el pendiente; si no, acredita con `setBalance`, elimina la entrada y guarda; si falla el guardado de la lista, revierte el saldo al valor anterior (la entrada sigue persistida). No existe comando manual de retiro de ganancias pendientes.
-- **Depósito de comisiones (`depositAuctionTaxToBank`):** reparte el importe en `40%` bóveda central, `25%` `bank_fund_construction`, `15%` `bank_fund_events`, `10%` `bank_fund_reserve` y el remanente para `bank_fund_social`. Escribe directamente claves `currency_addon` de mundo (`bank_vault_funds` y los cuatro fondos) con `immediate: true`, actualiza el scoreboard `bank_vault_funds`, envía `currency:vault_tx` con `delta = centralVault` (solo el 40% de la bóveda) y registra el importe completo en `bank_public_hacienda_ledger_v1` y en la clave legacy `bank_public_ledger_v1` (máximo 50 entradas).
+- **Depósito de comisiones (`depositAuctionTaxToBank`):** reparte el importe en `40%` bóveda central, `25%` `bank_fund_construction`, `15%` `bank_fund_events`, `10%` `bank_fund_reserve` y el remanente para `bank_fund_social`. Escribe directamente las cuatro claves de fondos `bank_fund_*` en SQLite de `currency_addon` con `immediate: true`, pero ya no modifica `bank_vault_funds` ni el scoreboard `bank_vault`: envía `currency:vault_tx` con `delta = centralVault` (solo el 40% de la bóveda) para que `currency_addon` aplique el ingreso una única vez, y registra el importe completo en `bank_public_hacienda_ledger_v1` y en la clave legacy `bank_public_ledger_v1` (máximo 50 entradas).
 
 ### Protecciones anti-dupe y reglas de inventario
 
@@ -114,20 +114,21 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es mediante
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.0` (UUID `a51a4504-27f2-4be4-970a-a441725b303d`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.1` (UUID `a51a4504-27f2-4be4-970a-a441725b303d`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`; formularios con `safeOpenForm` (validez, reintentos de `UserBusy` hasta 5 veces cada 10 ticks, captura de `Player quit before responding`/`FormRejectError`).
 - **Dependencia del catálogo:** `currency`.
 - **Integración verificada con `currency_addon`:**
-  - Scoreboard `money` para saldos y compras; scoreboard `bank_vault` y clave `bank_vault_funds` para la bóveda.
-  - Claves SQLite de `currency_addon` escritas directamente: `bank_vault_funds`, `bank_fund_construction`, `bank_fund_events`, `bank_fund_reserve`, `bank_fund_social`, `bank_public_hacienda_ledger_v1` y `bank_public_ledger_v1`. `currency_addon` lee `auction_house_addon/world/auction_pending_proceeds_v1` para incluir las ganancias pendientes de subastas en el ranking de riqueza.
-  - Eventos emitidos: `currency:wealth_ping` tras cambios de saldo y encolado de ganancias; `currency:vault_tx` con `delta = centralVault` (40% de la comisión) por cada depósito de comisión.
+  - Scoreboard `money` para saldos y compras; desde v1.20.1 el addon no lee ni escribe `bank_vault` ni `bank_vault_funds`, la bóveda se actualiza únicamente mediante `currency:vault_tx`.
+  - Claves SQLite de `currency_addon` escritas directamente: `bank_fund_construction`, `bank_fund_events`, `bank_fund_reserve`, `bank_fund_social`, `bank_public_hacienda_ledger_v1` y `bank_public_ledger_v1` (ya no escribe `bank_vault_funds`). `currency_addon` lee `auction_house_addon/world/auction_pending_proceeds_v1` para incluir las ganancias pendientes de subastas en el ranking de riqueza.
+  - Eventos emitidos: `currency:wealth_ping` tras cambios de saldo y encolado de ganancias; `currency:vault_tx` con `delta = centralVault` (40% de la comisión) por cada depósito de comisión, aplicado una sola vez por `currency_addon`.
 - **Persistencia SQLite V3 propia (`auction_house_addon`):** mundo `subastas_db` (JSON string de anuncios, `immediate: true`, `intentional` si queda vacío), `auction_id_sequence_v1` (secuencia monótona de IDs) y `auction_pending_proceeds_v1` (mapa JSON de ganancias offline). El puente estándar `sqlite:*` rechaza eventos de jugadores y se solicita sincronización al arrancar; `deliverPendingAuctionProceeds` espera hasta 24 reintentos de 10 ticks a que el puente esté listo.
 - **Inventario y vanilla:** usa `ItemStack`, `Potions.resolve`, `EnchantmentTypes`, contenedor `minecraft:inventory`, comando `/give` para flechas legacy y `player.selectedSlotIndex`; no consulta `protection_addon`, `anticheat_addon`, clanes, zonas ni estado de combate.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.0`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Subastas y Mercado entre jugadores".
+- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Subastas y Mercado entre jugadores".
 - No existen archivos de changelog por addon; el comportamiento descrito corresponde al `main.js` y manifiesto vigentes.
+- **Hotfix v1.20.1 (2026-12-15):** `depositAuctionTaxToBank` deja de escribir `bank_vault_funds`/`bank_vault` y solo emite `currency:vault_tx` con el `40%` central; `currency_addon` aplica el delta una vez y se elimina el doble crédito en bóveda.
 - **Discrepancias y observaciones detectadas en código:**
   - **No es una subasta con pujas:** es un mercado de precio fijo por pila completa; no hay ofertas, incrementos, compra parcial ni precio unitario.
   - **Sin límite de publicaciones ni paginación:** no existe tope de anuncios activos por jugador ni global; el menú principal añade un botón por cada anuncio comprable en un solo formulario, lo que puede volverse pesado con muchos anuncios.
@@ -135,7 +136,7 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es mediante
   - **Anti-sniper:** la extensión de +60 s no impide la compra en curso y, en éxito, el anuncio se elimina; en los retornos tempranos de la compra no se guarda la nueva fecha, por lo que la extensión rara vez persiste y no cumple una función anti-sniper efectiva.
   - **Fase `reserved` no persistida:** `activeListing.status = "reserved"` y las fases `buyer_charged`/`seller_paid`/`delivered` viven en memoria y no se guardan hasta el `saveSubastas` final o en un fallo de entrega. Si el servidor se cae a mitad de la compra, en disco el anuncio puede seguir `active` aunque el comprador ya haya sido debitado o el vendedor pagado. Si falla el guardado final tras entregar, el log dice que el anuncio "permanece reservado", pero el estado `reserved` nunca se persistió.
   - **Rollback de comisión incompleto:** si el objeto cambia durante la publicación o falla la activación/guardado, se restituye el saldo completo al vendedor pero no se revierte la comisión ya enviada a `depositAuctionTaxToBank` (salvo que el fallo haya ocurrido antes del depósito), pudiendo crear fondos públicos sin cargo efectivo al jugador.
-  - **Posible doble crédito en bóveda:** `depositAuctionTaxToBank` escribe primero `bank_vault_funds` en SQLite/scoreboard y luego emite `currency:vault_tx` por `centralVault`; el receptor de `currency_addon` lee el valor ya actualizado y vuelve a sumar el delta. Además, los cuatro fondos se escriben solo en SQLite de `currency_addon` y no en las claves del scoreboard `bank_vault`; si esas claves ya existen en el scoreboard, `getSharedValue` de `currency_addon` puede priorizar el valor antiguo del scoreboard.
+  - **Fondos solo en SQLite y contrato de bóveda:** `depositAuctionTaxToBank` reparte los fondos `bank_fund_*` solo en SQLite de `currency_addon` (no en las claves del scoreboard `bank_vault`, por lo que `getSharedValue` podría priorizar un valor antiguo del scoreboard si esas claves ya existían). Desde v1.20.1 ya no escribe `bank_vault_funds` ni `bank_vault`; solo emite `currency:vault_tx` por `centralVault`, que `currency_addon` aplica una única vez.
   - **Ganancias offline limitadas:** `queueAuctionProceeds` solo valida el límite duro `2,147,483,647`, no el operativo `100,000,000`; la entrega al entrar sí aplica 100M y puede quedar bloqueada hasta que el jugador reduzca su saldo. `deliverPendingAuctionProceeds` solo se ejecuta en `initialSpawn`, no en cada reaparición.
   - **Comentario de comando inexistente:** el comentario de `expireAuctionListings` menciona `/s:reclamarsubastas`, pero solo están registrados `/s:subastas`, `/s:ah` y `/s:vender <precio>`; el reclamo es únicamente por botón del menú.
   - **`scriptevent` sin validación de tipo:** el listener de `subastas:open`/`cmd:subastas`/`cmd:ah` acepta cualquier `sourceEntity` verdadero y llama a `openSubastasMenu` sin comprobar que sea un jugador; no requiere permisos especiales porque solo abre el menú.

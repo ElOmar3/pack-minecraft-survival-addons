@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## 1.20.1 — 2026-12-15
+- **Entró:** hotfix crítico de economía y seguridad en 9 Behavior Packs (`server-boosters`, `quests`, `currency`, `shop`, `protection`, `auction-house`, `fcx-limited-admin`, `clans`, `core-commands`): reembolsos, rollback de terrenos extra, sincronización `boosters:activate_jobs`, contrato único `currency:vault_tx`, liderazgo real de clan, `openBankTierInfoDialog`, `adminSystemLocked` persistido, líquidos en coliseos, `maxMembers`, nametags `ranks_addon`/`badge:` y TEMPBAN.
+- **Cambió:** versiones de los 9 packs (`1.0.1`/`1.1.2`/`1.0.2`), `manifest_addons.json.release_version` a `1.20.1`, `web-catalog/catalog.json` y fichas de los addons modificados; 31 `summary` preservados.
+- **Eliminó:** —
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs`; publicar `web-catalog/catalog.json`, `addons/`, `changelog.md` y `WEB_DELTA.md` (el push a `master` dispara `Sync Web Deploy`).
+
 ## 1.20.0 — 2026-12-15
 - **Entró:** catálogo `web-catalog/catalog.json` (31 BP + 3 RP + rutas `docs.installation` y `docs.changelog`), 31 fichas en `web-catalog/addons/`, guía global `web-catalog/installation.md` e historial `web-catalog/changelog.md`.
 - **Cambió:** 31 `summary` manuales actualizados y 31/31 `detailDoc` sincronizados como línea base para futuras actualizaciones (sin pendientes).

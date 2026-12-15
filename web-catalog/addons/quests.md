@@ -1,7 +1,7 @@
 ---
 slug: quests
 name: Side Quests Addon
-version: 1.0.0
+version: 1.0.1
 category: RPG
 status: estable
 packs: [BP]
@@ -19,12 +19,12 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Sistema de misiones secundarias permanentes:** `scripts/main.js` (1461 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades propias ni Resource Pack. Toda la interacción es por comandos custom, formularios `@minecraft/server-ui` y listeners de eventos del mundo.
+- **Sistema de misiones secundarias permanentes:** `scripts/main.js` (1469 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades propias ni Resource Pack. Toda la interacción es por comandos custom, formularios `@minecraft/server-ui` y listeners de eventos del mundo.
 - **151 misiones acumulativas en 6 categorías:** 59 de Minería, 53 de Combate, 19 de Agricultura, 9 de Construcción, 8 de Consumo y 3 en Otros. Se agrupan en 69 familias de objetivos con recompensas únicas que suman `$295,940` en total; la recompensa individual máxima es `$30,000` (derrotar al Dragón del End).
 - **Progreso automático y paralelo:** todas las misiones están activas desde el primer momento; no se aceptan individualmente, no hay misiones diarias, semanales ni cadenas, y no existe reinicio, cooldown de misión ni límite de misiones activas por jugador. Cada acción avanza todas las misiones compatibles que aún no hayan alcanzado su objetivo.
 - **Pago inmediato con cola de pendientes:** al completar una misión se intenta acreditar el dinero en el scoreboard `money`; si falla el techo diario de emisión (`$50,000`), el límite de saldo o la escritura, la recompensa queda pendiente y se puede reintentar desde el detalle de la misión sin pagar dos veces.
 - **Anti-farm de bloques colocados:** las roturas de minerales y materiales de la lista de objetivos se comprueban contra un registro persistente de bloques colocados por jugadores, con depuración de coordenadas por buckets y modo fail-closed si falla la persistencia.
-- **Meta comunitaria:** cada misión completada incrementa un contador global; al llegar a 30 se reinicia y escribe las claves del potenciador de trabajos de `server_boosters_addon` por 30 minutos, con anuncio global, título y sonido para los jugadores conectados.
+- **Meta comunitaria:** cada misión completada incrementa un contador global; al llegar a 30 se reinicia, escribe las claves del potenciador de trabajos de `server_boosters_addon` por 30 minutos y emite `scriptevent boosters:activate_jobs` para activarlo en caliente, con anuncio global, título y sonido para los jugadores conectados.
 
 ## Mecánicas clave
 
@@ -154,7 +154,7 @@ Todas usan el tipo `kill` y registran una unidad por cadáver cuyo `damageSource
 
 ### Meta comunitaria
 
-- **Contador global:** `community_quest_count` (mundo, SQLite `quests_addon`) se incrementa en 1 por cada misión recién completada, antes de reclamar el pago. Al alcanzar `COMMUNITY_QUEST_TARGET = 30`, se guarda en 0 y se activa el potenciador de trabajos durante 30 minutos: `booster_jobs_active = 1`, `booster_jobs_endTime = Date.now() + 1800000` y `booster_jobs_buyer = "Comunidad"`, escribiendo directamente en el namespace SQLite `server_boosters_addon`.
+- **Contador global:** `community_quest_count` (mundo, SQLite `quests_addon`) se incrementa en 1 por cada misión recién completada, antes de reclamar el pago. Al alcanzar `COMMUNITY_QUEST_TARGET = 30`, se guarda en 0 y se activa el potenciador de trabajos durante 30 minutos: `booster_jobs_active = 1`, `booster_jobs_endTime = Date.now() + 1800000` y `booster_jobs_buyer = "Comunidad"`, escribiendo directamente en el namespace SQLite `server_boosters_addon` y emitiendo `scriptevent boosters:activate_jobs` con JSON `{ endTime, buyer: "Comunidad", durationMs: 1800000 }` para que `server_boosters_addon` actualice `globalBoosters.jobs` en la sesión en curso sin recargar.
 - **Anuncio:** al activarse se envía un mensaje global en el chat, se muestran título y subtítulo a todos los jugadores conectados y se reproduce `random.levelup`.
 - **Alcance:** el contador no se muestra en el menú de misiones y no existe comando administrativo para consultarlo o reiniciarlo. No hay bloqueo de concurrencia explícito para el incremento; las llamadas se ejecutan en el mismo hilo de script.
 
@@ -184,26 +184,27 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es exclusiv
 | Eventos `playerBreakBlock`, `playerPlaceBlock`, `pistonActivate`, `itemCompleteUse`, `entityDie` | Automáticos del mundo | Registran progreso de misiones y anti-farm |
 | `playerLeave` | Automático | Elimina la caché de progreso del jugador que sale |
 
-- No hay comandos administrativos, comandos de chat alternativos, scriptevents de apertura ni eventos salientes de apertura de menú. El único `scriptevent` emitido por el addon es `currency:wealth_ping` al confirmar un pago.
+- No hay comandos administrativos, comandos de chat alternativos, scriptevents de apertura ni eventos salientes de apertura de menú. Los `scriptevent` emitidos por el addon son `currency:wealth_ping` al confirmar un pago y `boosters:activate_jobs` al completar la meta comunitaria de 30 misiones.
 - Los comandos se registran en `system.beforeEvents.startup` mediante `customCommandRegistry`.
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.0` (UUID `b22e64f8-0b3c-4f8f-95f0-2f4f1f67b5f0`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.1` (UUID `b22e64f8-0b3c-4f8f-95f0-2f4f1f67b5f0`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. `ErrorReporter.js` deduplica errores en consola.
 - **Dependencias del catálogo:** `currency` y `server-boosters`.
 - **Interacciones verificadas:**
   - `currency_addon`: lectura/escritura directa de `money`, creación del objetivo si falta, uso compartido de `emission_day` y `emission_earned` para el techo diario de `$50,000` y emisión de `currency:wealth_ping`.
-  - `server_boosters_addon`: escritura directa de `booster_jobs_active`, `booster_jobs_endTime` y `booster_jobs_buyer` en el namespace SQLite `server_boosters_addon`. `server_boosters_addon` mantiene `globalBoosters` en memoria y lo inicializa una sola vez al arrancar (`initBoosters`), por lo que la escritura en caliente no actualiza su estado activo hasta recargar o reiniciar; además su potenciador real de trabajos es "Fiebre de Trabajo" con pagos fijos (`+$5` por mena, `+$1` por piedra/pizarra, `+$10` por baja, tope `$10,000` por jugador y activación) y `jobs_addon` no lee esas claves.
+  - `server_boosters_addon`: escritura directa de `booster_jobs_active`, `booster_jobs_endTime` y `booster_jobs_buyer` en el namespace SQLite `server_boosters_addon`, más emisión de `scriptevent boosters:activate_jobs` con `{ endTime, buyer, durationMs }`. `server_boosters_addon` actualiza en caliente `globalBoosters.jobs` con ese evento y con la relectura periódica de `booster_jobs_*`; su potenciador real de trabajos es "Fiebre de Trabajo" con pagos fijos (`+$5` por mena, `+$1` por piedra/pizarra, `+$10` por baja, tope `$10,000` por jugador y activación) y `jobs_addon` no lee esas claves.
 - **Persistencia:** SQLite V3 con handshake `sqlite:*`; las escrituras de buckets y progreso se verifican por relectura cuando la API lo permite. El estado de la caché de buckets vive en RAM y se pierde al recargar, pero los buckets se conservan en SQLite.
 - **Mundo y protecciones:** no consulta `protection_addon`, clanes, zonas, anticheat ni modo de juego; las roturas colocadas por jugadores se detectan mediante los buckets propios. El modo de juego Creativo también puede generar eventos y progreso si el mundo los emite.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.0`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Misiones Secundarias con recompensas monetarias". No existen archivos de changelog por addon.
+- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Sistema de Misiones Secundarias con recompensas monetarias". No existen archivos de changelog por addon.
+- **Hotfix v1.20.1 (2026-12-15):** la meta comunitaria emite `boosters:activate_jobs` tras escribir `booster_jobs_*`, permitiendo que `server_boosters_addon` active Fiebre de Trabajo en caliente sin reiniciar.
 - **Discrepancias y observaciones detectadas en código:**
   - **No hay misiones diarias ni semanales:** las guías del repositorio describen "retos diarios" y tareas de talar/pescar; el código contiene 151 misiones acumulativas permanentes con pago único, sin reinicio diario/semanal, sin cadenas y sin misiones de pesca. Las dos misiones de tala (`break_log_1..2`) y la de hojas están en la categoría Otros.
-  - **Meta comunitaria sobredimensionada en docs:** las guías indican que la meta de 30 misiones activa un "Booster Global de Trabajos +50%"; el código solo escribe claves de `server_boosters_addon` y el potenciador real de ese addon es Fiebre de Trabajo con pagos fijos y tope de `$10,000`, no un multiplicador del 50% ni una integración consumida por `jobs_addon`. Además, `server_boosters_addon` no relee `globalBoosters` desde SQLite en caliente, por lo que el anuncio de activación puede ocurrir antes de que el potenciador esté realmente activo.
+  - **Meta comunitaria sobredimensionada en docs:** las guías indican que la meta de 30 misiones activa un "Booster Global de Trabajos +50%"; el código escribe las claves de `server_boosters_addon` y emite `boosters:activate_jobs`, que activa Fiebre de Trabajo con pagos fijos y tope de `$10,000`, no un multiplicador del 50% ni una integración consumida por `jobs_addon`.
   - **Menú sin contador comunitario:** el menú muestra solo progreso personal por categorías; `community_quest_count` no se lee ni se muestra en ninguna pantalla.
   - **Anti-farm incompleto:** los cultivos, hojas, cactus, bambú, sandía y calabaza no están en `NON_PLAYER_PLACED_BREAK_TARGETS`; las misiones `place_` solo usan un cooldown de 120 segundos por coordenada exacta y no verifican protección ni propiedad del bloque.
   - **Cobertura de combate y consumo:** `kill` solo cuenta muertes cuyo `damagingEntity` directo sea un jugador; proyectiles, explosiones, mascotas y daño ambiental no progresan. `eat_cake_1` depende de `itemCompleteUse` aunque la tarta es un bloque; si ese evento no se dispara al comer porciones, la misión no progresa.

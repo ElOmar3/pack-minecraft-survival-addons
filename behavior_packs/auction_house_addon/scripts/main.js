@@ -2940,20 +2940,6 @@ function depositAuctionTaxToBank(amount, type = "Comisión Subastas", actor = "S
     const reserve = Math.floor(amount * 0.10);
     const social = amount - (centralVault + construction + events + reserve);
 
-    let liveVault = 0;
-    try {
-      const obj = world.scoreboard.getObjective("bank_vault");
-      if (obj) {
-        const s = obj.getScore("bank_vault_funds");
-        if (s !== undefined && s !== null && Number.isFinite(Number(s))) liveVault = Math.max(0, Math.floor(Number(s)));
-      }
-    } catch (e) {}
-    const storedVault = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
-    const baseVault = liveVault > 0 ? liveVault : storedVault;
-    const nextVault = Math.min(MAX_MONEY, baseVault + centralVault);
-
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault, { immediate: true });
-
     const currentConst = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_construction") ?? 0);
     globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_construction", currentConst + construction, { immediate: true });
 
@@ -2966,11 +2952,7 @@ function depositAuctionTaxToBank(amount, type = "Comisión Subastas", actor = "S
     const currentSoc = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_social") ?? 0);
     globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_social", currentSoc + social, { immediate: true });
 
-    try {
-      const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
-      if (obj) obj.setScore("bank_vault_funds", nextVault);
-    } catch (e) {}
-
+    // Contrato único: solo currency_addon aplica el delta en bank_vault_funds/bank_vault.
     if (typeof system?.sendScriptEvent === "function") {
       try {
         system.sendScriptEvent("currency:vault_tx", JSON.stringify({

@@ -1,7 +1,7 @@
 ---
 slug: clans
 name: Clans Addon
-version: 1.0.1
+version: 1.0.2
 category: RPG
 status: estable
 packs: [BP]
@@ -9,7 +9,7 @@ bpUuid: "c21e64f8-0b3c-4f8f-95f0-2f4f1f67b5e5"
 rpUuid: ""
 minEngineVersion: "1.26.0"
 sourcePaths: ["behavior_packs/clans_addon"]
-dependencies: ["currency"]
+dependencies: ["currency", "ranks"]
 lastUpdated: 2026-12-15
 ---
 
@@ -19,7 +19,7 @@ lastUpdated: 2026-12-15
 
 ## Qué añade
 
-- **Clanes comunitarios por comandos:** `scripts/main.js` (2007 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades propias ni Resource Pack. No usa formularios UI: toda la gestión es por comandos de chat, un `scriptevent cmd` y comandos administrativos por mensaje de chat.
+- **Clanes comunitarios por comandos:** `scripts/main.js` (2027 líneas) y `scripts/ErrorReporter.js`; no añade ítems, bloques, entidades propias ni Resource Pack. No usa formularios UI: toda la gestión es por comandos de chat, un `scriptevent cmd` y comandos administrativos por mensaje de chat.
 - **Estructura de clan:** creación gratuita con nombre único, líder (`owner`), lista de miembros, color aleatorio entre 7 colores de Bedrock, banco compartido y una misión cooperativa rotativa.
 - **Banco y 5 niveles:** cualquier miembro puede depositar en el banco; solo el líder puede retirar o pagar mejoras de nivel con fondos del banco. Los niveles 2 a 5 cuestan `$25,000`, `$75,000`, `$150,000` y `$300,000` respectivamente, con etiquetas y beneficios descriptivos en texto.
 - **25 misiones cooperativas:** objetivos de minería, tala y combate compartidos por todos los miembros; al completarse depositan una recompensa en el banco del clan y asignan una nueva misión aleatoria.
@@ -50,7 +50,7 @@ lastUpdated: 2026-12-15
 
 - **Requisitos de mejora:** `/s:clan mejorar` (alias `upgrade`) solo lo puede ejecutar el líder (`clan.owner` comparado con `player.name`, usando `clan.leader` como respaldo legacy). El nivel actual debe ser menor que 5 y `clan.balance >= config.cost`; si se cumple, se resta el costo del banco, se guarda `level = nextLevel` en `clans_db`, se anuncia globalmente el nuevo nivel con su texto de beneficio y se reproduce `random.levelup`.
 - **Consulta:** `/s:clan nivel` (alias `level`) muestra nivel actual, texto de beneficio, fondos del banco, siguiente nivel y costo de mejora. `/s:clan info [nombre]` muestra nombre, líder, banco, miembros y "Convivencia: Pacífica", pero no muestra el nivel ni la misión.
-- **Aplicación real de los niveles:** el código solo usa `level` para mostrar la etiqueta y el texto de beneficio y para calcular el siguiente costo. `maxMembers` no se consulta en `invitar` ni en `unirse`; los textos de velocidad, experiencia y distintivo dorado no tienen implementación en el addon. Por tanto, el nivel no limita miembros ni aplica buffs o insignias automáticamente.
+- **Aplicación real de los niveles:** `getClanLevel(clan)` alimenta `CLAN_LEVEL_CONFIG[level].maxMembers`, que se valida tanto al invitar como al aceptar con `unirse` (8, 12, 16, 20 y 25 miembros para niveles 1 a 5). Si el clan está lleno, la invitación o el ingreso se rechazan con un aviso que sugiere `/s:clan mejorar`. Los beneficios declarativos de velocidad (nivel 3), experiencia (nivel 4) y distintivo dorado (nivel 5) siguen siendo solo texto sin implementación en el addon.
 - **Depósitos (`/s:clan depositar <cantidad>`, alias `deposit`):** cualquier miembro del clan puede depositar. Se interpreta la cantidad con `Math.floor(Number(arg) || 0)`, debe ser mayor que 0, y se comprueba el saldo actual en el scoreboard `money`. Si `addBalance(player, -amount)` tiene éxito, se suma el monto a `clan.balance`, se guarda `clans_db` y se avisa a los miembros online. El resultado de `saveClansData` no se comprueba tras el depósito; si fallara el guardado, el dinero ya fue descontado y el cambio queda en la caché en memoria.
 - **Retiros (`/s:clan retirar <cantidad>`, alias `withdraw`):** solo el líder. La cantidad debe ser positiva y no superar `clan.balance`. Se resta del banco y se guarda; si el guardado falla, se restaura el saldo y se rechaza. Luego `addBalance(player, amount)` acredita el efectivo; si falla (por ejemplo, superar `$100,000,000`), se revierte el saldo del clan y se guarda de nuevo. La retirada no reserva emisión diaria porque es una transferencia desde el banco del clan.
 - **Función económica común:** `addBalance` del addon lee/escribe el scoreboard `money` (por jugador o nombre), valida entero seguro, impide saldos negativos y altas superiores a `MAX_OPERATIONAL_BALANCE = 100,000,000`, confirma por relectura y emite `currency:wealth_ping`. No crea una cuenta de clan en scoreboard: `clan.balance` es un número dentro del JSON de `clans_db`. No hay intereses, historial de movimientos, límite de saldo de clan ni reembolso al disolver.
@@ -95,8 +95,8 @@ lastUpdated: 2026-12-15
 
 ### Invitaciones, membresía, roles y administración
 
-- **Invitación (`/s:clan invitar <jugador>`, alias `invite`):** solo el líder. Busca al objetivo online por nombre exacto sin distinguir mayúsculas; rechaza auto-invitación y objetivos que ya tengan `clan_key`. Guarda en SQLite del objetivo `clan_invite = playerClanKey` (sobrescribe cualquier invitación anterior; no hay caducidad, cola ni límite de invitaciones) y avisa a ambos. No comprueba el límite de miembros del nivel.
-- **Unirse (`/s:clan unirse <nombre>`, alias `join`):** exige una invitación pendiente `clan_invite` que apunte a un clan existente y que el nombre normalizado (`normalizeClanName`: minúsculas, sin acentos, solo alfanuméricos) coincida con el nombre del clan. Rechaza si el jugador ya pertenece a un clan. Agrega `player.name` a `members`, guarda, asigna `clan_key`, limpia la invitación y actualiza tags/nametag. Tampoco comprueba el límite de miembros.
+- **Invitación (`/s:clan invitar <jugador>`, alias `invite`):** solo el líder. Antes de invitar comprueba `clan.members.length < CLAN_LEVEL_CONFIG[getClanLevel(clan)].maxMembers`; si el clan alcanzó su cupo, rechaza con un aviso para mejorar el clan. Después busca al objetivo online por nombre exacto sin distinguir mayúsculas; rechaza auto-invitación y objetivos que ya tengan `clan_key`, y guarda en SQLite del objetivo `clan_invite = playerClanKey` (sobrescribe cualquier invitación anterior; no hay caducidad, cola ni límite de invitaciones) avisando a ambos.
+- **Unirse (`/s:clan unirse <nombre>`, alias `join`):** exige una invitación pendiente `clan_invite` que apunte a un clan existente y que el nombre normalizado (`normalizeClanName`: minúsculas, sin acentos, solo alfanuméricos) coincida con el nombre del clan. Rechaza si el jugador ya pertenece a un clan y vuelve a validar `maxMembers` según el nivel actual del clan antes de agregar a `player.name` a `members`; si está lleno, rechaza y conserva la invitación. Si hay cupo, guarda, asigna `clan_key`, limpia la invitación y actualiza tags/nametag.
 - **Salir (`/s:clan salir`, alias `leave`):** un miembro que no sea líder puede salir; se elimina de `members`, se guarda, se limpia `clan_key` y tags. El líder no puede salir: debe promover a otro miembro o disolver el clan.
 - **Expulsar (`/s:clan expulsar <jugador>`, alias `kick`):** solo el líder; el objetivo debe estar en `members` (comparación sin mayúsculas) y no ser el propio líder. Se elimina del arreglo, se guarda y, si está online, se limpia su `clan_key`, tags y nametag con aviso; se anuncia al clan/mundo.
 - **Promover (`/s:clan promover <jugador>`, alias `promote`):** solo el líder; el objetivo debe ser miembro y distinto del líder. Cambia `clan.owner` al nombre resuelto del miembro y guarda; el líder anterior permanece como miembro normal. Es una transferencia de liderazgo, no crea roles intermedios.
@@ -109,7 +109,7 @@ lastUpdated: 2026-12-15
 
 - **Fuego amigo (`entityHurt`):** la constante `CLAN_FRIENDLY_FIRE_ALLOWED` es `false`. Si víctima y atacante son jugadores y ambos comparten una misma clave `clan_key` no vacía, `event.cancel = true`. `getDamageSourcePlayer` reconoce como atacante a un jugador directo o al propietario de un proyectil (`minecraft:projectile.owner`); si no, usa `damagingEntity`. Los subcomandos `pvp`, `enable`, `disable`, `activar` y `desactivar` solo responden que el fuego amigo no puede activarse. El campo `pvpDisabled` guardado al crear el clan no se consulta en ninguna otra parte.
 - **Chat de clan:** `/s:c <mensaje>` y `/s:clan chat <mensaje>` envían el mensaje solo a jugadores online cuyo nombre esté en `clan.members` (comparación exacta), con formato `§x[Clan <nombre>] §f<remitente>: <mensaje>`. No hay cooldown, silencio ni historial; funciona entre dimensiones. El chat global no lo formatea `clans_addon`: solo escribe los tags para que `ranks_addon` los use.
-- **Nametag:** `applyClanNametag` arma rol administrativo, etiqueta especial, insignia, prefijo de clan, nombre y una barra de salud con corazón y valores redondeados; se llama al asignar/limpiar clan y al reconciliar en `playerSpawn`. Además, un intervalo cada 40 ticks (2 segundos) recalcula el nametag de todos los jugadores con título (leído de `clans_addon`), etiqueta especial (de `clans_addon`), clan válido y rol administrativo (tag `fcx_admin:badge_role:` como respaldo), escribe el nombre con barra de salud y solo actualiza si cambió (`lastRenderedNameTags`, limpiado en `playerLeave`).
+- **Nametag:** `applyClanNametag` arma rol administrativo, etiqueta especial, insignia, prefijo de clan, nombre y una barra de salud con corazón y valores redondeados; se llama al asignar/limpiar clan y al reconciliar en `playerSpawn`. El bucle cada 40 ticks (2 segundos) recalcula el nametag de todos los jugadores leyendo `equipped_title` y `ranks:special_label_v1` desde el namespace `ranks_addon` (no `clans_addon`), incluye el prefijo `badge:`/`badge_color:` mediante `getBadgePrefix(player)` igual que `applyClanNametag`, añade el prefijo de clan, el rol administrativo (tag `fcx_admin:badge_role:` como respaldo) y la barra de salud, y solo actualiza si cambió (`lastRenderedNameTags`, limpiado en `playerLeave`).
 - **Relación con `survival_world_addon` (Waystones):** `survival_world_addon` lee `clans_addon`/mundo/`clans_db` y `clans_addon`/jugador/`clan_key` (con respaldo en el tag `clan:`) para resolver si dos jugadores comparten clan; un Waystone con acceso `Solo Clan` autoriza al dueño y a jugadores del mismo clan. `clans_addon` no llama a `survival_world_addon`, solo expone los datos.
 - **Relación con `pyro_combat_addon`:** `pyro_combat_addon` implementa su propio `areSameClan` leyendo `clans_addon` `clan_key` y el tag `clan:` para excluir aliados en efectos exóticos, torretas y drones. `clans_addon` no tiene código de pirotecnia.
 - **Relación con `protection_addon`:** `protection_addon` emite `scriptevent clans:sync_coliseums <json>` cada 200 ticks para sincronizar coliseos; el listener de `clans_addon` solo procesa `event.id === "cmd"` y descarta cualquier otro ID, por lo que ignora `clans:sync_coliseums`. No hay lógica de coliseos, duelos, guerras ni alianzas dentro de `clans_addon`. La protección de terrenos tampoco se consulta al crear, invitar o chatear.
@@ -117,7 +117,7 @@ lastUpdated: 2026-12-15
 ### Persistencia SQLite V3
 
 - **Mundo (`clans_addon`):** `clans_db` contiene el mapa completo de clanes serializado en JSON. Las claves `fcx_admin:visual_role_v1` y `fcx_admin:visual_role_lease_v1` se leen para el prefijo de rol, pero el addon no las escribe; el lease real lo escribe `fcx_limited_admin` en su propio namespace, por lo que normalmente se usa el tag de rol.
-- **Jugador (`clans_addon`):** `clan_key`, `clan_invite`; se leen también `equipped_title`, `ranks:special_label_v1` y `fcx_admin:visual_role_v1` (namespace propio, no el de `ranks_addon`). `economy_emission_budget_v1` se lee como migración legacy del techo de emisión en misiones de clan; la emisión vigente se guarda en los scoreboards `emission_day` y `emission_earned`.
+- **Jugador (`clans_addon`):** `clan_key` y `clan_invite`; se leen también `equipped_title` y `ranks:special_label_v1` desde el namespace `ranks_addon` (namespace correcto), y `fcx_admin:visual_role_v1` desde `clans_addon` como respaldo del prefijo de rol (el lease real lo escribe `fcx_limited_admin` en su propio namespace, por lo que suele usarse el tag `fcx_admin:badge_role:`). `economy_emission_budget_v1` se lee como migración legacy del techo de emisión en misiones de clan; la emisión vigente se guarda en los scoreboards `emission_day` y `emission_earned`.
 - **Caché y volcado:** `clansCache` evita releer/parsear `clans_db` mientras esté sucio; `dynamicJsonCache` cachea el JSON crudo de claves mundiales; `flushClansData` se ejecuta cada 160 ticks (8 segundos). No usa `dynamicProperties`.
 
 ## Crafteos/Uso
@@ -125,7 +125,7 @@ lastUpdated: 2026-12-15
 El addon no añade recetas, ítems, bloques, entidades ni Resource Pack. Todo el uso es por comandos y chat:
 
 1. **Crear un clan:** `/s:clan crear <nombre>`; el nombre debe tener entre 2 y 20 caracteres válidos, no estar prohibido y no existir. El clan se crea gratis, con el creador como líder, color aleatorio, banco en `$0` y una misión cooperativa aleatoria.
-2. **Invitar y unirse:** el líder ejecuta `/s:clan invitar <jugador>` con el jugador online; el invitado acepta con `/s:clan unirse <nombre>` usando el nombre del clan. No hay caducidad de invitación ni límite de miembros aplicado.
+2. **Invitar y unirse:** el líder ejecuta `/s:clan invitar <jugador>` con el jugador online; el invitado acepta con `/s:clan unirse <nombre>` usando el nombre del clan. No hay caducidad de invitación, pero ambos pasos respetan el límite `maxMembers` del nivel actual del clan.
 3. **Consultar y chatear:** `/s:clan info`, `/s:clan lista`, `/s:clan mision` y `/s:clan nivel` para consultar; `/s:clan chat <mensaje>` o `/s:c <mensaje>` para hablar solo con miembros online. Los alias en inglés (`help`, `create`, `invite`, `join`, `leave`, `kick`, `list`, `promote`, `disband`, `deposit`, `withdraw`, `quest`, `level`, `upgrade`) se aceptan en el subcomando.
 4. **Banco y mejoras:** cualquier miembro aporta con `/s:clan depositar <cantidad>`; el líder retira con `/s:clan retirar <cantidad>` y sube de nivel con `/s:clan mejorar` si el banco cubre el costo del siguiente nivel.
 5. **Misiones:** picar menas/troncos/obsidiana/glowstone o eliminar mobs mientras se tiene una misión activa avanza el contador compartido; al completarla se deposita la recompensa en el banco (sujeta al cupo de emisión del jugador que completó) y se asigna otra misión.
@@ -166,9 +166,9 @@ El addon no añade recetas, ítems, bloques, entidades ni Resource Pack. Todo el
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.1` (UUID `c21e64f8-0b3c-4f8f-95f0-2f4f1f67b5e5`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.2` (UUID `c21e64f8-0b3c-4f8f-95f0-2f4f1f67b5e5`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** manifiesto declara `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`, pero `scripts/main.js` solo importa `@minecraft/server`; no usa formularios UI. `ErrorReporter.js` deduplica errores en consola.
-- **Dependencias del catálogo:** `currency`.
+- **Dependencias del catálogo:** `currency` y `ranks`.
 - **Interacciones verificadas:**
   - `currency_addon`: lectura/escritura directa del scoreboard `money`, uso compartido de `emission_day` y `emission_earned` solo para recompensas de misiones de clan y emisión de `currency:wealth_ping`. No usa ahorros, tarjeta, bóveda ni API de banco.
   - `survival_world_addon`: `Waystones` con acceso `Solo Clan` resuelven el clan del dueño consultando `clans_db` y `clan_key`/tag `clan:`; no hay llamada inversa desde `clans_addon`.
@@ -180,12 +180,11 @@ El addon no añade recetas, ítems, bloques, entidades ni Resource Pack. Todo el
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Sistema nativo de Clanes y prefijos en chat/nametags". No existen archivos de changelog por addon.
+- Versión actual del manifiesto: `1.0.2`, min_engine `1.26.0`; descripción del manifiesto: "Sistema nativo de Clanes y prefijos en chat/nametags". No existen archivos de changelog por addon.
+- **Hotfix v1.20.1 (2026-12-15):** valida `maxMembers` según el nivel del clan al invitar y al unirse/aceptar; corrige la lectura de `equipped_title` y `ranks:special_label_v1` en el bucle de nametags usando `ranks_addon`; y conserva el prefijo `badge:`/`badge_color:` en el nametag periódico.
 - **Discrepancias y observaciones detectadas en código:**
   - **Costos y capacidades de nivel distintos a las guías:** las guías indican niveles 2 a 5 con costos `$10,000`, `$25,000`, `$50,000` y `$100,000` y capacidades máximas de 12, 16, 20 y 24 miembros; el código define `$25,000`, `$75,000`, `$150,000` y `$300,000` y `maxMembers` de 12, 16, 20 y 25 (nivel 1 con 8). El README también habla de "hasta 24 miembros" en nivel 5.
-  - **Límite de miembros sin aplicar:** `maxMembers` solo aparece en `CLAN_LEVEL_CONFIG` y en los textos de beneficio; `invitar` y `unirse` nunca comparan `clan.members.length` con el máximo del nivel. Un clan de nivel 1 puede acumular miembros sin tope efectivo.
   - **Beneficios de nivel solo declarativos:** "Aura de velocidad entre aliados" (nivel 3), "Bono de experiencia" (nivel 4) y "Distintivo dorado imperial" (nivel 5) existen únicamente como cadenas en `perk`; no hay código que aplique efectos, XP, tags o nametag especial por nivel.
-  - **Títulos y etiquetas de `ranks` no se reflejan en nametag:** el bucle de nametags de `clans_addon` lee `equipped_title` y `ranks:special_label_v1` desde el namespace `clans_addon`, mientras `ranks_addon` los escribe en `ranks_addon`; además el bucle sobrescribe cada 2 segundos el `badge:` aplicado por `applyClanNametag` y no incluye ese prefijo. El prefijo de rol de `fcx_limited_admin` sí suele mostrarse mediante el tag `fcx_admin:badge_role:`.
   - **Contrato de coliseos ignorado:** `protection_addon` sigue emitiendo `clans:sync_coliseums` cada 200 ticks, pero el listener de `clans_addon` descarta todo lo que no sea `event.id === "cmd"`; no hay gestión de coliseos, guerras ni alianzas en este addon.
   - **Comandos administrativos mal documentados:** las guías anuncian `/s:adminclanes` como comando con barra; no está registrado en `customCommandRegistry`. El código solo intercepta los mensajes de chat `s:adminclanes`, `s:adminclandisolver "<nombre>"` y `s:adminclanconfirmar` sin barra, y depende de `world.beforeEvents.chatSend`. Además, `ranks_addon` también se suscribe al chat y puede formatear/reenviar mensajes antes o después de esta intercepción.
   - **Emisión y recompensas de clan:** al completar una misión, la emisión diaria de `$50,000` se descuenta del jugador que completó la misión (`emission_day`/`emission_earned`), aunque la recompensa se deposite en `clan.balance`; si el jugador agotó su cupo, la misión se completa con `$0` y rota sin compensación posterior. Si no hay `triggeringPlayer`, el código acredita la recompensa sin reservar emisión.

@@ -1,7 +1,7 @@
 ---
 slug: fcx-limited-admin
 name: FCX Limited Admin
-version: 1.0.0
+version: 1.0.1
 category: Seguridad
 status: estable
 packs: [BP]
@@ -71,7 +71,7 @@ lastUpdated: 2026-12-15
   - Exige que las capacidades del rol incluyan la capacidad solicitada (`CAPABILITY_DENIED`); aplica la restricción de permaban no-owner; si hay objetivo aplica `TargetProtectionPolicy`.
 - **Protección de objetivos (`TargetProtectionPolicy`):** deniega acciones contra uno mismo (`SELF_ACTION_DENIED`), contra un objetivo con rol `OWNER` (`TARGET_PROTECTED`), contra un rol de rango mayor o igual (`TARGET_ROLE_TOO_HIGH`, salvo `allowEqualRank`, que no se usa en los flujos actuales) y contra acciones `owner.transfer`/`owner.revoke`. Un objetivo sin rol registrado (jugador normal) no queda protegido por rango.
 - **Asignación de roles (`canAssignRole`):** exige `ADMIN_ROLES_ASSIGN`, rechaza rol desconocido o `OWNER` (`ROLE_ESCALATION_DENIED`) y exige que todas las capacidades del rol deseado estén incluidas en las del actor; con la configuración por defecto solo `OWNER` puede asignar o revocar roles.
-- **Registro (`AdminRegistry`):** persiste `fcx_admin:registry_v1` como JSON string verificado en tiempo constante; cada mutación clona el estado, incrementa `policyVersion` y escribe con verificación de relectura. Guarda `ownerPrincipalId`, `administrators`, `revokedPrincipalIds` (últimos 512), `tokenCounter`, `adminSystemLocked` y `suspendedUntil`. `setRole` y `revoke` rechazan al owner; `suspend` devuelve falso para el owner; `revoke` elimina la suspensión y marca el registro `REVOKED`.
+- **Registro (`AdminRegistry`):** persiste `fcx_admin:registry_v1` como JSON string verificado en tiempo constante; cada mutación clona el estado, incrementa `policyVersion` y escribe con verificación de relectura. Guarda `ownerPrincipalId`, `administrators`, `revokedPrincipalIds` (últimos 512), `tokenCounter`, `adminSystemLocked` y `suspendedUntil`. `load()` respeta el valor booleano persistido de `adminSystemLocked` y solo aplica `ADMIN_CONFIG.adminSystemLocked` como default si el registro no contiene un booleano previo. `setRole` y `revoke` rechazan al owner; `suspend` devuelve falso para el owner; `revoke` elimina la suspensión y marca el registro `REVOKED`.
 
 ### Flujo de ejecución, confirmación y límites
 
@@ -119,7 +119,7 @@ lastUpdated: 2026-12-15
 - **Exportación a consola:** cada INTENT/RESULT exitoso emite `[FCX_ADMIN_AUDIT_V1] <json canónico>`; las alertas emiten `[FCX_ADMIN_ALERT_V1] <json canónico>` con `discordEligible = config.discordAlertsEnabled`. Ambas exportaciones se omiten si el JSON canónico supera 8192 bytes. El addon no realiza llamadas HTTP ni webhooks; la integración con Discord o un relay queda del lado de quien consuma esos logs.
 - **Consultas de auditoría:** `AdminQueryService.audit` lee los últimos 25 eventos del journal (`journal.readRecent(25)`); el panel muestra los últimos 10 con secuencia, acción, resultado y prefijo de correlación. La vista de roles y la consulta de auditoría también pasan por `executor.execute` con su capacidad correspondiente y quedan auditadas.
 - **Lockdown (`AdminLockdownService`):** `/s:lockdown on|off` (alias `/s:bloqueototal`) exige capacidad `LOCKDOWN_MANAGE` y validación adicional `actor.role === OWNER`, pasa por confirmación y en la mutación llama a `registry.setLockdown(Boolean(locked))`, invalida todas las confirmaciones pendientes (`sessions.invalidateAll()`) y emite alerta crítica `LOCKDOWN_ENABLED` o `LOCKDOWN_DISABLED`. Mientras está activo, las capacidades mutantes de roles no `OWNER` se rechazan con `ADMIN_LOCKDOWN_ACTIVE`; el owner sigue pudiendo operar y las consultas no mutantes autorizadas no se bloquean.
-- **Reinicio del lockdown:** `AdminRegistry.load()` asigna `parsed.adminSystemLocked = Boolean(this.config.adminSystemLocked)`; como `ADMIN_CONFIG.adminSystemLocked` es `true`, el lockdown vuelve a estar activo en cada carga/reinicio aunque se haya desactivado en tiempo de ejecución.
+- **Persistencia del lockdown:** `AdminRegistry.load()` conserva `parsed.adminSystemLocked` cuando es un booleano persistido; únicamente si falta o no es booleano aplica `Boolean(this.config.adminSystemLocked)` (true en `ADMIN_CONFIG` por defecto). Por tanto, desactivar el lockdown con `/s:lockdown off` permanece tras `/reload` o reinicio, y un registro nuevo arranca bloqueado por defecto.
 
 ### Moderación, observación y presentación de roles
 
@@ -157,7 +157,7 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es administ
 1. **Preparar el aprovisionamiento local:** crear `behavior_packs/fcx_limited_admin/scripts/config/OwnerProvisioning.js` a partir de `OwnerProvisioning.example.js` con una clave de derivación de 64 hex, un `nonceHash` SHA-256 de un nonce corto, fecha de expiración futura y `enabled: true`. El archivo real es secreto local y no debe incluirse en Git, `.mcpack` ni despliegues públicos; el repositorio solo contiene el ejemplo.
 2. **Arrancar y revisar readiness:** tras desplegar el BP e iniciar el servidor, comprobar en consola `[FCX_ADMIN_READINESS]`; el addon espera el sync SQLite V3 hasta ~10 segundos y luego inicializa. Sin owner configurado el sistema queda en lockdown y registra `[FCX_ADMIN_LOCKDOWN]`.
 3. **Enrolar al OWNER:** un operador con nivel `Operator` ejecuta `/s:admin enroll-owner <nonce>` usando el nonce cuyo hash coincide con el aprovisionamiento y antes de `expiresAt`. El nonce es de un solo uso; al completarse se crea el registro `OWNER` con token/binding persistidos y el lockdown permanece activo.
-4. **Operar con lockdown:** el `OWNER` puede usar sus comandos aunque el lockdown esté activo; para permitir que otros roles apliquen acciones mutantes debe desactivarlo con `/s:lockdown off` y confirmar el formulario. Tras un reinicio o recarga, el lockdown vuelve a estar activo porque el registro aplica `ADMIN_CONFIG.adminSystemLocked: true` al cargar.
+4. **Operar con lockdown:** el `OWNER` puede usar sus comandos aunque el lockdown esté activo; para permitir que otros roles apliquen acciones mutantes debe desactivarlo con `/s:lockdown off` y confirmar el formulario. El estado se persiste en `fcx_admin:registry_v1` (`adminSystemLocked`) y se respeta tras reinicio o recarga; `ADMIN_CONFIG.adminSystemLocked: true` solo se usa como valor inicial si el registro no tiene un booleano persistido.
 5. **Gestionar roles y moderación:** el `OWNER` (o un rol con las capacidades correspondientes) asigna roles con `/s:roles assign <jugador> <rol>` a jugadores online que no sean `OWNER`; `revoke` retira el acceso y borra el token/binding; `view` lista registros. Los comandos de moderación abren primero la confirmación y luego aplican o emiten la solicitud al relay.
 6. **Observar y consultar:** `/s:admin` abre el panel; `/s:admin player <nombre>` inspecciona; `/s:admin teleport <nombre> <motivo>` y `/s:admin spectate <nombre> <motivo>` piden confirmación; `/s:admin stopspectate` restaura; `/s:audit` y `/s:roles view` consultan el journal y el registro; `/s:reports` devuelve una lista vacía en el estado actual.
 7. **Consumir la salida externa:** el relay/colector del servidor debe procesar `[FCX_RELAY_BAN_REQUEST_V1]` para materializar bans/desbaneos y puede consumir `[FCX_ADMIN_AUDIT_V1]` / `[FCX_ADMIN_ALERT_V1]` para trazabilidad o alertas externas. El addon no incluye transporte HTTP ni almacenamiento de bans fuera del pedido en consola.
@@ -188,7 +188,7 @@ Todos los comandos se registran con `CommandPermissionLevel.Any`, exigen `origin
 
 ## Compatibilidad/Dependencias
 
-- **Versión:** Behavior Pack `1.0.0` (UUID `2ae00a1d-aec0-445e-b286-248150e1ba31`), `min_engine_version` `1.26.0`, sin Resource Pack.
+- **Versión:** Behavior Pack `1.0.1` (UUID `2ae00a1d-aec0-445e-b286-248150e1ba31`), `min_engine_version` `1.26.0`, sin Resource Pack.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`; formularios de confirmación y panel con `safeShowForm` (comprobación de validez y reintentos de `UserBusy`).
 - **Dependencias del catálogo:** ninguna (`[]`). No referencia otros addons; su integración con Anticheat V2 es pasiva a través de las propiedades SQLite `fcx_admin:visual_role_v1` y el tag `fcx_admin:badge_role:<ROL>`.
 - **Persistencia SQLite V3 (`fcx_limited_admin`):** el addon usa el puente global `__sqlite_get_prop_v2__` y `__sqlite_set_prop_v2__` con protocolo `sqlite:*` (rechaza eventos de jugadores) y modo degradado tras ~200 ticks si no hay demonio. Aunque la clase se llame `DynamicPropertyStore`, no hay llamadas a `setDynamicProperty`/`getDynamicProperty` en el addon.
@@ -201,11 +201,11 @@ Todos los comandos se registran con `CommandPermissionLevel.Any`, exigen `origin
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.0.0`, min_engine `1.26.0`; descripción del manifiesto: "Administracion de privilegio minimo, auditada y denegada por defecto.".
+- Versión actual del manifiesto: `1.0.1`, min_engine `1.26.0`; descripción del manifiesto: "Administracion de privilegio minimo, auditada y denegada por defecto.".
 - No existen archivos de changelog por addon; el comportamiento descrito corresponde a los 32 módulos JavaScript vigentes (sin contar el archivo local de aprovisionamiento), al manifiesto y a las claves SQLite referenciadas.
+- **Hotfix v1.20.1 (2026-12-15):** `AdminRegistry.load()` respeta `adminSystemLocked` persistido en `fcx_admin:registry_v1` y usa `ADMIN_CONFIG.adminSystemLocked` solo como default cuando no existe un booleano previo.
 - **Discrepancias y observaciones detectadas en código:**
   - `ADMIN_CONFIG` es un objeto estático congelado: no hay cargador de configuración persistente ni comandos para editar modos, límites, capacidades o flags (`auditOnlyMode`, `enforcementEnabled`, `commandAuthorityEnabled`, `allowPermanentBans`, `discordAlertsEnabled`, etc.); cambiarlos requiere editar código y recargar.
-  - `AdminRegistry.load()` sobrescribe `adminSystemLocked` con `ADMIN_CONFIG.adminSystemLocked` (`true`) en cada carga, por lo que el lockdown se reactiva tras `/reload` o reinicio aunque se haya desactivado con `/s:lockdown off`.
   - Los comandos de ban y desbaneo solo emiten pedidos `[FCX_RELAY_BAN_REQUEST_V1]` por consola; no escriben `fcx_admin:ban_v1` ni aplican el ban por sí mismos. La lectura de `fcx_admin:ban_v1` en `playerSpawn` es un mecanismo de compatibilidad sin escritor dentro del addon.
   - El silencio depende de que la build exponga `world.beforeEvents.chatSend`; en el repositorio la guía de compatibilidad 2.11.0 prohíbe usar `world.beforeEvents.chatSend` como mecanismo general, por lo que si el evento no existe el registro `fcx_admin:mute_v1` se guarda pero no se intercepta el chat ni se avisa al jugador silenciado.
   - `/s:reports` siempre devuelve lista vacía: no existe almacenamiento de reportes ni flujo que use la capacidad `REPORTS_RESOLVE`, aunque la capacidad esté definida y forme parte de `MUTATING_CAPABILITIES`.

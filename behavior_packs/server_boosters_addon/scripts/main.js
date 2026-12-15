@@ -400,11 +400,9 @@ const GLOBAL_BOOSTER_KEYS = ["xp", "jobs", "regen", "speed", "haste", "resistanc
 const BOOSTER_PREFERENCE_PREFIX = "boosters:global_preference:";
 const BOOSTER_ADMIN_MODE_PREFIX = "boosters:global_admin_mode:";
 const BOOSTER_ADMIN_ROLES = new Set(["OWNER", "SECURITY_ADMIN"]);
-// Recuperaciones verificadas de compras antiguas afectadas antes de que existiera
-// el registro persistente. Se aplican como mínimo, nunca reducen una compra nueva.
-const LEGACY_EXTRA_ZONE_RECOVERIES = Object.freeze({
-  "adz866": 1
-});
+// Recuperaciones legacy: sin nombres hardcodeados. Las compras nuevas se
+// reconstruyen desde la persistencia del jugador y el registro mundial.
+const LEGACY_EXTRA_ZONE_RECOVERIES = Object.freeze({});
 
 function getExtraZoneRegistry() {
   try {
@@ -510,19 +508,33 @@ function setSharedExtraHomeLocation(player, slot, location, dimensionId) {
 
 function persistExtraZones(player, value) {
   const normalized = Math.max(0, Math.min(3, Math.floor(Number(value) || 0)));
-  const registry = getExtraZoneRegistry();
   const key = String(player.name).toLowerCase();
+  const previousExtraZones = globalThis.__sqlite_get_prop_v2__("server_boosters_addon", player, "extra_zones");
+  const previousExtraZonesV1 = globalThis.__sqlite_get_prop_v2__("server_boosters_addon", player, "extra_zones_v1");
+  const previousRegistryRaw = globalThis.__sqlite_get_prop_v2__("server_boosters_addon", "world", EXTRA_ZONES_REGISTRY_KEY);
+  const previousShared = getSharedExtraZones(player);
+  const registry = { ...getExtraZoneRegistry() };
   registry[key] = normalized;
+  let sharedUpdated = false;
   try {
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", player, "extra_zones", normalized);
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", player, "extra_zones_v1", normalized);
     globalThis.__sqlite_set_prop_v2__("server_boosters_addon", "world", EXTRA_ZONES_REGISTRY_KEY, JSON.stringify(registry));
     if (!setSharedExtraZones(player, normalized)) throw new Error("extra_zones_shared_score_write_failed");
+    sharedUpdated = true;
     const verified = Math.floor(Number(globalThis.__sqlite_get_prop_v2__("server_boosters_addon", player, "extra_zones") ?? 0)) === normalized
       && Math.floor(Number(getExtraZoneRegistry()[key] ?? 0)) === normalized;
     if (!verified) throw new Error("extra_zones_persistence_verification_failed");
     return true;
   } catch (e) {
+    try {
+      globalThis.__sqlite_set_prop_v2__("server_boosters_addon", player, "extra_zones", previousExtraZones);
+      globalThis.__sqlite_set_prop_v2__("server_boosters_addon", player, "extra_zones_v1", previousExtraZonesV1);
+      globalThis.__sqlite_set_prop_v2__("server_boosters_addon", "world", EXTRA_ZONES_REGISTRY_KEY, previousRegistryRaw);
+      if (sharedUpdated) setSharedExtraZones(player, previousShared);
+    } catch (rollbackError) {
+      console.warn(`[Potenciadores] No se pudo revertir terreno extra para ${player.name}: ${rollbackError}`);
+    }
     console.warn(`[Potenciadores] No se pudo guardar terreno extra para ${player.name}: ${e}`);
     return false;
   }
@@ -681,6 +693,45 @@ function saveBooster(key) {
   saveBoosterBackup(key, booster);
 }
 
+// Detección en caliente de activaciones externas de booster_jobs_* (por ejemplo quests_addon).
+function readPersistedJobsBooster() {
+  try {
+    const activeRaw = globalThis.__sqlite_get_prop_v2__("server_boosters_addon", "world", "booster_jobs_active");
+    const active = activeRaw === true || Number(activeRaw) === 1 || String(activeRaw).toLowerCase() === "true";
+    if (!active) return null;
+    const endTime = getCappedBoosterEndTime(globalThis.__sqlite_get_prop_v2__("server_boosters_addon", "world", "booster_jobs_endTime"));
+    if (!endTime || endTime <= Date.now()) return null;
+    const buyer = String(globalThis.__sqlite_get_prop_v2__("server_boosters_addon", "world", "booster_jobs_buyer") ?? "Comunidad");
+    return { active: true, endTime, buyer };
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyExternalJobsBooster(source, payload = null) {
+  try {
+    const persisted = readPersistedJobsBooster();
+    const payloadEndTime = payload && typeof payload === "object"
+      ? getCappedBoosterEndTime(payload.endTime)
+      : 0;
+    const endTime = payloadEndTime || persisted?.endTime || 0;
+    if (!endTime || endTime <= Date.now()) return false;
+    const buyer = String(payload?.buyer || persisted?.buyer || "Comunidad");
+    const current = globalBoosters.jobs;
+    if (source === "periodic" && current?.active === true
+      && current.endTime === endTime && String(current.buyer ?? "") === buyer) {
+      return false;
+    }
+    globalBoosters.jobs = { active: true, endTime, buyer };
+    saveBooster("jobs");
+    console.warn(`[Potenciadores] Fiebre de Trabajo sincronizada externamente (${source}): fin=${new Date(endTime).toISOString()} comprador=${buyer}`);
+    return true;
+  } catch (e) {
+    console.warn(`[Potenciadores] No se pudo sincronizar Fiebre de Trabajo externa: ${e}`);
+    return false;
+  }
+}
+
 // En una recarga, el mundo termina de exponer datos persistentes al siguiente tick.
 system.run(initBoosters);
 
@@ -808,7 +859,10 @@ function setBoosterProp(player, key, value) {
 // Bucle principal para aplicar potenciadores y mejoras permanentes
 system.runInterval(() => {
   const now = Date.now();
-  
+
+  // Sincronizar activaciones externas de Fiebre de Trabajo antes de expirar.
+  applyExternalJobsBooster("periodic");
+
   // Procesar expiración de potenciadores
   for (const key of ["xp", "jobs", "regen", "speed", "haste", "resistance", "nightvision"]) {
     if (globalBoosters[key].active && now >= globalBoosters[key].endTime) {
@@ -952,6 +1006,13 @@ if (beforeChat && typeof beforeChat.subscribe === "function") {
 // Escuchar scriptevents
 try {
   system.afterEvents.scriptEventReceive.subscribe((ev) => {
+    if (ev.id === "boosters:activate_jobs") {
+      if (ev.sourceEntity && ev.sourceEntity.typeId === "minecraft:player") return;
+      let payload = null;
+      try { payload = JSON.parse(ev.message || "{}"); } catch (e) {}
+      system.run(() => applyExternalJobsBooster("scriptevent", payload));
+      return;
+    }
     if (ev.id === "s:boosters" || ev.id === "s:potenciadores" || ev.id === "s:mejoras" || ev.id === "cmd:boosters") {
       const player = ev.sourceEntity;
       if (player && player.isValid) {
@@ -1244,7 +1305,11 @@ function openPersonalPerksMenu(player) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cDinero insuficiente. Requiere 150,000 $.");
           return;
         }
-        if (!addPlayerMoney(player, -150000) || !setBoosterProp(player, "perm_speed", true)) {
+        if (!addPlayerMoney(player, -150000)) {
+          player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo procesar el cobro. No se activó Velocidad I.");
+          return;
+        }
+        if (!setBoosterProp(player, "perm_speed", true)) {
           addPlayerMoney(player, 150000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo guardar Velocidad I. Se devolvió tu dinero.");
           return;
@@ -1261,7 +1326,11 @@ function openPersonalPerksMenu(player) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cDinero insuficiente. Requiere 200,000 $.");
           return;
         }
-        if (!addPlayerMoney(player, -200000) || !setBoosterProp(player, "perm_haste", true)) {
+        if (!addPlayerMoney(player, -200000)) {
+          player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo procesar el cobro. No se activó Prisa Minera I.");
+          return;
+        }
+        if (!setBoosterProp(player, "perm_haste", true)) {
           addPlayerMoney(player, 200000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo guardar Prisa Minera I. Se devolvió tu dinero.");
           return;
@@ -1278,7 +1347,11 @@ function openPersonalPerksMenu(player) {
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cDinero insuficiente. Requiere 60,000 $.");
           return;
         }
-        if (!addPlayerMoney(player, -60000) || !setBoosterProp(player, "perm_nightvision", true)) {
+        if (!addPlayerMoney(player, -60000)) {
+          player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo procesar el cobro. No se activó Visión Nocturna.");
+          return;
+        }
+        if (!setBoosterProp(player, "perm_nightvision", true)) {
           addPlayerMoney(player, 60000);
           player.sendMessage("§b§l[§3Mejoras§b§l]§r §cNo se pudo guardar Visión Nocturna. Se devolvió tu dinero.");
           return;

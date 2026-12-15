@@ -632,6 +632,34 @@ function setClanAccountRegistry(registry) {
   } catch (e) {}
 }
 
+function getClanBankContext(player) {
+  const tags = typeof player?.getTags === "function" ? player.getTags() : [];
+  const clanTag = tags.find((tag) => tag.startsWith("clan:")) || tags.find((tag) => tag.startsWith("clan_"));
+  const tagClanName = clanTag ? clanTag.replace(/^clan[:_]/, "").trim() : "";
+  let clanName = tagClanName || "General";
+  let isLeader = tags.includes("clan_leader") || tags.includes("clan_lider");
+  try {
+    const readJson = globalThis.__sqlite_read_json_v3__;
+    const rawDb = globalThis.__sqlite_get_prop_v2__("clans_addon", "world", "clans_db");
+    const parsedDb = typeof readJson === "function" ? readJson(rawDb, {}) : rawDb;
+    const clansDb = parsedDb && typeof parsedDb === "object" && !Array.isArray(parsedDb) ? parsedDb : {};
+    const playerClanKey = String(globalThis.__sqlite_get_prop_v2__("clans_addon", player, "clan_key") ?? "").trim();
+    let clan = playerClanKey ? clansDb[playerClanKey] : undefined;
+    if (!clan && tagClanName) {
+      const targetName = tagClanName.toLowerCase();
+      const foundKey = Object.keys(clansDb).find((key) => String(clansDb[key]?.name ?? key).toLowerCase() === targetName);
+      if (foundKey) clan = clansDb[foundKey];
+    }
+    if (clan) {
+      const ownerName = String(clan.owner ?? clan.leader ?? "").trim().toLowerCase();
+      const playerName = String(player?.name ?? "").trim().toLowerCase();
+      clanName = String(clan.name || clanName || "General");
+      isLeader = Boolean(ownerName && playerName && ownerName === playerName);
+    }
+  } catch (e) {}
+  return { clanName, isLeader };
+}
+
 // Bolsa de Valores (Feature 1)
 // Los precios se guardan en una propiedad mundial: una recarga no los reinicia.
 const STOCK_MARKET_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
@@ -2500,8 +2528,13 @@ function handleCrossAddonCurrencyEvent(eventId, rawMessage) {
       if (!payload || typeof payload !== "object") return;
       const delta = Math.trunc(Number(payload.delta) || 0);
       if (!Number.isSafeInteger(delta) || delta === 0) return;
-      const currentVault = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds"), MAX_SCOREBOARD_BALANCE);
-      const nextVault = Math.max(0, currentVault + delta);
+      // Contrato único: solo currency_addon modifica bank_vault_funds/bank_vault al recibir el evento.
+      // Los emisores externos no deben escribir estos valores directamente.
+      const storedRaw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds");
+      const currentVault = storedRaw !== undefined && storedRaw !== null && Number.isFinite(Number(storedRaw))
+        ? sanitizeStoredMoney(storedRaw, MAX_SCOREBOARD_BALANCE)
+        : sanitizeStoredMoney(getVaultFunds(), MAX_SCOREBOARD_BALANCE);
+      const nextVault = Math.max(0, Math.min(MAX_SCOREBOARD_BALANCE, currentVault + delta));
       setVaultFunds(nextVault);
       if (payload.logType) {
         logPublicStateTransaction(String(payload.logType), Math.abs(delta), String(payload.actor || "Sistema"), String(payload.details || "Ingreso a bóveda"));
@@ -2938,9 +2971,7 @@ function openBankFixedDepositDialog(player) {
 
 // Diálogo: Banca de Clan
 function openBankClanMenu(player) {
-  const tags = player.getTags();
-  const clanTag = tags.find(t => t.startsWith("clan:")) || tags.find(t => t.startsWith("clan_"));
-  const clanName = clanTag ? clanTag.replace(/^clan[:_]/, "").trim() : "General";
+  const { clanName, isLeader } = getClanBankContext(player);
 
   const registry = getClanAccountRegistry();
   if (!registry[clanName]) {
@@ -2948,7 +2979,6 @@ function openBankClanMenu(player) {
   }
   const clanData = registry[clanName];
   const handBal = getScore(player);
-  const isLeader = tags.includes("clan_leader") || tags.includes("clan_lider") || player.name.toLowerCase() === "elomar3";
 
   const form = new ActionFormData()
     .title(`🛡️ Fondo del Clan (${clanName})`)
@@ -2970,6 +3000,10 @@ function openBankClanMenu(player) {
 
       modal.show(player).then((r) => {
         if (r.canceled) return;
+        if (getClanBankContext(player).clanName !== clanName) {
+          playBankSound(player, "error", "§cYa no perteneces a este clan.");
+          return;
+        }
         const amtCheck = validateStrictMoneyAmount(r.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
         const currentHandBal = getScore(player);
         if (!amtCheck.ok || amtCheck.amount > currentHandBal) {
@@ -3001,6 +3035,11 @@ function openBankClanMenu(player) {
 
       modal.show(player).then((r) => {
         if (r.canceled) return;
+        const freshContext = getClanBankContext(player);
+        if (!freshContext.isLeader || freshContext.clanName !== clanName) {
+          playBankSound(player, "error", "§cSolo los líderes del clan pueden retirar fondos.");
+          return;
+        }
         const amtCheck = validateStrictMoneyAmount(r.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
         const freshRegistry = getClanAccountRegistry();
         const targetClan = freshRegistry[clanName] || { balance: 0, history: [] };
@@ -3540,6 +3579,40 @@ function openPlayerSavingsInfoDialog(player) {
     .button("🔙 Volver");
     
   form.show(player).then(() => openGeneralBankMenu(player)).catch(() => {});
+}
+
+// Diálogo: Rangos y Beneficios de Cuenta
+function openBankTierInfoDialog(player) {
+  try {
+    const currentTier = getAccountTier(player);
+    const tiers = [
+      { name: "Estándar", color: "§7", requirement: "Ahorros menores a $50,000", maxLoan: 50000, interestBonus: 0.0, itfDiscount: 1.0 },
+      { name: "Preferencial", color: "§b", requirement: "Ahorros desde $50,000", maxLoan: 150000, interestBonus: 0.5, itfDiscount: 0.75 },
+      { name: "Empresarial / VIP", color: "§d", requirement: "Ahorros desde $200,000", maxLoan: 500000, interestBonus: 1.0, itfDiscount: 0.5 }
+    ];
+    const body = `§l§bRANGOS Y BENEFICIOS DE CUENTA\n\n` +
+      `§7Tu nivel actual: ${currentTier.color}${currentTier.name}\n\n` +
+      tiers.map((tier) => `${tier.color}§l${tier.name}\n` +
+        `§7- Requisito: §f${tier.requirement}\n` +
+        `§7- Límite de préstamo: §e$${tier.maxLoan}\n` +
+        `§7- Bono de tasa configurado: §a+${tier.interestBonus}%\n` +
+        `§7- Descuento ITF configurado: §a${Math.round((1 - tier.itfDiscount) * 100)}%`).join("\n\n") +
+      `\n\n§8El nivel se calcula según tus ahorros actuales.`;
+
+    const form = new ActionFormData()
+      .title("🏅 Rangos y Beneficios")
+      .body(body)
+      .button("🔙 Volver");
+
+    form.show(player).then((response) => {
+      if (response.canceled) return;
+      openGeneralBankMenu(player);
+    }).catch(() => {});
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "currency_addon", moduleId: "main.js", operation: "openBankTierInfoDialog", category: "runtime" });
+    player.sendMessage("§cNo se pudo abrir la información de rangos.");
+    openGeneralBankMenu(player);
+  }
 }
 
 // Diálogo: Estadísticas Generales de la Economía
