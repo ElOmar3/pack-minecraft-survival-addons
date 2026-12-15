@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "FCX Pirotecnia Clandestina — Combate y Explosivos",
-    "description": "Pirotecnia Clandestina v1.4.0: 50 explosivos y armas pirotécnicas destructivas (Hito 50: Autónomos, Caos Festivo y Armagedón 500) con física real, protección de Spawn/claims/clanes, audio OGG y partículas emisivas.",
+    "description": "Pirotecnia Clandestina v1.5.0: Rebalanceo Letal Modo Terror (4 Tiers + Candado Tótem) y Arena PvP Auto-Regenerable (/s:arena) para los 50 explosivos.",
     "uuid": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
     "version": [
       1,
-      4,
+      5,
       0
     ],
     "min_engine_version": [
@@ -21,7 +21,7 @@
       "uuid": "0fe423b8-6f1e-449c-b7a7-38bd8aebe6b4",
       "version": [
         1,
-        4,
+        5,
         0
       ]
     },
@@ -31,7 +31,7 @@
       "uuid": "7c2b9c23-d868-47d5-a86f-4542f1bbaff0",
       "version": [
         1,
-        4,
+        5,
         0
       ],
       "entry": "scripts/main.js"

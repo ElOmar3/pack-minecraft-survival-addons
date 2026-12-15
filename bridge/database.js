@@ -42,6 +42,13 @@ const CRITICAL_COLLECTION_KEYS = new Set([
   'offline_payouts_db',
   'rpg_skills_db',
   'arcane_tables_db',
+  'pyro_arena_config_v1',
+  'pyro_arena_snapshot_v1',
+  'pyro_arena_stats_v1',
+]);
+
+const CRITICAL_CONFIG_VALUE_KEYS = new Set([
+  'fcx_pc_lethality_mode',
 ]);
 
 const CRITICAL_ECONOMY_VALUE_KEYS = new Set([
@@ -61,6 +68,7 @@ function isCriticalKey(key) {
   return (
     CRITICAL_COLLECTION_KEYS.has(k) ||
     CRITICAL_ECONOMY_VALUE_KEYS.has(k) ||
+    CRITICAL_CONFIG_VALUE_KEYS.has(k) ||
     k.startsWith('spawn_') ||
     k.startsWith('home_') ||
     k.startsWith('bp_inv_') ||

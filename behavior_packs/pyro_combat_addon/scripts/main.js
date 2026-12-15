@@ -8,9 +8,61 @@ import {
   CommandPermissionLevel,
   CustomCommandStatus,
   MolangVariableMap,
+  EquipmentSlot,
+  BlockPermutation,
 } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { ErrorReporter } from "./ErrorReporter.js";
+import {
+  LETHALITY_MODE_DB_KEY,
+  DEFAULT_LETHALITY_MODE,
+  normalizeLethalityMode,
+  getLethalityModeSpec,
+  cycleLethalityMode,
+  computeLethalDamageBreakdown,
+  planPenetratingDamageWithTotem,
+  computeArmorWearPoints,
+  computeNextArmorDamage,
+} from "./PyroLethalityLogic.js";
+import {
+  ARENA_CONFIG_DB_KEY,
+  ARENA_SNAPSHOT_DB_KEY,
+  ARENA_STATS_DB_KEY,
+  ARENA_ROUND_SECONDS,
+  ARENA_QUEUE_COUNTDOWN_SECONDS,
+  ARENA_WIN_REWARD,
+  ARENA_KILL_REWARD,
+  ARENA_MIN_FREE_SLOTS,
+  ARENA_SCAN_BATCH_SIZE,
+  ARENA_RESTORE_BATCH_SIZE,
+  ARENA_SUPPLY_INTERVAL_TICKS,
+  ARENA_KIT_LORE,
+  ARENA_STATUS,
+  ARENA_MODE,
+  ARENA_KIT_SPECS,
+  ARENA_SUPPLY_EXOTICS,
+  MAX_ARENA_SPAWNS,
+  MIN_ARENA_SPAWNS,
+  computeNormalizedBox,
+  isPointInBox,
+  evaluateArenaExplosionPolicy,
+  serializeBlockToken,
+  parseBlockToken,
+  indexToBoxCoords,
+  encodeArenaSnapshot,
+  createArenaRestoreCursor,
+  stepArenaRestoreBatch,
+  isArenaKitItem,
+  countEmptyInventorySlots,
+  stripArenaKitItemsFromContainer,
+  normalizeArenaConfig,
+  isArenaReady,
+  normalizeArenaStats,
+  recordArenaPlayerResult,
+  getTopArenaChampions,
+  cleanPoint,
+  cleanSpawnPoint,
+} from "./PyroArenaLogic.js";
 
 // === PERSISTENCIA SQLITE PUENTE V3 (SEGURO PARA /reload) ===
 if (!globalThis.__sqlite_store_v2__) globalThis.__sqlite_store_v2__ = new Map();
@@ -436,6 +488,30 @@ const SPAWN_SAFE_RADIUS = 36;
 // === DYNAMIC PROPERTIES DE CONTROL ADMIN ===
 const DP_BLOCK_BREAK = "fcx_pc_block_break";
 const DP_PLAYER_DAMAGE = "fcx_pc_player_damage";
+const ARMOR_SLOTS = [EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet];
+
+// === ESTADO ARENA PVP (/s:arena) ===
+const arenaRuntime = {
+  status: ARENA_STATUS.IDLE,
+  queue: [], // array de player.id
+  countdownSec: 0,
+  countdownTimerId: null,
+  roundRemainingSec: 0,
+  roundTickCounter: 0,
+  roundIntervalId: null,
+  isTestRound: false,
+  participants: new Set(), // all playerIds that started round
+  alive: new Set(), // living playerIds
+  killsThisRound: new Map(), // playerId -> { name, count }
+  lastAttacker: new Map(), // victimId -> { attackerId, attackerName, at }
+  pendingLobbyReturn: new Set(), // playerIds died/left requiring lobby TP on respawn
+  scanInProgress: false,
+  restoreInProgress: false,
+};
+let cachedLethalityMode = DEFAULT_LETHALITY_MODE;
+let arenaConfigCache = null;
+let arenaSnapshotCache = null;
+let arenaStatsCache = null;
 
 // === IDENTIFICADORES DE ITEMS Y ENTIDAD ===
 const PROP_ENTITY_ID = "fcx:pyro_combat_prop";
@@ -711,6 +787,133 @@ function setWorldToggle(key, value) {
   }
 }
 
+// === MODO DE LETALIDAD Y ARENA PERSISTENCIA SQLITE V3 ===
+
+function getLethalityMode() {
+  try {
+    if (typeof globalThis.__sqlite_get_prop_v2__ === "function") {
+      const stored = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", LETHALITY_MODE_DB_KEY);
+      if (stored !== undefined && stored !== null) {
+        cachedLethalityMode = normalizeLethalityMode(stored);
+      }
+    }
+  } catch (e) {}
+  return cachedLethalityMode;
+}
+
+function setLethalityMode(mode) {
+  const clean = normalizeLethalityMode(mode);
+  cachedLethalityMode = clean;
+  try {
+    globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, "world", LETHALITY_MODE_DB_KEY, clean, { immediate: true });
+  } catch (e) {}
+  return clean;
+}
+
+function getArenaConfig() {
+  try {
+    if (typeof globalThis.__sqlite_get_prop_v2__ === "function" && globalThis.__sqlite_is_hydrated_v3__?.(ADDON_ID)) {
+      const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", ARENA_CONFIG_DB_KEY);
+      if (raw !== undefined && raw !== null) {
+        arenaConfigCache = normalizeArenaConfig(globalThis.__sqlite_read_json_v3__?.(raw, raw));
+        return arenaConfigCache;
+      }
+    }
+  } catch (e) {}
+  if (!arenaConfigCache) arenaConfigCache = normalizeArenaConfig({});
+  return arenaConfigCache;
+}
+
+function saveArenaConfig(cfg, intentional = false) {
+  const clean = normalizeArenaConfig({ ...cfg, updatedAt: Date.now() });
+  arenaConfigCache = clean;
+  try {
+    globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, "world", ARENA_CONFIG_DB_KEY, clean, {
+      immediate: true,
+      intentional: Boolean(intentional),
+    });
+  } catch (e) {}
+  return clean;
+}
+
+function getArenaSnapshot() {
+  if (arenaSnapshotCache && arenaSnapshotCache.box && Array.isArray(arenaSnapshotCache.runs)) {
+    return arenaSnapshotCache;
+  }
+  try {
+    if (typeof globalThis.__sqlite_get_prop_v2__ === "function" && globalThis.__sqlite_is_hydrated_v3__?.(ADDON_ID)) {
+      const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", ARENA_SNAPSHOT_DB_KEY);
+      const parsed = globalThis.__sqlite_read_json_v3__?.(raw, raw);
+      if (parsed && typeof parsed === "object" && Array.isArray(parsed.runs)) {
+        arenaSnapshotCache = parsed;
+        return arenaSnapshotCache;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function saveArenaSnapshot(snap) {
+  arenaSnapshotCache = snap;
+  try {
+    globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, "world", ARENA_SNAPSHOT_DB_KEY, snap, { immediate: true });
+  } catch (e) {}
+  return snap;
+}
+
+function getArenaStats() {
+  try {
+    if (typeof globalThis.__sqlite_get_prop_v2__ === "function" && globalThis.__sqlite_is_hydrated_v3__?.(ADDON_ID)) {
+      const raw = globalThis.__sqlite_get_prop_v2__(ADDON_ID, "world", ARENA_STATS_DB_KEY);
+      const parsed = globalThis.__sqlite_read_json_v3__?.(raw, raw);
+      if (parsed && typeof parsed === "object") {
+        arenaStatsCache = normalizeArenaStats(parsed);
+        return arenaStatsCache;
+      }
+    }
+  } catch (e) {}
+  if (!arenaStatsCache) arenaStatsCache = {};
+  return arenaStatsCache;
+}
+
+function saveArenaStats(stats) {
+  const clean = normalizeArenaStats(stats);
+  arenaStatsCache = clean;
+  try {
+    globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, "world", ARENA_STATS_DB_KEY, clean, { immediate: true });
+  } catch (e) {}
+  return clean;
+}
+
+function isArenaParticipant(playerOrId) {
+  const pid = typeof playerOrId === "string" ? playerOrId : playerOrId?.id;
+  if (!pid) return false;
+  return arenaRuntime.status === ARENA_STATUS.ACTIVE && arenaRuntime.alive.has(pid);
+}
+
+function isPointInArenaCube(dimId, pos, margin = 0) {
+  const cfg = getArenaConfig();
+  if (!cfg.box) return false;
+  return isPointInBox(dimId, pos, cfg.box, margin);
+}
+
+function evaluateArenaExplosion(dimId, pos, radius = 0) {
+  const cfg = getArenaConfig();
+  if (!cfg.box) {
+    return { inArenaBox: false, inActiveArena: false, allowed: false, neutralized: false, clippedRadius: radius, reason: "no_arena" };
+  }
+  return evaluateArenaExplosionPolicy(dimId, pos, radius, arenaRuntime.status, cfg.box);
+}
+
+function isAreaBlockedRespectingArena(dimId, pos, radius = 0) {
+  const arenaEval = evaluateArenaExplosion(dimId, pos, radius);
+  if (arenaEval.inArenaBox) {
+    if (arenaEval.inActiveArena && arenaEval.allowed) return { blocked: false, inActiveArena: true };
+    return { blocked: true, reason: arenaEval.reason };
+  }
+  return isAreaBlockedByZoneOrSpawn(dimId, pos, radius);
+}
+
 function canEmitParticle(cost = 1) {
   const tick = system.currentTick;
   if (tick !== particleBudgetTick) {
@@ -920,13 +1123,17 @@ function areSameClan(playerA, playerB) {
   }
 }
 
-function isPlayerProtectedFromPvp(victim, attacker) {
+function isPlayerProtectedFromPvp(victim, attacker, opts = {}) {
   if (!isValidPlayer(victim)) return true;
   try {
     const gm = victim.getGameMode();
     if (gm === GameMode.Creative || gm === GameMode.Spectator) return true;
   } catch (e) {
     return true;
+  }
+  // Excepción controlada dentro de Arena PvP ACTIVE para participantes dentro del volumen
+  if (opts.inActiveArena && isArenaParticipant(victim) && isPointInArenaCube(victim.dimension.id, victim.location, 0)) {
+    return false;
   }
   if (!isPlayerDamageEnabled()) return true;
   if (hasNewbieImmunity(victim)) return true;
@@ -1033,6 +1240,150 @@ function applySafeKnockback(entity, origin, horiz, vert, opts = {}) {
   } catch (e) {}
 }
 
+function hasTotemInHands(player) {
+  if (!isValidPlayer(player)) return false;
+  try {
+    const eq = player.getComponent("minecraft:equippable");
+    if (!eq) return false;
+    const main = eq.getEquipment(EquipmentSlot.Mainhand);
+    if (main && main.typeId === "minecraft:totem_of_undying") return true;
+    const off = eq.getEquipment(EquipmentSlot.Offhand);
+    if (off && off.typeId === "minecraft:totem_of_undying") return true;
+  } catch (e) {}
+  return false;
+}
+
+function getItemUnbreakingLevel(item) {
+  if (!item) return 0;
+  try {
+    const ench = item.getComponent("minecraft:enchantable");
+    const list = ench?.getEnchantments?.() || [];
+    for (const e of list) {
+      const id = String(e?.type?.id || e?.type || "").replace(/^minecraft:/, "");
+      if (id === "unbreaking") return Math.max(0, Math.floor(Number(e.level) || 0));
+    }
+  } catch (e) {}
+  return 0;
+}
+
+function damageEquippedArmorPieces(player, rawWearPoints) {
+  if (!isValidPlayer(player) || rawWearPoints <= 0) return;
+  try {
+    if (player.getGameMode() === GameMode.Creative || player.getGameMode() === GameMode.Spectator) return;
+    const eq = player.getComponent("minecraft:equippable");
+    if (!eq) return;
+    for (const slot of ARMOR_SLOTS) {
+      const piece = eq.getEquipment(slot);
+      if (!piece) continue;
+      const dur = piece.getComponent("minecraft:durability");
+      if (!dur || !Number.isFinite(dur.maxDurability) || dur.maxDurability <= 0) continue;
+      const unb = getItemUnbreakingLevel(piece);
+      const pts = computeArmorWearPoints(rawWearPoints, unb);
+      if (pts <= 0) continue;
+      const { nextDamage, broken } = computeNextArmorDamage(dur.damage, dur.maxDurability, pts);
+      if (broken) {
+        eq.setEquipment(slot, undefined);
+      } else {
+        dur.damage = nextDamage;
+        eq.setEquipment(slot, piece);
+      }
+    }
+  } catch (e) {}
+}
+
+function recordArenaAttacker(victim, attacker) {
+  if (!isValidPlayer(victim) || !isValidPlayer(attacker) || victim.id === attacker.id) return;
+  if (arenaRuntime.status === ARENA_STATUS.ACTIVE && isArenaParticipant(victim) && isArenaParticipant(attacker)) {
+    arenaRuntime.lastAttacker.set(victim.id, {
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      at: Date.now(),
+    });
+  }
+}
+
+/**
+ * Aplica impacto directo letal + penetración anti-i-frame + candado Tótem + desgaste de armadura.
+ */
+function applyLethalDirectHit(target, baseDamage, cause, opts = {}) {
+  if (!isValidEntity(target)) return;
+  const attacker = isValidPlayer(opts.attacker) ? opts.attacker : undefined;
+  const inActiveArena = Boolean(opts.inActiveArena);
+  if (target.typeId !== "minecraft:player") {
+    try {
+      const modeSpec = getLethalityModeSpec(getLethalityMode());
+      const dmg = Math.max(1, Math.round(Number(baseDamage || 0) * modeSpec.multiplier));
+      if (dmg > 0) target.applyDamage(dmg, { cause, damagingEntity: attacker });
+    } catch (e) {}
+    return;
+  }
+
+  const breakdown = computeLethalDamageBreakdown({
+    baseDamage,
+    radius: opts.radius ?? 2.2,
+    distance: 0,
+    damageRadius: opts.damageRadius ?? 3.5,
+    lethalityTier: opts.lethalityTier,
+    itemId: opts.itemId,
+    lethalityMode: getLethalityMode(),
+    rpgBlastResist: getRpgBlastResistance(target),
+    statusEffect: opts.statusEffect,
+  });
+  recordArenaAttacker(target, attacker);
+  if (breakdown.absorbedSignificant) {
+    showBlockedActionBar(target, "§d✦ Blindaje Anti-Pólvora absorbió parte del impacto");
+  }
+  try {
+    if (breakdown.explosiveDamage > 0) {
+      globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+      target.applyDamage(breakdown.explosiveDamage, { cause, damagingEntity: attacker });
+    }
+    if (breakdown.armorWearPoints > 0) {
+      damageEquippedArmorPieces(target, breakdown.armorWearPoints);
+    }
+    if (breakdown.statusEffect && breakdown.statusDurationTicks > 0) {
+      target.addEffect(breakdown.statusEffect, breakdown.statusDurationTicks, { amplifier: 0, showParticles: true });
+    }
+  } catch (e) {}
+
+  if (breakdown.penetratingDamage > 0) {
+    const targetId = target.id;
+    const penDmg = breakdown.penetratingDamage;
+    system.runTimeout(() => {
+      if (!isValidPlayer(target)) return;
+      if (inActiveArena && !arenaRuntime.alive.has(targetId)) return;
+      try {
+        const hpComp = target.getComponent("minecraft:health");
+        const liveHp = Number(hpComp?.currentValue ?? 0);
+        if (liveHp <= 0) return;
+        const plan = planPenetratingDamageWithTotem(liveHp, penDmg, hasTotemInHands(target));
+        const liveAttacker = isValidPlayer(attacker) ? attacker : undefined;
+        if (plan.overrideDamage > 0) {
+          target.applyDamage(plan.overrideDamage, {
+            cause: EntityDamageCause.override ?? EntityDamageCause.magic,
+            damagingEntity: liveAttacker,
+          });
+        }
+        if (plan.followUpExplosionDamage > 0) {
+          system.runTimeout(() => {
+            if (!isValidPlayer(target)) return;
+            if (inActiveArena && !arenaRuntime.alive.has(targetId)) return;
+            try {
+              const hpAfter = Number(target.getComponent("minecraft:health")?.currentValue ?? 0);
+              if (hpAfter <= 0) return;
+              globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+              target.applyDamage(plan.followUpExplosionDamage, {
+                cause: EntityDamageCause.entityExplosion,
+                damagingEntity: isValidPlayer(attacker) ? attacker : undefined,
+              });
+            } catch (e) {}
+          }, 1);
+        }
+      } catch (e) {}
+    }, 1);
+  }
+}
+
 // === GUARDIA CENTRAL ANTI-TROLL PARA EFECTOS EXÓTICOS Y CANDADO DE RAYOS ===
 
 function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
@@ -1040,16 +1391,23 @@ function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
   const radius = Math.max(0, Number(opts.radius ?? 0));
   const kind = opts.kind ?? "entity"; // "entity" | "terrain" | "lightning"
 
-  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, radius);
-  if (zoneCheck.blocked) {
-    return { allowed: false, reason: zoneCheck.reason };
+  const arenaEval = evaluateArenaExplosion(dim.id, pos, radius);
+  if (arenaEval.inArenaBox && arenaEval.neutralized) {
+    return { allowed: false, reason: arenaEval.reason };
   }
+  const inActiveArena = Boolean(arenaEval.inActiveArena && arenaEval.allowed);
 
-  if ((kind === "terrain" || kind === "lightning") && !isBlockBreakEnabled()) {
-    return { allowed: false, reason: "block_break_off" };
-  }
-  if (kind === "lightning" && !isPlayerDamageEnabled()) {
-    return { allowed: false, reason: "player_damage_off" };
+  if (!inActiveArena) {
+    const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, radius);
+    if (zoneCheck.blocked) {
+      return { allowed: false, reason: zoneCheck.reason };
+    }
+    if ((kind === "terrain" || kind === "lightning") && !isBlockBreakEnabled()) {
+      return { allowed: false, reason: "block_break_off" };
+    }
+    if (kind === "lightning" && !isPlayerDamageEnabled()) {
+      return { allowed: false, reason: "player_damage_off" };
+    }
   }
 
   if (target) {
@@ -1060,6 +1418,31 @@ function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
     if (isTamedPet(target)) {
       return { allowed: false, reason: "pet" };
     }
+    if (inActiveArena) {
+      if (!isPointInArenaCube(target.dimension.id, target.location, 0)) {
+        return { allowed: false, reason: "outside_arena" };
+      }
+      if (target.typeId === "minecraft:player") {
+        try {
+          const gm = target.getGameMode();
+          if (gm === GameMode.Creative || gm === GameMode.Spectator) {
+            return { allowed: false, reason: "gamemode" };
+          }
+        } catch (e) {
+          return { allowed: false, reason: "gamemode" };
+        }
+        if (!isArenaParticipant(target)) {
+          return { allowed: false, reason: "non_participant" };
+        }
+        if (opts.excludeActor && actor && target.id === actor.id) {
+          return { allowed: false, reason: "self" };
+        }
+      } else if (target.typeId === "minecraft:item" && !opts.allowItems) {
+        return { allowed: false, reason: "item" };
+      }
+      return { allowed: true, reason: "arena_interior", inActiveArena: true };
+    }
+
     const targetZone = isAreaBlockedByZoneOrSpawn(target.dimension.id, target.location, 0);
     if (targetZone.blocked) {
       return { allowed: false, reason: targetZone.reason };
@@ -1088,27 +1471,29 @@ function canApplyExoticEffect(dim, pos, actor, target = null, opts = {}) {
     } else if (target.typeId === "minecraft:item" && !opts.allowItems) {
       return { allowed: false, reason: "item" };
     }
-  } else if (kind === "entity" && !isPlayerDamageEnabled() && !isBlockBreakEnabled()) {
+  } else if (!inActiveArena && kind === "entity" && !isPlayerDamageEnabled() && !isBlockBreakEnabled()) {
     return { allowed: false, reason: "toggles_off" };
   }
 
-  return { allowed: true, reason: "wilderness" };
+  return { allowed: true, reason: inActiveArena ? "arena_interior" : "wilderness", inActiveArena };
 }
 
 function spawnProtectedLightningBolt(dim, pos, actor = null) {
   if (!dim || !pos) return false;
+  const arenaEval = evaluateArenaExplosion(dim.id, pos, 2.5);
   const guard = canApplyExoticEffect(dim, pos, actor, null, { radius: 2.5, kind: "lightning" });
-  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, 2.5);
-  const togglesOk = isBlockBreakEnabled() && isPlayerDamageEnabled();
+  const inActiveArena = Boolean(arenaEval.inActiveArena && arenaEval.allowed && !arenaEval.wasClipped);
+  const zoneCheck = inActiveArena ? { blocked: false } : isAreaBlockedByZoneOrSpawn(dim.id, pos, 2.5);
+  const togglesOk = inActiveArena ? true : (isBlockBreakEnabled() && isPlayerDamageEnabled());
 
   for (let i = 0; i < 3; i++) {
     spawnCombatParticle(dim, "fcx:pc_tesla_arc", { x: pos.x, y: pos.y + 0.5 + i * 1.4, z: pos.z }, [0.42, 0.96, 1.0]);
   }
   playCombatSound(dim, "fcx.pc.tesla_zap", pos, { volume: 1.0, pitch: 0.94 + Math.random() * 0.14, maxDistance: 92 });
 
-  if (!guard.allowed || zoneCheck.blocked || !togglesOk) {
-    if (zoneCheck.blocked && isValidPlayer(actor)) {
-      showBlockedActionBar(actor, "§cZona protegida: rayo neutralizado");
+  if (!guard.allowed || zoneCheck.blocked || !togglesOk || (arenaEval.inArenaBox && (arenaEval.neutralized || arenaEval.wasClipped))) {
+    if ((zoneCheck.blocked || arenaEval.inArenaBox) && isValidPlayer(actor)) {
+      showBlockedActionBar(actor, arenaEval.inArenaBox ? "§eBorde de Arena: rayo neutralizado" : "§cZona protegida: rayo neutralizado");
     }
     return false;
   }
@@ -1132,6 +1517,9 @@ try {
         const victim = event.hurtEntity || event.entity;
         if (!victim) return;
 
+        if (globalThis.__pyro_applying_damage_tick__ === tick) {
+          return;
+        }
         if (suppressAllExplosionDamageTick === tick) {
           event.cancel = true;
           return;
@@ -1173,8 +1561,8 @@ function isSoftBreakableBlock(typeId) {
   return SOFT_BREAK_SUFFIXES.some((s) => id.endsWith(s));
 }
 
-function igniteNapalmBlocks(dim, pos, maxFires = 8, radius = 3.5) {
-  if (!dim || !pos || !isBlockBreakEnabled()) return;
+function igniteNapalmBlocks(dim, pos, maxFires = 8, radius = 3.5, inActiveArena = false) {
+  if (!dim || !pos || (!inActiveArena && !isBlockBreakEnabled())) return;
   let placed = 0;
   for (let attempt = 0; attempt < 28 && placed < maxFires; attempt++) {
     const ang = Math.random() * Math.PI * 2;
@@ -1185,7 +1573,12 @@ function igniteNapalmBlocks(dim, pos, maxFires = 8, radius = 3.5) {
     for (let dy = 1; dy >= -2; dy--) {
       const by = baseY + dy;
       const checkPos = { x: bx, y: by, z: bz };
-      if (isAreaBlockedByZoneOrSpawn(dim.id, checkPos, 0).blocked) break;
+      const arenaChk = evaluateArenaExplosion(dim.id, checkPos, 0.5);
+      if (arenaChk.inArenaBox) {
+        if (!arenaChk.inActiveArena || !arenaChk.allowed) break;
+      } else if (isAreaBlockedByZoneOrSpawn(dim.id, checkPos, 0).blocked) {
+        break;
+      }
       try {
         const blk = dim.getBlock(checkPos);
         const below = dim.getBlock({ x: bx, y: by - 1, z: bz });
@@ -1196,6 +1589,178 @@ function igniteNapalmBlocks(dim, pos, maxFires = 8, radius = 3.5) {
         }
       } catch (e) {}
     }
+  }
+}
+
+/**
+ * Motor central de daño letal ("Modo Terror"):
+ * - Aplica multiplicador de letalidad y 4 tiers de penetración anti-armadura.
+ * - Desfase de 1 tick para onda penetrante anti-i-frames con candado de Tótem de Inmortalidad.
+ * - Desgaste real de armadura y efectos breves en Tier 3.
+ * - Respeto y retroalimentación de Blindaje Anti-Pólvora (fcx_rpg_blast_resist).
+ */
+function applyLethalBlastDamage(dim, pos, radius, baseDamage, opts = {}) {
+  const dmgRadius = Math.max(radius * 1.35, Number(opts.damageRadius ?? (radius + 1.2)));
+  const allowBlockBreak = Boolean(opts.allowBlockBreak);
+  const allowPlayerDamage = Boolean(opts.allowPlayerDamage);
+  const inActiveArena = Boolean(opts.inActiveArena);
+  const knockback = Number(opts.knockback ?? 1.15);
+  const knockbackY = Number(opts.knockbackY ?? 0.48);
+  const fireDuration = Number(opts.fireDuration ?? 0);
+  const attacker = isValidPlayer(opts.attacker) ? opts.attacker : undefined;
+  const lethalityMode = getLethalityMode();
+
+  try {
+    const targets = dim.getEntities({
+      location: pos,
+      maxDistance: dmgRadius,
+      excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "fcx:survival_prop"],
+    });
+    for (const target of targets) {
+      if (!isValidEntity(target) || target.typeId === "fcx:survival_prop") continue;
+      if (isTamedPet(target)) continue;
+      const dist = Math.hypot(
+        target.location.x - pos.x,
+        target.location.y - pos.y,
+        target.location.z - pos.z
+      );
+      if (dist > dmgRadius) continue;
+
+      if (inActiveArena && !isPointInArenaCube(target.dimension.id, target.location, 0)) {
+        continue;
+      }
+
+      const breakdown = computeLethalDamageBreakdown({
+        baseDamage,
+        radius,
+        distance: dist,
+        damageRadius: dmgRadius,
+        lethalityTier: opts.lethalityTier,
+        itemId: opts.itemId,
+        lethalityMode,
+        rpgBlastResist: target.typeId === "minecraft:player" ? getRpgBlastResistance(target) : 0,
+        statusEffect: opts.statusEffect,
+      });
+
+      if (target.typeId === "minecraft:player") {
+        const isSelfRocketJump = Boolean(opts.allowSelfRocketJump && attacker && target.id === attacker.id);
+        if (isSelfRocketJump) {
+          try {
+            const gm = target.getGameMode();
+            if (gm !== GameMode.Spectator) {
+              applySafeKnockback(target, pos, knockback * 0.95, knockbackY * 1.05, { ignoreRpgResist: true });
+            }
+          } catch (e) {}
+          continue;
+        }
+        if (!allowPlayerDamage || isPlayerProtectedFromPvp(target, attacker, { inActiveArena })) continue;
+        if (inActiveArena && !isArenaParticipant(target)) continue;
+        if (!inActiveArena && opts.respectClan && attacker && areSameClan(attacker, target)) continue;
+
+        recordArenaAttacker(target, attacker);
+        if (breakdown.absorbedSignificant) {
+          showBlockedActionBar(target, "§d✦ Blindaje Anti-Pólvora absorbió parte del impacto");
+        }
+
+        try {
+          if (breakdown.explosiveDamage > 0) {
+            globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+            target.applyDamage(breakdown.explosiveDamage, {
+              cause: EntityDamageCause.entityExplosion,
+              damagingEntity: attacker,
+            });
+          }
+          if (breakdown.armorWearPoints > 0) {
+            damageEquippedArmorPieces(target, breakdown.armorWearPoints);
+          }
+          if (knockback > 0 || knockbackY > 0) {
+            applySafeKnockback(target, pos, knockback * breakdown.falloff, knockbackY * (0.65 + 0.35 * breakdown.falloff));
+          }
+          if (fireDuration > 0) target.setOnFire(fireDuration, true);
+          if (opts.blindnessTicks > 0) {
+            target.addEffect("blindness", opts.blindnessTicks, { amplifier: 0, showParticles: true });
+          }
+          if (opts.nauseaTicks > 0) {
+            target.addEffect("nausea", opts.nauseaTicks, { amplifier: 0, showParticles: true });
+          }
+          if (opts.slownessTicks > 0) {
+            target.addEffect("slowness", opts.slownessTicks, { amplifier: opts.slownessAmp ?? 0, showParticles: true });
+          }
+          if (breakdown.statusEffect && breakdown.statusDurationTicks > 0) {
+            target.addEffect(breakdown.statusEffect, breakdown.statusDurationTicks, { amplifier: 0, showParticles: true });
+          }
+        } catch (e) {}
+
+        // Onda penetrante con desfase de 1 tick (evita i-frames) y candado estricto de Tótem
+        if (breakdown.penetratingDamage > 0) {
+          const targetId = target.id;
+          const penDmg = breakdown.penetratingDamage;
+          system.runTimeout(() => {
+            if (!isValidPlayer(target)) return;
+            if (inActiveArena && !arenaRuntime.alive.has(targetId)) return;
+            try {
+              const hpComp = target.getComponent("minecraft:health");
+              const liveHp = Number(hpComp?.currentValue ?? 0);
+              if (liveHp <= 0) return;
+              const plan = planPenetratingDamageWithTotem(liveHp, penDmg, hasTotemInHands(target));
+              const liveAttacker = isValidPlayer(attacker) ? attacker : undefined;
+              if (plan.overrideDamage > 0) {
+                target.applyDamage(plan.overrideDamage, {
+                  cause: EntityDamageCause.override ?? EntityDamageCause.magic,
+                  damagingEntity: liveAttacker,
+                });
+              }
+              if (plan.followUpExplosionDamage > 0) {
+                system.runTimeout(() => {
+                  if (!isValidPlayer(target)) return;
+                  if (inActiveArena && !arenaRuntime.alive.has(targetId)) return;
+                  try {
+                    const hpAfter = Number(target.getComponent("minecraft:health")?.currentValue ?? 0);
+                    if (hpAfter <= 0) return;
+                    globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+                    target.applyDamage(plan.followUpExplosionDamage, {
+                      cause: EntityDamageCause.entityExplosion,
+                      damagingEntity: isValidPlayer(attacker) ? attacker : undefined,
+                    });
+                  } catch (e) {}
+                }, 1);
+              }
+            } catch (e) {}
+          }, 1);
+        }
+      } else {
+        // Mobs / criaturas no domesticadas
+        try {
+          const mobBonusPen = breakdown.tier >= 2 ? Math.round(breakdown.penetratingDamage * 0.5) : 0;
+          const mobTotal = breakdown.explosiveDamage + mobBonusPen;
+          if ((!allowBlockBreak || opts.skipBlockExplosion || opts.forceMobDamage || breakdown.tier >= 2) && mobTotal > 0) {
+            globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+            target.applyDamage(mobTotal, {
+              cause: EntityDamageCause.entityExplosion,
+              damagingEntity: attacker,
+            });
+          }
+          if (knockback > 0 || knockbackY > 0) {
+            applySafeKnockback(target, pos, knockback * breakdown.falloff, knockbackY * 0.8);
+          }
+          if (fireDuration > 0) target.setOnFire(fireDuration, true);
+          if (opts.blindnessTicks > 0) {
+            target.addEffect("blindness", opts.blindnessTicks, { amplifier: 0, showParticles: true });
+          }
+          if (opts.nauseaTicks > 0) {
+            target.addEffect("nausea", opts.nauseaTicks, { amplifier: 0, showParticles: true });
+          }
+          if (opts.slownessTicks > 0) {
+            target.addEffect("slowness", opts.slownessTicks, { amplifier: opts.slownessAmp ?? 0, showParticles: true });
+          }
+          if (breakdown.statusEffect && breakdown.statusDurationTicks > 0) {
+            target.addEffect(breakdown.statusEffect, breakdown.statusDurationTicks, { amplifier: 0, showParticles: true });
+          }
+        } catch (e) {}
+      }
+    }
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "explosionTargets", category: "runtime" });
   }
 }
 
@@ -1270,29 +1835,55 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
   }
   playCombatSound(dim, soundId, pos, { volume: opts.soundVolume ?? 1.0, pitch: soundPitch, maxDistance: 92 });
 
-  // Verificar Spawn / Claims protegidos
-  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, radius);
-  if (zoneCheck.blocked) {
-    // Explosión solo cosmética: breaksBlocks: false, causesFire: false, 0 daño
+  // Verificar Excepción controlada de Arena PvP (ACTIVE) o Spawn / Claims protegidos
+  const arenaPolicy = evaluateArenaExplosion(dim.id, pos, radius);
+  if (arenaPolicy.inArenaBox && arenaPolicy.neutralized) {
     suppressAllExplosionDamageTick = system.currentTick;
     try {
-      dim.createExplosion(pos, Math.min(1.5, radius * 0.5), {
+      dim.createExplosion(pos, Math.min(1.2, radius * 0.4), {
         breaksBlocks: false,
         causesFire: false,
         allowUnderwater: false,
       });
     } catch (e) {}
-    if (attacker) showBlockedActionBar(attacker, "§cZona protegida: explosión neutralizada");
-    return { protected: true, destroyed: false, reason: zoneCheck.reason };
+    if (attacker) {
+      showBlockedActionBar(
+        attacker,
+        arenaPolicy.reason === "arena_border" || arenaPolicy.reason === "arena_exterior_bleed"
+          ? "§eBorde de Arena: explosión neutralizada"
+          : "§cArena inactiva: explosión neutralizada"
+      );
+    }
+    return { protected: true, destroyed: false, reason: arenaPolicy.reason };
   }
 
-  const allowBlockBreak = isBlockBreakEnabled();
-  const allowPlayerDamage = isPlayerDamageEnabled();
+  const inActiveArena = Boolean(arenaPolicy.inActiveArena && arenaPolicy.allowed);
+  const effRadius = inActiveArena ? arenaPolicy.clippedRadius : radius;
+
+  if (!inActiveArena) {
+    const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, pos, radius);
+    if (zoneCheck.blocked) {
+      // Explosión solo cosmética: breaksBlocks: false, causesFire: false, 0 daño
+      suppressAllExplosionDamageTick = system.currentTick;
+      try {
+        dim.createExplosion(pos, Math.min(1.5, radius * 0.5), {
+          breaksBlocks: false,
+          causesFire: false,
+          allowUnderwater: false,
+        });
+      } catch (e) {}
+      if (attacker) showBlockedActionBar(attacker, "§cZona protegida: explosión neutralizada");
+      return { protected: true, destroyed: false, reason: zoneCheck.reason };
+    }
+  }
+
+  const allowBlockBreak = inActiveArena ? true : isBlockBreakEnabled();
+  const allowPlayerDamage = inActiveArena ? true : isPlayerDamageEnabled();
 
   if (allowBlockBreak && !opts.skipBlockExplosion) {
     controlledExplosionCtx = { tick: system.currentTick, attackerId: attacker?.id || null };
     try {
-      dim.createExplosion(pos, radius, {
+      dim.createExplosion(pos, effRadius, {
         breaksBlocks: true,
         causesFire,
         allowUnderwater,
@@ -1300,15 +1891,18 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
       });
     } catch (e) {
       ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "createExplosion", category: "runtime" });
+    } finally {
+      controlledExplosionCtx = null;
     }
     if (opts.igniteBlocksCount > 0) {
-      igniteNapalmBlocks(dim, pos, opts.igniteBlocksCount, opts.igniteRadius ?? 3.5);
+      const ignRadius = inActiveArena ? Math.min(opts.igniteRadius ?? 3.5, effRadius) : (opts.igniteRadius ?? 3.5);
+      igniteNapalmBlocks(dim, pos, opts.igniteBlocksCount, ignRadius, inActiveArena);
     }
   } else {
     // Toggle admin Destrucción de Bloques = OFF o explosión táctica sin romper bloques: daño controlado aparte
     suppressAllExplosionDamageTick = system.currentTick;
     try {
-      dim.createExplosion(pos, Math.min(1.5, radius * 0.5), {
+      dim.createExplosion(pos, Math.min(1.5, effRadius * 0.5), {
         breaksBlocks: false,
         causesFire: false,
         allowUnderwater: false,
@@ -1316,98 +1910,24 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
     } catch (e) {}
   }
 
-  // Aplicar daño real determinístico, knockback y efectos dentro del radio
-  const dmgRadius = Math.max(radius * 1.35, Number(opts.damageRadius ?? (radius + 1.2)));
-  try {
-    const targets = dim.getEntities({
-      location: pos,
-      maxDistance: dmgRadius,
-      excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID, "fcx:survival_prop"],
-    });
-    for (const target of targets) {
-      if (!isValidEntity(target) || target.typeId === "fcx:survival_prop") continue;
-      if (isTamedPet(target)) continue;
-      const dist = Math.hypot(
-        target.location.x - pos.x,
-        target.location.y - pos.y,
-        target.location.z - pos.z
-      );
-      if (dist > dmgRadius) continue;
-
-      const falloff = Math.max(0.25, 1.0 - dist / (dmgRadius + 0.5));
-      const finalDmg = damage > 0 ? Math.max(1, Math.round(damage * falloff)) : 0;
-
-      if (target.typeId === "minecraft:player") {
-        const isSelfRocketJump = Boolean(opts.allowSelfRocketJump && attacker && target.id === attacker.id);
-        if (isSelfRocketJump) {
-          try {
-            const gm = target.getGameMode();
-            if (gm !== GameMode.Spectator) {
-              applySafeKnockback(target, pos, knockback * 0.95, knockbackY * 1.05, { ignoreRpgResist: true });
-            }
-          } catch (e) {}
-          continue;
-        }
-        if (!allowPlayerDamage || isPlayerProtectedFromPvp(target, attacker)) continue;
-        if (opts.respectClan && attacker && areSameClan(attacker, target)) continue;
-        try {
-          const mitigatedDmg = applyRpgBlastResistDamage(finalDmg, target);
-          if (mitigatedDmg > 0) {
-            globalThis.__pyro_applying_damage_tick__ = system.currentTick;
-            target.applyDamage(mitigatedDmg, {
-              cause: EntityDamageCause.entityExplosion,
-              damagingEntity: attacker,
-            });
-          }
-          if (knockback > 0 || knockbackY > 0) {
-            applySafeKnockback(target, pos, knockback * falloff, knockbackY * (0.65 + 0.35 * falloff));
-          }
-          if (fireDuration > 0) target.setOnFire(fireDuration, true);
-          if (opts.blindnessTicks > 0) {
-            target.addEffect("blindness", opts.blindnessTicks, { amplifier: 0, showParticles: true });
-          }
-          if (opts.nauseaTicks > 0) {
-            target.addEffect("nausea", opts.nauseaTicks, { amplifier: 0, showParticles: true });
-          }
-          if (opts.slownessTicks > 0) {
-            target.addEffect("slowness", opts.slownessTicks, { amplifier: opts.slownessAmp ?? 0, showParticles: true });
-          }
-        } catch (e) {}
-      } else {
-        // Mobs / criaturas no domesticadas
-        try {
-          if ((!allowBlockBreak || opts.skipBlockExplosion || opts.forceMobDamage) && finalDmg > 0) {
-            target.applyDamage(finalDmg, {
-              cause: EntityDamageCause.entityExplosion,
-              damagingEntity: attacker,
-            });
-          }
-          if (knockback > 0 || knockbackY > 0) {
-            applySafeKnockback(target, pos, knockback * falloff, knockbackY * 0.8);
-          }
-          if (fireDuration > 0) target.setOnFire(fireDuration, true);
-          if (opts.blindnessTicks > 0) {
-            target.addEffect("blindness", opts.blindnessTicks, { amplifier: 0, showParticles: true });
-          }
-          if (opts.nauseaTicks > 0) {
-            target.addEffect("nausea", opts.nauseaTicks, { amplifier: 0, showParticles: true });
-          }
-          if (opts.slownessTicks > 0) {
-            target.addEffect("slowness", opts.slownessTicks, { amplifier: opts.slownessAmp ?? 0, showParticles: true });
-          }
-        } catch (e) {}
-      }
-    }
-  } catch (e) {
-    ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "explosionTargets", category: "runtime" });
-  }
+  // Aplicar daño real determinístico ("Modo Terror"), knockback y efectos dentro del radio
+  applyLethalBlastDamage(dim, pos, effRadius, damage, {
+    ...opts,
+    fireDuration,
+    knockback,
+    knockbackY,
+    attacker,
+    allowBlockBreak,
+    allowPlayerDamage,
+    inActiveArena,
+  });
 
   // Reacción química de nubes tóxicas activas al recibir explosión/fuego cercano (< 6m)
   if (!opts.skipToxicChain && activeToxicClouds.size > 0) {
     igniteToxicCloudsNear(dim, pos, 6.0, attacker);
   }
 
-  return { protected: false, destroyed: allowBlockBreak && !opts.skipBlockExplosion, allowBlockBreak };
+  return { protected: false, destroyed: allowBlockBreak && !opts.skipBlockExplosion, allowBlockBreak, inActiveArena };
 }
 
 // === INVENTARIO ATÓMICO CON ROLLBACK Y COOLDOWN ===
@@ -1656,6 +2176,8 @@ function launchCaraDiablo(player) {
       safeDestructiveExplosion(dim, pos, {
         radius: 3.5,
         damage: 14,
+        lethalityTier: 1,
+        itemId: ITEM_CARA_DIABLO,
         causesFire: false,
         knockback: 1.45,
         knockbackY: 0.62,
@@ -1914,10 +2436,17 @@ function fireBazucaCohete(player) {
     player.onScreenDisplay.setActionBar("§eDemasiados proyectiles activos en el mundo.");
     return false;
   }
-  // Munición en survival: 2 pólvoras + 1 papel o 1 firework_rocket
+  // Munición en survival: gratuita si usa la Bazuca del Kit dentro de la Arena ACTIVE
   let ammoTx = { ok: true, rollback: () => {} };
   let usedGunpowder = false;
-  if (player.getGameMode() !== GameMode.Creative) {
+  let arenaKitFreeShot = false;
+  try {
+    const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
+    if (held && held.typeId === ITEM_BAZUCA_COHETE && isArenaKitItem(held) && isArenaParticipant(player)) {
+      arenaKitFreeShot = true;
+    }
+  } catch (e) {}
+  if (!arenaKitFreeShot && player.getGameMode() !== GameMode.Creative) {
     ammoTx = consumeInventoryReagents(player, [
       { typeId: "minecraft:gunpowder", amount: 2 },
       { typeId: "minecraft:paper", amount: 1 },
@@ -2052,18 +2581,25 @@ function fireTrabucoChispas(player) {
           excludeTypes: ["minecraft:item", "minecraft:xp_orb", PROP_ENTITY_ID],
         });
         let stopped = false;
+        const pArenaEval = evaluateArenaExplosion(dim.id, pPos, 0.5);
+        const pelletInArena = Boolean(pArenaEval.inActiveArena && pArenaEval.allowed);
         for (const t of near) {
           if (!isValidEntity(t) || t.id === player.id || hitEntities.has(t.id) || isTamedPet(t)) continue;
           hitEntities.add(t.id);
           if (t.typeId === "minecraft:player") {
-            if (!allowPvp || isPlayerProtectedFromPvp(t, player)) {
+            if ((!pelletInArena && !allowPvp) || isPlayerProtectedFromPvp(t, player, { inActiveArena: pelletInArena })) {
               showBlockedActionBar(player, "§cZona protegida: explosión neutralizada");
               stopped = true;
               break;
             }
           }
           try {
-            t.applyDamage(4, { cause: EntityDamageCause.entityExplosion, damagingEntity: player });
+            applyLethalDirectHit(t, 4, EntityDamageCause.entityExplosion, {
+              attacker: player,
+              lethalityTier: 1,
+              itemId: ITEM_TRABUCO_CHISPAS,
+              inActiveArena: pelletInArena,
+            });
             t.setOnFire(3, true);
             applySafeKnockback(t, origin, 0.72, 0.25);
           } catch (e) {}
@@ -2077,9 +2613,12 @@ function fireTrabucoChispas(player) {
       try {
         const blk = dim.getBlock({ x: Math.floor(pPos.x), y: Math.floor(pPos.y), z: Math.floor(pPos.z) });
         if (blk && !blk.isAir && !blk.isLiquid) {
-          if (allowBlocks && isSoftBreakableBlock(blk.typeId)) {
-            const zc = isAreaBlockedByZoneOrSpawn(dim.id, pPos, 0);
-            if (!zc.blocked) {
+          const blkArena = evaluateArenaExplosion(dim.id, pPos, 0.5);
+          const canBreakPellet = blkArena.inArenaBox
+            ? (blkArena.inActiveArena && blkArena.allowed)
+            : (allowBlocks && !isAreaBlockedByZoneOrSpawn(dim.id, pPos, 0).blocked);
+          if ((blkArena.inActiveArena || allowBlocks) && isSoftBreakableBlock(blk.typeId)) {
+            if (canBreakPellet) {
               blk.setType("minecraft:air");
               spawnCombatParticle(dim, "fcx:pc_thick_smoke", pPos, [0.45, 0.45, 0.45]);
             } else {
@@ -2470,6 +3009,9 @@ function spawnArtilleryShell(dim, startPos, targetPos, attacker, radius = 2.8, d
       safeDestructiveExplosion(dim, cur, {
         radius,
         damage,
+        lethalityTier: extraOpts.lethalityTier,
+        itemId: extraOpts.itemId,
+        statusEffect: extraOpts.statusEffect,
         causesFire,
         fireDuration: causesFire ? 4 : 0,
         knockback: extraOpts.knockback ?? 1.15,
@@ -2620,7 +3162,7 @@ function launchBateriaCaos(player) {
         playCombatSound(dim, "fcx.pc.rocket_whoosh", base, { volume: 0.9, pitch: 0.95 + Math.random() * 0.25 });
       }
       spawnCombatParticle(dim, "fcx:pc_blast_flash", { x: base.x, y: base.y + 1.0, z: base.z }, [1.0, 0.45, 0.10]);
-      spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.05, z: base.z }, targetPos, player, 2.2, 9, false, true);
+      spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.05, z: base.z }, targetPos, player, 2.2, 9, false, true, { lethalityTier: 2 });
     }
 
     // Fase 3: Remate con 1 Mega-Bomba Termobárica a 10 bloques
@@ -2637,7 +3179,10 @@ function launchBateriaCaos(player) {
         if (top) megaTarget.y = top.y + 1.0;
       } catch (e) {}
       playCombatSound(dim, "fcx.pc.rocket_whoosh", base, { volume: 1.0, pitch: 0.72 });
-      spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.1, z: base.z }, megaTarget, player, 5.5, 20, true, true);
+      spawnArtilleryShell(dim, { x: base.x, y: base.y + 1.1, z: base.z }, megaTarget, player, 5.5, 20, true, true, {
+        lethalityTier: 4,
+        itemId: ITEM_BATERIA_CAOS,
+      });
     }
 
     if (megaFired && ticks >= 690) {
@@ -2668,7 +3213,7 @@ function isFlashbangBreakableGlass(typeId) {
 }
 
 function shatterGlassInRadius(dim, center, radius = 3.0) {
-  if (!dim || !center || !isBlockBreakEnabled()) return;
+  if (!dim || !center || (!isBlockBreakEnabled() && !evaluateArenaExplosion(dim.id, center, radius).inActiveArena)) return;
   const r = Math.ceil(radius);
   const cx = Math.floor(center.x);
   const cy = Math.floor(center.y);
@@ -2678,7 +3223,7 @@ function shatterGlassInRadius(dim, center, radius = 3.0) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.hypot(dx, dy, dz) > radius) continue;
         const bPos = { x: cx + dx, y: cy + dy, z: cz + dz };
-        if (isAreaBlockedByZoneOrSpawn(dim.id, bPos, 0).blocked) continue;
+        if (isAreaBlockedRespectingArena(dim.id, bPos, 0).blocked) continue;
         try {
           const blk = dim.getBlock(bPos);
           if (blk && isFlashbangBreakableGlass(blk.typeId)) {
@@ -2692,7 +3237,7 @@ function shatterGlassInRadius(dim, center, radius = 3.0) {
 }
 
 function freezeWaterAndLaySnow(dim, center, radius = 3.5) {
-  if (!dim || !center || !isBlockBreakEnabled()) return;
+  if (!dim || !center || (!isBlockBreakEnabled() && !evaluateArenaExplosion(dim.id, center, radius).inActiveArena)) return;
   const r = Math.ceil(radius);
   const cx = Math.floor(center.x);
   const cy = Math.floor(center.y);
@@ -2702,7 +3247,7 @@ function freezeWaterAndLaySnow(dim, center, radius = 3.5) {
       if (Math.hypot(dx, dz) > radius) continue;
       for (let dy = 2; dy >= -2; dy--) {
         const bPos = { x: cx + dx, y: cy + dy, z: cz + dz };
-        if (isAreaBlockedByZoneOrSpawn(dim.id, bPos, 0).blocked) continue;
+        if (isAreaBlockedRespectingArena(dim.id, bPos, 0).blocked) continue;
         try {
           const blk = dim.getBlock(bPos);
           if (!blk) continue;
@@ -3737,6 +4282,8 @@ function launchBateriaApocalipsis(player) {
         knockback: 2.0,
         knockbackY: 0.82,
         sound: "fcx.pc.combat_nuke",
+        lethalityTier: 4,
+        itemId: ITEM_BATERIA_APOCALIPSIS,
       });
     }
 
@@ -3853,6 +4400,9 @@ function launchBombaSingularidad(player) {
       safeDestructiveExplosion(dim, corePos, {
         radius: 4.5,
         damage: 18,
+        lethalityTier: 3,
+        itemId: ITEM_BOMBA_SINGULARIDAD,
+        statusEffect: "wither",
         causesFire: false,
         knockback: 2.25,
         knockbackY: 0.78,
@@ -3976,6 +4526,8 @@ function launchCoheteTormenta(player) {
       safeDestructiveExplosion(dim, strikePos, {
         radius: 2.0,
         damage: 10,
+        lethalityTier: 3,
+        itemId: ITEM_COHETE_TORMENTA,
         causesFire: false,
         knockback: 1.05,
         knockbackY: 0.48,
@@ -4063,6 +4615,8 @@ function launchBombaSismica(player) {
         const res = safeDestructiveExplosion(dim, fPos, {
           radius: 1.8,
           damage: 9,
+          lethalityTier: 2,
+          itemId: ITEM_BOMBA_SISMICA,
           causesFire: false,
           knockback: 1.05,
           knockbackY: 0.86,
@@ -4246,6 +4800,8 @@ function launchTornadoFuego(player) {
       safeDestructiveExplosion(dim, { x: curPos.x, y: curPos.y + 0.5, z: curPos.z }, {
         radius: 1.8,
         damage: 6,
+        lethalityTier: 3,
+        itemId: ITEM_TORNADO_FUEGO,
         causesFire: true,
         fireDuration: 4,
         knockback: 1.0,
@@ -4324,6 +4880,8 @@ function launchRayoOrbital(player) {
       safeDestructiveExplosion(dim, base, {
         radius: 5.2,
         damage: 20,
+        lethalityTier: 4,
+        itemId: ITEM_RAYO_ORBITAL,
         causesFire: true,
         fireDuration: 5,
         knockback: 2.0,
@@ -4345,6 +4903,8 @@ function launchRayoOrbital(player) {
         safeDestructiveExplosion(dim, deepPos, {
           radius: 3.6,
           damage: 12,
+          lethalityTier: 4,
+          itemId: ITEM_RAYO_ORBITAL,
           causesFire: true,
           fireDuration: 4,
           knockback: 1.4,
@@ -4412,7 +4972,7 @@ function launchBombaAntigravedad(player) {
       spawnCombatParticle(dim, "fcx:pc_shockwave_ring", { x: pos.x, y: pos.y + 0.35, z: pos.z }, [0.22, 0.95, 0.72]);
       spawnCombatParticle(dim, "fcx:pc_plasma_orb", { x: pos.x, y: pos.y + 0.8, z: pos.z }, [0.28, 0.98, 0.82]);
 
-      const zoneBlocked = isAreaBlockedByZoneOrSpawn(dim.id, pos, 6.0).blocked;
+      const zoneBlocked = isAreaBlockedRespectingArena(dim.id, pos, 6.0).blocked;
       if (zoneBlocked) {
         showBlockedActionBar(player, "§cZona protegida: explosión neutralizada");
       } else {
@@ -4677,6 +5237,8 @@ function launchEsferaPlasma(player) {
         safeDestructiveExplosion(dim, pos, {
           radius: 2.2,
           damage: 8,
+          lethalityTier: 2,
+          itemId: ITEM_ESFERA_PLASMA,
           causesFire: false,
           knockback: 1.05,
           knockbackY: 0.45,
@@ -4696,6 +5258,8 @@ function launchEsferaPlasma(player) {
         safeDestructiveExplosion(dim, pos, {
           radius: 3.8,
           damage: 15,
+          lethalityTier: 3,
+          itemId: ITEM_ESFERA_PLASMA,
           causesFire: false,
           knockback: 1.65,
           knockbackY: 0.68,
@@ -4720,6 +5284,8 @@ function launchEsferaPlasma(player) {
       safeDestructiveExplosion(dim, pos, {
         radius: 3.8,
         damage: 15,
+        lethalityTier: 3,
+        itemId: ITEM_ESFERA_PLASMA,
         causesFire: false,
         knockback: 1.5,
         knockbackY: 0.62,
@@ -5067,6 +5633,8 @@ function launchBateriaSupernova(player) {
       safeDestructiveExplosion(dim, fPos, {
         radius: 5.5,
         damage: 20,
+        lethalityTier: 4,
+        itemId: ITEM_BATERIA_SUPERNOVA,
         causesFire: true,
         fireDuration: 5,
         knockback: 2.2,
@@ -5350,6 +5918,9 @@ function launchDragonFuego(player) {
         safeDestructiveExplosion(dim, pos, {
           radius: 4.2,
           damage: 18,
+          lethalityTier: 3,
+          itemId: ITEM_DRAGON_FUEGO,
+          statusEffect: "wither",
           causesFire: true,
           fireDuration: 5,
           knockback: 1.85,
@@ -5493,7 +6064,12 @@ function launchPrismaLaser(player) {
         }
         hitCooldown.set(t.id, ticks);
         try {
-          t.applyDamage(5, { cause: EntityDamageCause.fire, damagingEntity: isValidPlayer(player) ? player : undefined });
+          applyLethalDirectHit(t, 5, EntityDamageCause.fire, {
+            attacker: player,
+            lethalityTier: 3,
+            itemId: ITEM_PRISMA_LASER,
+            inActiveArena: Boolean(g.inActiveArena),
+          });
           t.setOnFire(2, true);
           spawnCombatParticle(dim, "fcx:pc_helix_spark", { x: t.location.x, y: t.location.y + 0.7, z: t.location.z }, rgb);
         } catch (e) {}
@@ -5507,6 +6083,8 @@ function launchPrismaLaser(player) {
       safeDestructiveExplosion(dim, corePos, {
         radius: 3.2,
         damage: 12,
+        lethalityTier: 3,
+        itemId: ITEM_PRISMA_LASER,
         causesFire: false,
         knockback: 1.35,
         knockbackY: 0.55,
@@ -5657,6 +6235,9 @@ function detonateToxicCloudReaction(cloud, triggerAttacker) {
   safeDestructiveExplosion(cloud.dim, cloud.center, {
     radius: 4.8,
     damage: 18,
+    lethalityTier: 3,
+    itemId: ITEM_BOMBA_TOXICA,
+    statusEffect: "wither",
     causesFire: true,
     fireDuration: 5,
     knockback: 1.85,
@@ -5929,6 +6510,8 @@ function spawnMeteorDrop(dim, skyOrigin, targetPos, attacker) {
       safeDestructiveExplosion(dim, cur, {
         radius: 3.4,
         damage: 15,
+        lethalityTier: 3,
+        itemId: ITEM_LLUVIA_METEOROS,
         causesFire: true,
         fireDuration: 5,
         knockback: 1.55,
@@ -6275,6 +6858,8 @@ function launchBombaCrono(player) {
       safeDestructiveExplosion(dim, corePos, {
         radius: 3.5,
         damage: 12,
+        lethalityTier: 3,
+        itemId: ITEM_BOMBA_CRONO,
         causesFire: false,
         knockback: 1.75,
         knockbackY: 0.72,
@@ -6677,6 +7262,8 @@ function launchBombaPortal(player) {
       safeDestructiveExplosion(dim, riftCenter, {
         radius: 3.2,
         damage: 12,
+        lethalityTier: 3,
+        itemId: ITEM_BOMBA_PORTAL,
         causesFire: false,
         knockback: 1.6,
         knockbackY: 0.65,
@@ -6893,7 +7480,7 @@ function launchPinataExplosiva(player) {
 
 // 46. Granada Cadena Tesla 3D (variant 39) — cadena saltarina de hasta 5 objetivos (< 7b, 3 ticks entre saltos, dmg=9 + slowness 2.5s + r=1.4 intermedios breaksBlocks=false / r=2.2 final)
 function triggerTeslaChain(dim, originPos, player) {
-  const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, originPos, 2.0);
+  const zoneCheck = isAreaBlockedRespectingArena(dim.id, originPos, 2.0);
   if (zoneCheck.blocked) {
     spawnCombatParticle(dim, "fcx:pc_tesla_arc", originPos, [0.42, 0.96, 1.0]);
     playCombatSound(dim, "fcx.pc.tesla_zap", originPos, { volume: 0.85, pitch: 1.1 });
@@ -6951,7 +7538,12 @@ function triggerTeslaChain(dim, originPos, player) {
 
       playCombatSound(dim, "fcx.pc.tesla_zap", tPos, { volume: 1.0, pitch: 0.95 + hopIdx * 0.12, maxDistance: 84 });
       try {
-        target.applyDamage(9, { cause: EntityDamageCause.lightning ?? EntityDamageCause.magic, damagingEntity: player });
+        applyLethalDirectHit(target, 9, EntityDamageCause.lightning ?? EntityDamageCause.magic, {
+          attacker: player,
+          lethalityTier: 2,
+          itemId: ITEM_CADENA_TESLA,
+          inActiveArena: Boolean(g.inActiveArena),
+        });
         target.addEffect("slowness", 50, { amplifier: 1, showParticles: true }); // 2.5s
       } catch (e) {}
 
@@ -7096,7 +7688,7 @@ function launchDiscoSierra(player) {
 
     // Verificar muro solido no blando
     if (isSolidAt(dim, next)) {
-      const zoneChk = isAreaBlockedByZoneOrSpawn(dim.id, next, 0.5);
+      const zoneChk = isAreaBlockedRespectingArena(dim.id, next, 0.5);
       if (zoneChk.blocked || bounced) {
         if (zoneChk.blocked && isValidPlayer(player)) showBlockedActionBar(player, "§cZona protegida: explosión neutralizada");
         system.clearRun(iv);
@@ -7156,7 +7748,12 @@ function launchDiscoSierra(player) {
         if (!g.allowed) continue;
         recentHitTick.set(h.id, step);
         try {
-          h.applyDamage(10, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+          applyLethalDirectHit(h, 10, EntityDamageCause.entityAttack, {
+            attacker: player,
+            lethalityTier: 2,
+            itemId: ITEM_DISCO_SIERRA,
+            inActiveArena: Boolean(g.inActiveArena),
+          });
           h.setOnFire(4, true);
           applySafeKnockback(h, { x: cur.x - vz, y: cur.y, z: cur.z + vx }, 1.05, 0.35);
           spawnCombatParticle(dim, "fcx:pc_saw_sparks", h.location, [1.0, 0.75, 0.20]);
@@ -7189,7 +7786,7 @@ function launchDiscoSierra(player) {
 
 // 48. Nucleo Ventisca Glacial 3D (variant 41) — MAX 1 activo, r=7.0 6.0s, c/15 ticks slowness amp=2 + 3 dmg gelido + congela hasta 4 bloques agua/nieve, cierre r=3.4 dmg=14
 function freezeBlizzardSurfaceBlocks(dim, center, actor, maxChanges = 4, radius = 7.0) {
-  if (!isBlockBreakEnabled()) return;
+  if (!isBlockBreakEnabled() && !evaluateArenaExplosion(dim.id, center, radius).inActiveArena) return;
   let changed = 0;
   for (let attempt = 0; attempt < 22 && changed < maxChanges; attempt++) {
     const ang = Math.random() * Math.PI * 2;
@@ -7309,7 +7906,12 @@ function launchVentiscaGlacial(player) {
           }
           try {
             t.addEffect("slowness", 60, { amplifier: 2, showParticles: true }); // 3s
-            t.applyDamage(3, { cause: EntityDamageCause.freezing ?? EntityDamageCause.magic, damagingEntity: player });
+            applyLethalDirectHit(t, 3, EntityDamageCause.freezing ?? EntityDamageCause.magic, {
+              attacker: player,
+              lethalityTier: 3,
+              itemId: ITEM_VENTISCA_GLACIAL,
+              inActiveArena: Boolean(g.inActiveArena),
+            });
           } catch (e) {}
         }
       } catch (e) {}
@@ -7322,6 +7924,8 @@ function launchVentiscaGlacial(player) {
       safeDestructiveExplosion(dim, center, {
         radius: 3.4,
         damage: 14,
+        lethalityTier: 3,
+        itemId: ITEM_VENTISCA_GLACIAL,
         causesFire: false,
         knockback: 1.5,
         knockbackY: 0.65,
@@ -7382,7 +7986,7 @@ function launchFiestaConfeti(player) {
         spawnCombatParticle(dim, "fcx:pc_confetti_burst", { x: p.x, y: p.y + 0.7, z: p.z }, rainbow[c]);
       }
 
-      const zoneCheck = isAreaBlockedByZoneOrSpawn(dim.id, p, 3.0);
+      const zoneCheck = isAreaBlockedRespectingArena(dim.id, p, 3.0);
       if (!zoneCheck.blocked) {
         try {
           const near = dim.getEntities({
@@ -7413,6 +8017,8 @@ function launchFiestaConfeti(player) {
             safeDestructiveExplosion(dim, bPos, {
               radius: 1.9,
               damage: 8,
+              lethalityTier: 1,
+              itemId: ITEM_FIESTA_CONFETI,
               causesFire: false,
               knockback: 1.25,
               knockbackY: 0.55,
@@ -7667,6 +8273,8 @@ function launchBateriaArmagedon(player) {
       safeDestructiveExplosion(dim, fPos, {
         radius: 5.5,
         damage: 20,
+        lethalityTier: 4,
+        itemId: ITEM_BATERIA_ARMAGEDON,
         causesFire: true,
         fireDuration: 6,
         knockback: 2.3,
@@ -8407,7 +9015,7 @@ system.runInterval(() => {
   }
 }, 4);
 
-// Limpieza de cooldowns al salir
+// Limpieza de cooldowns y manejo de salida en Arena PvP
 world.afterEvents.playerLeave.subscribe((event) => {
   const pid = event?.playerId;
   if (!pid) return;
@@ -8416,7 +9024,1092 @@ world.afterEvents.playerLeave.subscribe((event) => {
   for (const key of Array.from(playerCooldowns.keys())) {
     if (key.startsWith(`${pid}:`)) playerCooldowns.delete(key);
   }
+  const qIdx = arenaRuntime.queue.indexOf(pid);
+  if (qIdx !== -1) arenaRuntime.queue.splice(qIdx, 1);
+  if (arenaRuntime.status === ARENA_STATUS.ACTIVE && arenaRuntime.alive.has(pid)) {
+    arenaRuntime.alive.delete(pid);
+    arenaRuntime.lastAttacker.delete(pid);
+    checkArenaRoundCompletion();
+  }
 });
+
+// =========================================================================
+// MOTOR DE ARENA PVP DE PIROTECNIA AUTO-REGENERABLE (/s:arena)
+// =========================================================================
+
+const ARENA_PREFIX = "§8[§cArena Piro§8]§r";
+const ECONOMY_DAILY_EMISSION_LIMIT = 50000;
+const MAX_OPERATIONAL_BALANCE = 100000000;
+
+function getPlayerEmissionBudget(player) {
+  const day = Math.floor(Date.now() / 86400000);
+  try {
+    const dayObj = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObj = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    const storedDay = Number(dayObj.getScore(player) ?? -1);
+    if (storedDay !== day) return { day, earned: 0 };
+    const earned = Number(earnedObj.getScore(player) ?? 0);
+    if (!Number.isSafeInteger(earned) || earned < 0 || earned > ECONOMY_DAILY_EMISSION_LIMIT) return null;
+    return { day, earned };
+  } catch (e) {
+    return null;
+  }
+}
+
+function savePlayerEmissionBudget(player, state) {
+  try {
+    const dayObj = world.scoreboard.getObjective("emission_day") || world.scoreboard.addObjective("emission_day", "Emission Day");
+    const earnedObj = world.scoreboard.getObjective("emission_earned") || world.scoreboard.addObjective("emission_earned", "Emission Earned");
+    dayObj.setScore(player, Math.floor(Number(state.day) || 0));
+    earnedObj.setScore(player, Math.max(0, Math.floor(Number(state.earned) || 0)));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function payArenaEconomyReward(player, rawAmount, reason) {
+  const amount = Math.floor(Number(rawAmount) || 0);
+  if (!isValidPlayer(player) || !Number.isSafeInteger(amount) || amount <= 0) return { ok: false, paid: 0 };
+  try {
+    const moneyObj = world.scoreboard.getObjective("money") || world.scoreboard.addObjective("money", "Dinero");
+    if (!moneyObj) return { ok: false, paid: 0 };
+    let cur = 0;
+    try { cur = moneyObj.getScore(player) ?? 0; } catch (e) { try { cur = moneyObj.getScore(player.name) ?? 0; } catch (e2) { cur = 0; } }
+    cur = Math.max(0, Math.floor(Number(cur) || 0));
+    if (cur + amount > MAX_OPERATIONAL_BALANCE) return { ok: false, paid: 0 };
+
+    const prev = getPlayerEmissionBudget(player);
+    if (!prev || prev.earned + amount > ECONOMY_DAILY_EMISSION_LIMIT) return { ok: false, paid: 0, limitReached: true };
+    const reserved = { day: prev.day, earned: prev.earned + amount };
+    if (!savePlayerEmissionBudget(player, reserved)) {
+      savePlayerEmissionBudget(player, prev);
+      return { ok: false, paid: 0 };
+    }
+
+    const next = cur + amount;
+    try { moneyObj.setScore(player, next); } catch (e) { moneyObj.setScore(player.name, next); }
+    let readBack = -1;
+    try { readBack = moneyObj.getScore(player) ?? -1; } catch (e) { try { readBack = moneyObj.getScore(player.name) ?? -1; } catch (e2) {} }
+    if (readBack !== next) {
+      savePlayerEmissionBudget(player, prev);
+      return { ok: false, paid: 0 };
+    }
+
+    if (typeof system?.sendScriptEvent === "function") {
+      try {
+        system.sendScriptEvent("currency:sync_tx", JSON.stringify({
+          action: "tx_log",
+          playerName: player.name,
+          txType: "arena_pirotecnia",
+          amount,
+          details: String(reason || "Premio Arena Pirotecnia"),
+        }));
+      } catch (e) {}
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return { ok: true, paid: amount };
+  } catch (e) {
+    return { ok: false, paid: 0 };
+  }
+}
+
+function getDimensionSafe(dimId) {
+  try {
+    return world.getDimension(String(dimId || "minecraft:overworld"));
+  } catch (e) {
+    try { return world.getDimension("minecraft:overworld"); } catch (e2) { return null; }
+  }
+}
+
+function teleportPlayerSafe(player, targetPos) {
+  if (!isValidPlayer(player) || !targetPos) return false;
+  grantAnticheatMoveGrace(player, 3500);
+  const dim = getDimensionSafe(targetPos.dimension || player.dimension.id);
+  try {
+    if (dim) {
+      player.teleport({ x: targetPos.x, y: targetPos.y, z: targetPos.z }, { dimension: dim });
+    } else {
+      player.teleport({ x: targetPos.x, y: targetPos.y, z: targetPos.z });
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function stripArenaItemsFromPlayer(player) {
+  if (!isValidPlayer(player)) return 0;
+  let removed = 0;
+  try {
+    const inv = player.getComponent("minecraft:inventory")?.container;
+    removed += stripArenaKitItemsFromContainer(inv);
+  } catch (e) {}
+  try {
+    const eq = player.getComponent("minecraft:equippable");
+    if (eq) {
+      for (const slot of [EquipmentSlot.Offhand, ...ARMOR_SLOTS]) {
+        const piece = eq.getEquipment(slot);
+        if (piece && isArenaKitItem(piece)) {
+          eq.setEquipment(slot, undefined);
+          removed++;
+        }
+      }
+    }
+  } catch (e) {}
+  return removed;
+}
+
+function readBlockTokenSafe(blk) {
+  if (!blk || blk.isAir) return "minecraft:air";
+  try {
+    const states = blk.permutation?.getAllStates?.();
+    return serializeBlockToken(blk.typeId, states);
+  } catch (e) {
+    return blk.typeId || "minecraft:air";
+  }
+}
+
+function applyBlockTokenSafe(blk, targetToken) {
+  const parsed = parseBlockToken(targetToken);
+  if (parsed.typeId === "minecraft:air") {
+    blk.setType("minecraft:air");
+    return;
+  }
+  if (parsed.states && typeof BlockPermutation?.resolve === "function") {
+    try {
+      const perm = BlockPermutation.resolve(parsed.typeId, parsed.states);
+      blk.setPermutation(perm);
+      return;
+    } catch (e) {}
+  }
+  try {
+    if (typeof BlockPermutation?.resolve === "function") {
+      blk.setPermutation(BlockPermutation.resolve(parsed.typeId));
+      return;
+    }
+  } catch (e) {}
+  try { blk.setType(parsed.typeId); } catch (e) {}
+}
+
+function requireArenaHydratedOrWarn(player) {
+  if (typeof globalThis.__sqlite_is_hydrated_v3__ === "function" && !globalThis.__sqlite_is_hydrated_v3__(ADDON_ID)) {
+    if (isValidPlayer(player)) {
+      player.sendMessage(`${ARENA_PREFIX} §eSincronizando datos, intenta en 2 segundos...`);
+    }
+    return false;
+  }
+  return true;
+}
+
+function findOnlinePlayerById(pid) {
+  for (const p of world.getAllPlayers()) {
+    if (isValidPlayer(p) && p.id === pid) return p;
+  }
+  return null;
+}
+
+function createArenaTaggedItem(typeId, amount = 1) {
+  const item = new ItemStack(typeId, amount);
+  item.setLore([ARENA_KIT_LORE]);
+  return item;
+}
+
+function deliverArenaKit(player) {
+  if (!isValidPlayer(player)) return false;
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  if (!inv) return false;
+  for (const spec of ARENA_KIT_SPECS) {
+    const st = createArenaTaggedItem(spec.typeId, spec.amount);
+    const left = inv.addItem(st);
+    if (left) player.dimension.spawnItem(left, player.location);
+  }
+  return true;
+}
+
+function disarmAllPyroInBox(dim, box) {
+  if (!dim || !box) return;
+  const cx = (box.min.x + box.max.x) / 2;
+  const cy = (box.min.y + box.max.y) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  const r = Math.ceil(Math.hypot(box.dx, box.dy, box.dz) / 2) + 8;
+
+  try {
+    const props = dim.getEntities({ type: PROP_ENTITY_ID, location: { x: cx, y: cy, z: cz }, maxDistance: r });
+    for (const ent of props) {
+      if (!isValidEntity(ent)) continue;
+      if (!isPointInBox(dim.id, ent.location, box, -2)) continue;
+      activeMines.delete(ent.id);
+      activeBarrels.delete(ent.id);
+      activeC4.delete(ent.id);
+      activeCatapults.delete(ent.id);
+      activeChaosCakes.delete(ent.id);
+      activeInfernalToritos.delete(ent.id);
+      if (activeTurrets.has(ent.id)) {
+        const t = activeTurrets.get(ent.id);
+        if (t) t.cancelled = true;
+        activeTurrets.delete(ent.id);
+      }
+      if (activePinatas.has(ent.id)) {
+        const p = activePinatas.get(ent.id);
+        if (p) p.cancelled = true;
+        activePinatas.delete(ent.id);
+      }
+      for (const [aid, ast] of activeAirstrikes.entries()) {
+        if (ast.entityId === ent.id) activeAirstrikes.delete(aid);
+      }
+      for (const mapRef of [activeSingularities, activeStorms, activeTornadoes, activeOrbitals, activeWheels, activeDragons, activePrisms, activeMeteorShowers, activeChronoDomes, activeDominoBombs, activeDrones, activePortals, activeBlizzards, activeSawblades]) {
+        for (const [k, st] of mapRef.entries()) {
+          if (st.entityId === ent.id) {
+            st.cancelled = true;
+            mapRef.delete(k);
+          }
+        }
+      }
+      try { ent.remove(); } catch (e) {}
+    }
+  } catch (e) {}
+
+  for (const [cid, cl] of activeToxicClouds.entries()) {
+    if (isPointInBox(cl.dimId, cl.center, box, -2)) {
+      cl.cancelled = true;
+      activeToxicClouds.delete(cid);
+    }
+  }
+
+  try {
+    const drops = dim.getEntities({ type: "minecraft:item", location: { x: cx, y: cy, z: cz }, maxDistance: r });
+    for (const drop of drops) {
+      if (!isValidEntity(drop) || !isPointInBox(dim.id, drop.location, box, -1)) continue;
+      const itemStack = drop.getComponent("minecraft:item")?.itemStack;
+      if (itemStack && isArenaKitItem(itemStack)) {
+        try { drop.remove(); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+
+function cleanupArenaGroundKitItems(dim, box) {
+  if (!dim || !box) return;
+  const cx = (box.min.x + box.max.x) / 2;
+  const cy = (box.min.y + box.max.y) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  const r = Math.ceil(Math.hypot(box.dx, box.dy, box.dz) / 2) + 6;
+  try {
+    const drops = dim.getEntities({ type: "minecraft:item", location: { x: cx, y: cy, z: cz }, maxDistance: r });
+    for (const drop of drops) {
+      if (!isValidEntity(drop) || !isPointInBox(dim.id, drop.location, box, -1)) continue;
+      const itemStack = drop.getComponent("minecraft:item")?.itemStack;
+      if (itemStack && isArenaKitItem(itemStack)) {
+        try { drop.remove(); } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+
+function broadcastToArenaGroup(msg) {
+  const notified = new Set();
+  for (const pid of [...arenaRuntime.participants, ...arenaRuntime.queue]) {
+    if (notified.has(pid)) continue;
+    notified.add(pid);
+    const p = findOnlinePlayerById(pid);
+    if (p) p.sendMessage(`${ARENA_PREFIX} ${msg}`);
+  }
+}
+
+function startArenaSnapshotScan(adminPlayer) {
+  if (!requireArenaHydratedOrWarn(adminPlayer)) return;
+  if (arenaRuntime.scanInProgress || arenaRuntime.restoreInProgress) {
+    adminPlayer.sendMessage(`${ARENA_PREFIX} §eYa hay un escaneo o restauración en curso.`);
+    return;
+  }
+  if (arenaRuntime.status === ARENA_STATUS.ACTIVE) {
+    adminPlayer.sendMessage(`${ARENA_PREFIX} §cEspera a que termine la ronda actual antes de capturar un nuevo snapshot.`);
+    return;
+  }
+  const cfg = getArenaConfig();
+  if (!cfg.box) {
+    adminPlayer.sendMessage(`${ARENA_PREFIX} §cMarca primero Pos1 y Pos2 válidas (<= 64,000 bloques).`);
+    return;
+  }
+  const dim = getDimensionSafe(cfg.box.dimension);
+  if (!dim) {
+    adminPlayer.sendMessage(`${ARENA_PREFIX} §cNo se pudo acceder a la dimensión de la Arena.`);
+    return;
+  }
+
+  arenaRuntime.scanInProgress = true;
+  const total = cfg.box.volume;
+  const tokens = new Array(total);
+  let idx = 0;
+
+  adminPlayer.sendMessage(`${ARENA_PREFIX} §eCapturando snapshot de §f${total.toLocaleString("en-US")} §ebloques por lotes...`);
+
+  const iv = system.runInterval(() => {
+    try {
+      const limit = Math.min(total, idx + ARENA_SCAN_BATCH_SIZE);
+      for (; idx < limit; idx++) {
+        const coords = indexToBoxCoords(cfg.box, idx);
+        let tok = "minecraft:air";
+        try {
+          const blk = dim.getBlock(coords);
+          if (blk) tok = readBlockTokenSafe(blk);
+        } catch (e) {}
+        tokens[idx] = tok;
+      }
+
+      if (isValidPlayer(adminPlayer)) {
+        const pct = Math.min(100, Math.floor((idx / total) * 100));
+        adminPlayer.onScreenDisplay.setActionBar(`§e📸 Escaneando Arena: §f${pct}% §8(${idx}/${total})`);
+      }
+
+      if (idx >= total) {
+        system.clearRun(iv);
+        arenaRuntime.scanInProgress = false;
+        const encoded = encodeArenaSnapshot(cfg.box, tokens);
+        if (!encoded.ok) {
+          if (isValidPlayer(adminPlayer)) adminPlayer.sendMessage(`${ARENA_PREFIX} §cError al codificar snapshot: ${encoded.error}`);
+          return;
+        }
+        saveArenaSnapshot(encoded.snapshot);
+        saveArenaConfig({ ...cfg, snapshotCapturedAt: Date.now() }, false);
+        if (isValidPlayer(adminPlayer)) {
+          adminPlayer.sendMessage(
+            `${ARENA_PREFIX} §a§l✔ ¡Snapshot guardado en SQLite V3! §r§7Paleta: §f${encoded.snapshot.palette.length} tipos §8| §7Runs RLE: §f${encoded.snapshot.runs.length}`
+          );
+          adminPlayer.playSound("random.levelup", { pitch: 1.1, volume: 0.9 });
+        }
+      }
+    } catch (err) {
+      system.clearRun(iv);
+      arenaRuntime.scanInProgress = false;
+      ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "startArenaSnapshotScan", category: "runtime" });
+    }
+  }, 1);
+}
+
+function startArenaRestore(requester = null, onComplete = null) {
+  const snap = getArenaSnapshot();
+  if (!snap || !snap.box) {
+    if (isValidPlayer(requester)) requester.sendMessage(`${ARENA_PREFIX} §cNo hay ningún snapshot guardado de la Arena.`);
+    if (onComplete) onComplete(false);
+    return;
+  }
+  if (arenaRuntime.restoreInProgress) {
+    if (isValidPlayer(requester)) requester.sendMessage(`${ARENA_PREFIX} §eLa Arena ya se está restaurando.`);
+    return;
+  }
+  const dim = getDimensionSafe(snap.box.dimension);
+  if (!dim) {
+    if (onComplete) onComplete(false);
+    return;
+  }
+
+  arenaRuntime.status = ARENA_STATUS.RESTORING;
+  arenaRuntime.restoreInProgress = true;
+  const cursor = createArenaRestoreCursor(snap);
+  const cfg = getArenaConfig();
+
+  const iv = system.runInterval(() => {
+    try {
+      const stepRes = stepArenaRestoreBatch(cursor, ARENA_RESTORE_BATCH_SIZE, (coords, targetToken) => {
+        try {
+          const blk = dim.getBlock(coords);
+          if (!blk) return false;
+          const targetParsed = parseBlockToken(targetToken);
+          if (targetParsed.typeId === "minecraft:air") {
+            if (blk.isAir) return false;
+            blk.setType("minecraft:air");
+            return true;
+          }
+          if (blk.typeId === targetParsed.typeId && (!targetParsed.states || readBlockTokenSafe(blk) === targetToken)) {
+            return false;
+          }
+          applyBlockTokenSafe(blk, targetToken);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      });
+
+      const pct = cursor.totalBlocks > 0 ? Math.min(100, Math.floor((cursor.linearIdx / cursor.totalBlocks) * 100)) : 100;
+      if (cfg.lobby) {
+        const lobbyDim = getDimensionSafe(cfg.lobby.dimension);
+        if (lobbyDim) {
+          try {
+            const nearLobby = lobbyDim.getPlayers({ location: cfg.lobby, maxDistance: 48 });
+            for (const lp of nearLobby) {
+              if (isValidPlayer(lp)) lp.onScreenDisplay.setActionBar(`§b♻ Restaurando Arena PvP: §f${pct}% §8(${cursor.changedCount} bloques repuestos)`);
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (stepRes.done) {
+        system.clearRun(iv);
+        arenaRuntime.restoreInProgress = false;
+        arenaRuntime.status = arenaRuntime.queue.length > 0 ? ARENA_STATUS.QUEUED : ARENA_STATUS.IDLE;
+        if (cfg.lobby) {
+          const lobbyDim = getDimensionSafe(cfg.lobby.dimension);
+          if (lobbyDim) {
+            try {
+              const nearLobby = lobbyDim.getPlayers({ location: cfg.lobby, maxDistance: 48 });
+              for (const lp of nearLobby) {
+                if (isValidPlayer(lp)) {
+                  lp.sendMessage(`§a§l♻ ¡Arena PvP restaurada y lista para la siguiente ronda! §8(${cursor.changedCount} cambios)`);
+                  lp.playSound("random.levelup", { pitch: 1.25, volume: 0.7 });
+                }
+              }
+            } catch (e) {}
+          }
+        }
+        if (isValidPlayer(requester)) {
+          requester.sendMessage(`${ARENA_PREFIX} §aArena restaurada (§f${cursor.changedCount}§a bloques reparados, §7${cursor.skippedCount}§a intactos).`);
+        }
+        if (arenaRuntime.queue.length >= 2) {
+          startArenaQueueCountdown();
+        }
+        if (onComplete) onComplete(true);
+      }
+    } catch (err) {
+      system.clearRun(iv);
+      arenaRuntime.restoreInProgress = false;
+      arenaRuntime.status = ARENA_STATUS.IDLE;
+      ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "startArenaRestore", category: "runtime" });
+      if (onComplete) onComplete(false);
+    }
+  }, 1);
+}
+
+function cancelArenaCountdown() {
+  if (arenaRuntime.countdownTimerId !== null) {
+    try { system.clearRun(arenaRuntime.countdownTimerId); } catch (e) {}
+    arenaRuntime.countdownTimerId = null;
+  }
+  arenaRuntime.countdownSec = 0;
+}
+
+function startArenaQueueCountdown() {
+  if (arenaRuntime.status === ARENA_STATUS.ACTIVE || arenaRuntime.status === ARENA_STATUS.RESTORING) return;
+  if (arenaRuntime.queue.length < 2) {
+    cancelArenaCountdown();
+    arenaRuntime.status = arenaRuntime.queue.length > 0 ? ARENA_STATUS.QUEUED : ARENA_STATUS.IDLE;
+    return;
+  }
+  if (arenaRuntime.status === ARENA_STATUS.COUNTDOWN) return;
+
+  arenaRuntime.status = ARENA_STATUS.COUNTDOWN;
+  arenaRuntime.countdownSec = ARENA_QUEUE_COUNTDOWN_SECONDS;
+  broadcastToArenaGroup(`§e⏳ Ronda iniciando en §f${arenaRuntime.countdownSec}s §7(${arenaRuntime.queue.length} jugadores en cola).`);
+
+  arenaRuntime.countdownTimerId = system.runInterval(() => {
+    arenaRuntime.queue = arenaRuntime.queue.filter((pid) => isValidPlayer(findOnlinePlayerById(pid)));
+    if (arenaRuntime.queue.length < 2) {
+      cancelArenaCountdown();
+      arenaRuntime.status = arenaRuntime.queue.length > 0 ? ARENA_STATUS.QUEUED : ARENA_STATUS.IDLE;
+      broadcastToArenaGroup("§cNo hay suficientes jugadores en cola; cuenta regresiva pausada.");
+      return;
+    }
+
+    arenaRuntime.countdownSec--;
+    if (arenaRuntime.countdownSec > 0) {
+      if (arenaRuntime.countdownSec <= 5 || arenaRuntime.countdownSec === 10) {
+        for (const pid of arenaRuntime.queue) {
+          const p = findOnlinePlayerById(pid);
+          if (p) {
+            p.onScreenDisplay.setActionBar(`§e⏳ Arena PvP en §f${arenaRuntime.countdownSec}s...`);
+            p.playSound("note.hat", { volume: 0.7, pitch: 1.2 });
+          }
+        }
+      }
+      return;
+    }
+
+    cancelArenaCountdown();
+    beginArenaRound(false);
+  }, 20);
+}
+
+function beginArenaRound(isTestRound = false, testPlayer = null) {
+  const cfg = getArenaConfig();
+  const snap = getArenaSnapshot();
+  if (!isArenaReady(cfg, snap)) {
+    broadcastToArenaGroup("§cLa Arena aún no está lista (verifica esquinas, lobby, spawns y snapshot).");
+    arenaRuntime.status = ARENA_STATUS.IDLE;
+    arenaRuntime.queue = [];
+    return false;
+  }
+
+  let candidates = [];
+  if (isTestRound && isValidPlayer(testPlayer)) {
+    candidates = [testPlayer];
+  } else {
+    for (const pid of arenaRuntime.queue) {
+      const p = findOnlinePlayerById(pid);
+      if (p) candidates.push(p);
+    }
+    arenaRuntime.queue = [];
+  }
+
+  // Filtrar jugadores válidos y con >= 6 ranuras libres en modo Kit
+  const readyFighters = [];
+  for (const p of candidates) {
+    try {
+      const gm = p.getGameMode();
+      if (gm === GameMode.Creative || gm === GameMode.Spectator) {
+        if (!isTestRound) {
+          p.sendMessage(`${ARENA_PREFIX} §cCambia a Supervivencia antes de entrar a la Arena.`);
+          continue;
+        }
+      }
+    } catch (e) {}
+    if (cfg.mode === ARENA_MODE.KIT) {
+      const inv = p.getComponent("minecraft:inventory")?.container;
+      const free = countEmptyInventorySlots(inv);
+      if (free < ARENA_MIN_FREE_SLOTS) {
+        const missing = ARENA_MIN_FREE_SLOTS - free;
+        p.sendMessage(`${ARENA_PREFIX} §cNecesitas liberar §e${missing} ranura(s) más §7(mínimo ${ARENA_MIN_FREE_SLOTS} libres para el Kit seguro de Arena).`);
+        continue;
+      }
+    }
+    readyFighters.push(p);
+  }
+
+  if ((!isTestRound && readyFighters.length < 2) || (isTestRound && readyFighters.length < 1)) {
+    for (const p of readyFighters) {
+      if (!isTestRound) arenaRuntime.queue.push(p.id);
+    }
+    arenaRuntime.status = arenaRuntime.queue.length > 0 ? ARENA_STATUS.QUEUED : ARENA_STATUS.IDLE;
+    broadcastToArenaGroup("§cNo se alcanzó el mínimo de participantes listos para iniciar la ronda.");
+    return false;
+  }
+
+  arenaRuntime.status = ARENA_STATUS.ACTIVE;
+  arenaRuntime.isTestRound = Boolean(isTestRound);
+  arenaRuntime.roundRemainingSec = ARENA_ROUND_SECONDS;
+  arenaRuntime.roundTickCounter = 0;
+  arenaRuntime.participants = new Set();
+  arenaRuntime.alive = new Set();
+  arenaRuntime.killsThisRound = new Map();
+  arenaRuntime.lastAttacker = new Map();
+  arenaRuntime.pendingLobbyReturn = new Set();
+
+  readyFighters.forEach((p, idx) => {
+    const sp = cfg.spawns[idx % cfg.spawns.length];
+    stripArenaItemsFromPlayer(p);
+    teleportPlayerSafe(p, sp);
+    try {
+      const hp = p.getComponent("minecraft:health");
+      if (hp && typeof hp.resetToMaxValue === "function") hp.resetToMaxValue();
+    } catch (e) {}
+    try {
+      p.extinguishFire?.(true);
+      p.addEffect("resistance", 60, { amplifier: 4, showParticles: true }); // 3s protección inicial
+      p.addEffect("saturation", 40, { amplifier: 5, showParticles: false });
+    } catch (e) {}
+
+    if (cfg.mode === ARENA_MODE.KIT) {
+      deliverArenaKit(p);
+    }
+
+    arenaRuntime.participants.add(p.id);
+    arenaRuntime.alive.add(p.id);
+    arenaRuntime.killsThisRound.set(p.id, { name: p.name, count: 0 });
+
+    p.playSound("mob.enderdragon.growl", { volume: 0.7, pitch: 1.2 });
+    p.sendMessage(
+      `${ARENA_PREFIX} §c§l⚔ ¡INICIA LA RONDA! §r§7(${isTestRound ? "Modo Prueba 1 jugador" : `${readyFighters.length} combatientes`}) — §e3s de inmunidad inicial.`
+    );
+  });
+
+  if (arenaRuntime.roundIntervalId !== null) {
+    try { system.clearRun(arenaRuntime.roundIntervalId); } catch (e) {}
+  }
+
+  arenaRuntime.roundIntervalId = system.runInterval(() => {
+    if (arenaRuntime.status !== ARENA_STATUS.ACTIVE) {
+      try { system.clearRun(arenaRuntime.roundIntervalId); } catch (e) {}
+      arenaRuntime.roundIntervalId = null;
+      return;
+    }
+
+    arenaRuntime.roundTickCounter += 20;
+    arenaRuntime.roundRemainingSec = Math.max(0, arenaRuntime.roundRemainingSec - 1);
+
+    const cfgLive = getArenaConfig();
+    const min = Math.floor(arenaRuntime.roundRemainingSec / 60);
+    const sec = arenaRuntime.roundRemainingSec % 60;
+    const mm = String(min).padStart(2, "0");
+    const ss = String(sec).padStart(2, "0");
+
+    for (const pid of Array.from(arenaRuntime.alive)) {
+      const p = findOnlinePlayerById(pid);
+      if (!p) {
+        arenaRuntime.alive.delete(pid);
+        continue;
+      }
+      // Verificar que no haya salido del volumen de la Arena
+      if (cfgLive.box && !isPointInBox(p.dimension.id, p.location, cfgLive.box, 0)) {
+        eliminateArenaPlayer(p, "left_bounds");
+        continue;
+      }
+      const myKills = arenaRuntime.killsThisRound.get(pid)?.count || 0;
+      p.onScreenDisplay.setActionBar(
+        `§c§l🏟 ARENA PIRO §f| §e⏱ ${mm}:${ss} §f| §aVivos: ${arenaRuntime.alive.size} §f| §6Bajas: ${myKills}`
+      );
+    }
+
+    // Suministro sorpresa exótico cada 45s (900 ticks)
+    if (arenaRuntime.roundRemainingSec > 0 && arenaRuntime.roundTickCounter % ARENA_SUPPLY_INTERVAL_TICKS === 0 && cfgLive.mode === ARENA_MODE.KIT) {
+      const exoticId = ARENA_SUPPLY_EXOTICS[Math.floor(Math.random() * ARENA_SUPPLY_EXOTICS.length)];
+      for (const pid of arenaRuntime.alive) {
+        const p = findOnlinePlayerById(pid);
+        if (!p) continue;
+        const gift = createArenaTaggedItem(exoticId, 1);
+        const inv = p.getComponent("minecraft:inventory")?.container;
+        const left = inv?.addItem(gift);
+        if (left) p.dimension.spawnItem(left, p.location);
+        p.sendMessage(`${ARENA_PREFIX} §d✨ ¡Suministro exótico recibido! §7(Etiquetado temporalmente para la Arena)`);
+        p.playSound("random.orb", { pitch: 1.25, volume: 0.85 });
+      }
+    }
+
+    if (checkArenaRoundCompletion()) return;
+    if (arenaRuntime.roundRemainingSec <= 0) {
+      finishArenaRound("time_up");
+    }
+  }, 20);
+
+  return true;
+}
+
+function eliminateArenaPlayer(victim, reason = "eliminated") {
+  if (!isValidPlayer(victim) || arenaRuntime.status !== ARENA_STATUS.ACTIVE) return;
+  if (!arenaRuntime.alive.has(victim.id)) return;
+  arenaRuntime.alive.delete(victim.id);
+
+  // Atribución de baja pirotécnica en ventana de 10s
+  const lastAtt = arenaRuntime.lastAttacker.get(victim.id);
+  arenaRuntime.lastAttacker.delete(victim.id);
+  let killerName = "";
+  if (lastAtt && (Date.now() - lastAtt.at) <= 10000 && lastAtt.attackerId !== victim.id) {
+    const rec = arenaRuntime.killsThisRound.get(lastAtt.attackerId) || { name: lastAtt.attackerName, count: 0 };
+    rec.count += 1;
+    arenaRuntime.killsThisRound.set(lastAtt.attackerId, rec);
+    killerName = rec.name;
+
+    const killer = findOnlinePlayerById(lastAtt.attackerId);
+    if (killer && !arenaRuntime.isTestRound) {
+      const pay = payArenaEconomyReward(killer, ARENA_KILL_REWARD, `Baja en Arena PvP (${victim.name})`);
+      killer.sendMessage(
+        `${ARENA_PREFIX} §6💥 ¡Eliminaste a §f${victim.name}§6!${pay.ok ? ` §a+$${pay.paid}` : ""}`
+      );
+      killer.playSound("random.orb", { pitch: 1.35, volume: 0.9 });
+    }
+  }
+
+  stripArenaItemsFromPlayer(victim);
+  const cfg = getArenaConfig();
+  if (reason === "left_bounds" && cfg.lobby) {
+    teleportPlayerSafe(victim, cfg.lobby);
+    victim.sendMessage(`${ARENA_PREFIX} §eSaliste del perímetro de la Arena y fuiste devuelto al Lobby.`);
+  } else {
+    arenaRuntime.pendingLobbyReturn.add(victim.id);
+    if (cfg.box) {
+      const dim = getDimensionSafe(cfg.box.dimension);
+      system.runTimeout(() => cleanupArenaGroundKitItems(dim, cfg.box), 2);
+    }
+  }
+
+  broadcastToArenaGroup(
+    killerName
+      ? `§c☠ §f${victim.name} §7cayó ante §6${killerName} §8(Vivos: ${arenaRuntime.alive.size})`
+      : `§c☠ §f${victim.name} §7fue eliminado §8(Vivos: ${arenaRuntime.alive.size})`
+  );
+  checkArenaRoundCompletion();
+}
+
+function checkArenaRoundCompletion() {
+  if (arenaRuntime.status !== ARENA_STATUS.ACTIVE) return false;
+  const aliveCount = arenaRuntime.alive.size;
+  if (!arenaRuntime.isTestRound && aliveCount <= 1) {
+    finishArenaRound(aliveCount === 1 ? "last_standing" : "mutual_ko");
+    return true;
+  }
+  if (arenaRuntime.isTestRound && aliveCount === 0) {
+    finishArenaRound("test_ended");
+    return true;
+  }
+  return false;
+}
+
+function finishArenaRound(reason = "finished") {
+  if (arenaRuntime.status !== ARENA_STATUS.ACTIVE) return;
+  if (arenaRuntime.roundIntervalId !== null) {
+    try { system.clearRun(arenaRuntime.roundIntervalId); } catch (e) {}
+    arenaRuntime.roundIntervalId = null;
+  }
+
+  const cfg = getArenaConfig();
+  const dim = cfg.box ? getDimensionSafe(cfg.box.dimension) : null;
+  if (dim && cfg.box) {
+    disarmAllPyroInBox(dim, cfg.box);
+  }
+
+  // Determinar ganador antes de limpiar vivos
+  const survivors = Array.from(arenaRuntime.alive).map((pid) => findOnlinePlayerById(pid)).filter(Boolean);
+  let winner = null;
+  if (!arenaRuntime.isTestRound) {
+    if (survivors.length === 1) {
+      winner = survivors[0];
+    } else if (survivors.length > 1) {
+      // Empate por tiempo: mayor número de bajas entre sobrevivientes
+      survivors.sort((a, b) => {
+        const ka = arenaRuntime.killsThisRound.get(a.id)?.count || 0;
+        const kb = arenaRuntime.killsThisRound.get(b.id)?.count || 0;
+        return kb - ka;
+      });
+      winner = survivors[0];
+    }
+  }
+
+  // Limpiar kits y regresar sobrevivientes al Lobby
+  for (const pid of arenaRuntime.participants) {
+    const p = findOnlinePlayerById(pid);
+    if (!p) continue;
+    stripArenaItemsFromPlayer(p);
+    if (arenaRuntime.alive.has(pid) && cfg.lobby) {
+      try { p.extinguishFire?.(true); } catch (e) {}
+      try {
+        const hp = p.getComponent("minecraft:health");
+        if (hp && typeof hp.resetToMaxValue === "function") hp.resetToMaxValue();
+      } catch (e) {}
+      teleportPlayerSafe(p, cfg.lobby);
+    }
+  }
+  if (dim && cfg.box) {
+    cleanupArenaGroundKitItems(dim, cfg.box);
+  }
+
+  // Pagar premio y actualizar estadísticas SQLite V3
+  if (!arenaRuntime.isTestRound) {
+    let stats = getArenaStats();
+    let winnerPaid = 0;
+    if (winner) {
+      const pay = payArenaEconomyReward(winner, ARENA_WIN_REWARD, "Victoria en Arena PvP de Pirotecnia");
+      winnerPaid = pay.ok ? pay.paid : 0;
+    }
+    for (const pid of arenaRuntime.participants) {
+      const p = findOnlinePlayerById(pid);
+      const killsRec = arenaRuntime.killsThisRound.get(pid);
+      const pName = p?.name || killsRec?.name;
+      if (!pName) continue;
+      const isWin = Boolean(winner && winner.id === pid);
+      const killsCount = killsRec?.count || 0;
+      const earned = (isWin ? winnerPaid : 0) + (killsCount * ARENA_KILL_REWARD);
+      stats = recordArenaPlayerResult(stats, pName, {
+        wins: isWin ? 1 : 0,
+        kills: killsCount,
+        matches: 1,
+        earnings: earned,
+      });
+    }
+    saveArenaStats(stats);
+
+    if (winner) {
+      broadcastToArenaGroup(
+        `§6§l🏆 ¡${winner.name} GANÓ LA ARENA DE PIROTECNIA! §a+$${winnerPaid.toLocaleString("en-US")}`
+      );
+      winner.playSound("ui.toast.challenge_complete", { volume: 1.0, pitch: 1.0 });
+    } else {
+      broadcastToArenaGroup("§eEmpate sin sobrevivientes en la Arena. ¡Regenerando el campo!");
+    }
+  } else {
+    broadcastToArenaGroup("§b🧪 Ronda de prueba finalizada. Regenerando la Arena...");
+  }
+
+  arenaRuntime.alive.clear();
+  arenaRuntime.lastAttacker.clear();
+  arenaRuntime.killsThisRound.clear();
+  arenaRuntime.isTestRound = false;
+
+  startArenaRestore(null, () => {
+    arenaRuntime.participants.clear();
+  });
+}
+
+// Eventos de muerte y spawn para limpieza total de kit y regreso limpio al lobby
+world.afterEvents.entityDie.subscribe((event) => {
+  try {
+    const dead = event?.deadEntity;
+    if (!isValidPlayer(dead)) return;
+    if (arenaRuntime.status === ARENA_STATUS.ACTIVE && arenaRuntime.alive.has(dead.id)) {
+      eliminateArenaPlayer(dead, "died");
+    }
+  } catch (e) {}
+});
+
+world.afterEvents.playerSpawn.subscribe((event) => {
+  try {
+    const player = event?.player;
+    if (!isValidPlayer(player)) return;
+    if (!isArenaParticipant(player)) {
+      stripArenaItemsFromPlayer(player);
+    }
+    if (arenaRuntime.pendingLobbyReturn.has(player.id)) {
+      arenaRuntime.pendingLobbyReturn.delete(player.id);
+      const cfg = getArenaConfig();
+      if (cfg.lobby) {
+        system.runTimeout(() => {
+          if (isValidPlayer(player)) {
+            teleportPlayerSafe(player, cfg.lobby);
+            player.sendMessage(`${ARENA_PREFIX} §7Regresaste al Lobby de la Arena.`);
+          }
+        }, 2);
+      }
+    }
+  } catch (e) {}
+});
+
+function getArenaStatusBadge(status) {
+  if (status === ARENA_STATUS.ACTIVE) return "§cEN CURSO";
+  if (status === ARENA_STATUS.COUNTDOWN) return `§eINICIANDO (${arenaRuntime.countdownSec}s)`;
+  if (status === ARENA_STATUS.QUEUED) return "§bEN COLA";
+  if (status === ARENA_STATUS.RESTORING) return "§dRESTAURANDO";
+  return "§aLISTA";
+}
+
+function openArenaLeaderboard(player) {
+  const stats = getArenaStats();
+  const top = getTopArenaChampions(stats, 10);
+  let body = "§7Clasificación histórica de la Arena de Pirotecnia:\n\n";
+  if (top.length === 0) {
+    body += "§8Todavía no hay campeones registrados.";
+  } else {
+    top.forEach((row, idx) => {
+      const medal = idx === 0 ? "§6🥇" : idx === 1 ? "§f🥈" : idx === 2 ? "§c🥉" : `§7#${idx + 1}`;
+      body += `${medal} §f${row.name} §8— §a${row.wins}W §7| §c${row.kills}K §7| §e${row.matches}P\n`;
+    });
+  }
+  const form = new ActionFormData()
+    .title("§6§l🏆 Top 10 Campeones de Arena")
+    .body(body)
+    .button("🔙 Volver");
+  safeOpenForm(player, form, () => openArenaMenu(player));
+}
+
+function openArenaRules(player) {
+  const form = new ActionFormData()
+    .title("§b§l📜 Reglas de la Arena Piro")
+    .body(
+      "§6§l⚔️ ¿Cómo se juega?\n" +
+      "§7• Únete a la cola en §e/s:arena§7; al juntarse 2+ jugadores inicia la cuenta regresiva.\n" +
+      "§7• En modo §aKit Automático§7 no pierdes tus cosas: te damos explosivos etiquetados que desaparecen al terminar.\n" +
+      "§7• Necesitas al menos §f6 ranuras libres§7 en tu inventario para recibir el kit.\n" +
+      "§7• Cada §e45s§7 recibirás un explosivo exótico sorpresa.\n\n" +
+      "§a💰 Premios y Regeneración:\n" +
+      `§7• §a+$${ARENA_WIN_REWARD.toLocaleString("en-US")} §7al ganador + §e+$${ARENA_KILL_REWARD} §7por cada baja.\n` +
+      "§7• Al terminar, la Arena se reconstruye sola bloque por bloque."
+    )
+    .button("🔙 Volver");
+  safeOpenForm(player, form, () => openArenaMenu(player));
+}
+
+function openArenaAdminMenu(player) {
+  if (!isPyroAdmin(player)) {
+    player.sendMessage(`${ARENA_PREFIX} §cSolo administradores.`);
+    return;
+  }
+  if (!requireArenaHydratedOrWarn(player)) return;
+  const cfg = getArenaConfig();
+  const snap = getArenaSnapshot();
+  const ready = isArenaReady(cfg, snap);
+
+  const boxTxt = cfg.box
+    ? `§a${cfg.box.dx}x${cfg.box.dy}x${cfg.box.dz} (${cfg.box.volume.toLocaleString("en-US")} b)`
+    : (cfg.pos1 || cfg.pos2 ? "§eFalta 1 esquina" : "§cSin marcar");
+  const lobbyTxt = cfg.lobby ? `§a(${Math.floor(cfg.lobby.x)}, ${Math.floor(cfg.lobby.y)}, ${Math.floor(cfg.lobby.z)})` : "§cSin fijar";
+  const snapTxt = snap ? `§a✔ ${snap.palette.length} tipos / ${snap.runs.length} runs` : "§cSin snapshot";
+
+  const form = new ActionFormData()
+    .title("§4§l⚙ Administrar Arena PvP")
+    .body(
+      `§7Estado general: ${ready ? "§a✔ COMPLETA" : "§e⚠ PENDIENTE"}\n` +
+      `§f• Volumen: ${boxTxt}\n` +
+      `§f• Lobby: ${lobbyTxt}\n` +
+      `§f• Spawns: §e${cfg.spawns.length}/${MAX_ARENA_SPAWNS} §8(mín ${MIN_ARENA_SPAWNS})\n` +
+      `§f• Snapshot: ${snapTxt}\n` +
+      `§f• Modo: ${cfg.mode === ARENA_MODE.KIT ? "§aKit Automático" : "§6Pirotecnia Propia"}`
+    )
+    .button("📍 Marcar Esquina 1 (Pos1)")
+    .button("📍 Marcar Esquina 2 (Pos2)")
+    .button("🏛️ Fijar Lobby / Espectadores")
+    .button(`🎯 Añadir Spawn de Arena (${cfg.spawns.length}/${MAX_ARENA_SPAWNS})`)
+    .button("📸 Guardar Snapshot de Arena")
+    .button("♻ Restaurar Arena Ahora")
+    .button(`⚙️ Modo: ${cfg.mode === ARENA_MODE.KIT ? "Kit Automático" : "Trae tu Pirotecnia"}`)
+    .button("🧹 Limpiar Spawns de Arena")
+    .button("🔙 Volver");
+
+  safeOpenForm(player, form, (res) => {
+    const fresh = getArenaConfig();
+    if (res.selection === 0 || res.selection === 1) {
+      const pt = cleanPoint(player.location, player.dimension.id);
+      if (!pt) return;
+      const nextPos1 = res.selection === 0 ? pt : fresh.pos1;
+      const nextPos2 = res.selection === 1 ? pt : fresh.pos2;
+      if (nextPos1 && nextPos2) {
+        const boxRes = computeNormalizedBox(nextPos1, nextPos2, pt.dimension);
+        if (!boxRes.ok) {
+          player.sendMessage(`${ARENA_PREFIX} §c${boxRes.error}`);
+          openArenaAdminMenu(player);
+          return;
+        }
+        saveArenaConfig({ ...fresh, pos1: nextPos1, pos2: nextPos2 }, false);
+        player.sendMessage(`${ARENA_PREFIX} §aEsquina ${res.selection + 1} guardada. Volumen: §f${boxRes.box.volume.toLocaleString("en-US")} bloques§a.`);
+      } else {
+        saveArenaConfig({ ...fresh, pos1: nextPos1, pos2: nextPos2 }, false);
+        player.sendMessage(`${ARENA_PREFIX} §aEsquina ${res.selection + 1} guardada (${pt.x}, ${pt.y}, ${pt.z}). Marca la otra esquina.`);
+      }
+      openArenaAdminMenu(player);
+    } else if (res.selection === 2) {
+      if (fresh.box && isPointInBox(player.dimension.id, player.location, fresh.box, 0)) {
+        player.sendMessage(`${ARENA_PREFIX} §cEl Lobby debe estar FUERA del cubo destructible de la Arena.`);
+        openArenaAdminMenu(player);
+        return;
+      }
+      const lobbyPt = cleanSpawnPoint(player.location, player.dimension.id);
+      saveArenaConfig({ ...fresh, lobby: lobbyPt }, false);
+      player.sendMessage(`${ARENA_PREFIX} §aLobby guardado en (${lobbyPt.x}, ${lobbyPt.y}, ${lobbyPt.z}).`);
+      openArenaAdminMenu(player);
+    } else if (res.selection === 3) {
+      if (!fresh.box || !isPointInBox(player.dimension.id, player.location, fresh.box, 1)) {
+        player.sendMessage(`${ARENA_PREFIX} §cEl spawn debe estar dentro del volumen interior de la Arena.`);
+        openArenaAdminMenu(player);
+        return;
+      }
+      if (fresh.spawns.length >= MAX_ARENA_SPAWNS) {
+        player.sendMessage(`${ARENA_PREFIX} §cMáximo ${MAX_ARENA_SPAWNS} spawns alcanzado.`);
+        openArenaAdminMenu(player);
+        return;
+      }
+      const sp = cleanSpawnPoint(player.location, player.dimension.id);
+      saveArenaConfig({ ...fresh, spawns: [...fresh.spawns, sp] }, false);
+      player.sendMessage(`${ARENA_PREFIX} §aSpawn #${fresh.spawns.length + 1} agregado.`);
+      openArenaAdminMenu(player);
+    } else if (res.selection === 4) {
+      startArenaSnapshotScan(player);
+    } else if (res.selection === 5) {
+      if (arenaRuntime.status === ARENA_STATUS.ACTIVE) {
+        player.sendMessage(`${ARENA_PREFIX} §cNo se puede restaurar mientras hay una ronda ACTIVE.`);
+        return;
+      }
+      startArenaRestore(player);
+    } else if (res.selection === 6) {
+      const nextMode = fresh.mode === ARENA_MODE.KIT ? ARENA_MODE.OWN : ARENA_MODE.KIT;
+      saveArenaConfig({ ...fresh, mode: nextMode }, false);
+      player.sendMessage(`${ARENA_PREFIX} §fModo cambiado a: §e${nextMode === ARENA_MODE.KIT ? "Kit de Arena Automático" : "Trae tu Propia Pirotecnia"}§f.`);
+      openArenaAdminMenu(player);
+    } else if (res.selection === 7) {
+      saveArenaConfig({ ...fresh, spawns: [] }, false);
+      player.sendMessage(`${ARENA_PREFIX} §eSpawns de Arena limpiados.`);
+      openArenaAdminMenu(player);
+    } else {
+      openArenaMenu(player);
+    }
+  });
+}
+
+function openArenaMenu(player) {
+  if (!isValidPlayer(player)) return;
+  if (!requireArenaHydratedOrWarn(player)) return;
+  const cfg = getArenaConfig();
+  const snap = getArenaSnapshot();
+  const ready = isArenaReady(cfg, snap);
+  const inQueue = arenaRuntime.queue.includes(player.id);
+  const isAdmin = isPyroAdmin(player);
+
+  const form = new ActionFormData()
+    .title("§c§l🏟 Arena PvP de Pirotecnia")
+    .body(
+      `§f• Estado: ${getArenaStatusBadge(arenaRuntime.status)}\n` +
+      `§f• Modo: ${cfg.mode === ARENA_MODE.KIT ? "§aKit Automático (6 ranuras)" : "§6Trae tu Pirotecnia"}\n` +
+      `§f• Premio: §a$${ARENA_WIN_REWARD.toLocaleString("en-US")} §7victoria + §e$${ARENA_KILL_REWARD} §7por baja\n` +
+      `§f• Duración: §e3 min §8| §fCola actual: §b${arenaRuntime.queue.length} jugador(es)` +
+      (!ready ? "\n\n§c⚠ Arena en mantenimiento (pendiente de configuración admin)." : "")
+    );
+
+  const actions = [];
+  form.button(inQueue ? "§c🚪 Salir de la Cola" : "§a⚔️ Unirse a la Cola");
+  actions.push("toggle_queue");
+
+  if (isAdmin) {
+    form.button("§d🧪 Iniciar Ronda de Prueba (1 jugador)");
+    actions.push("test_round");
+  }
+  form.button("§6🏆 Top 10 Campeones de Arena");
+  actions.push("top");
+  form.button("§b📜 Reglas rápidas de la Arena");
+  actions.push("rules");
+  if (isAdmin) {
+    form.button("§4⚙ Administrar Arena");
+    actions.push("admin");
+  }
+
+  safeOpenForm(player, form, (res) => {
+    const act = actions[res.selection];
+    if (act === "toggle_queue") {
+      if (!ready) {
+        player.sendMessage(`${ARENA_PREFIX} §cLa Arena aún no está configurada por un administrador.`);
+        return;
+      }
+      if (arenaRuntime.status === ARENA_STATUS.ACTIVE || arenaRuntime.status === ARENA_STATUS.RESTORING) {
+        player.sendMessage(`${ARENA_PREFIX} §eLa Arena está ocupada (${getArenaStatusBadge(arenaRuntime.status)}§e). Espera un momento.`);
+        return;
+      }
+      const existingIdx = arenaRuntime.queue.indexOf(player.id);
+      if (existingIdx !== -1) {
+        arenaRuntime.queue.splice(existingIdx, 1);
+        player.sendMessage(`${ARENA_PREFIX} §eSaliste de la cola de la Arena.`);
+        if (arenaRuntime.queue.length < 2) {
+          cancelArenaCountdown();
+          arenaRuntime.status = arenaRuntime.queue.length > 0 ? ARENA_STATUS.QUEUED : ARENA_STATUS.IDLE;
+        }
+        return;
+      }
+      if (cfg.mode === ARENA_MODE.KIT) {
+        const inv = player.getComponent("minecraft:inventory")?.container;
+        const free = countEmptyInventorySlots(inv);
+        if (free < ARENA_MIN_FREE_SLOTS) {
+          const need = ARENA_MIN_FREE_SLOTS - free;
+          player.sendMessage(`${ARENA_PREFIX} §cLibera §e${need} ranura(s) más §7en tu inventario (requiere ${ARENA_MIN_FREE_SLOTS} libres).`);
+          return;
+        }
+      }
+      arenaRuntime.queue.push(player.id);
+      if (arenaRuntime.status === ARENA_STATUS.IDLE) arenaRuntime.status = ARENA_STATUS.QUEUED;
+      player.sendMessage(`${ARENA_PREFIX} §aTe uniste a la cola (§f${arenaRuntime.queue.length}§a en espera).`);
+      if (arenaRuntime.queue.length >= 2) startArenaQueueCountdown();
+    } else if (act === "test_round") {
+      if (!ready) {
+        player.sendMessage(`${ARENA_PREFIX} §cConfigura esquinas, lobby, spawns y snapshot antes de probar.`);
+        return;
+      }
+      if (arenaRuntime.status === ARENA_STATUS.ACTIVE || arenaRuntime.status === ARENA_STATUS.RESTORING) {
+        player.sendMessage(`${ARENA_PREFIX} §cEspera a que termine el ciclo actual de la Arena.`);
+        return;
+      }
+      cancelArenaCountdown();
+      beginArenaRound(true, player);
+    } else if (act === "top") {
+      openArenaLeaderboard(player);
+    } else if (act === "rules") {
+      openArenaRules(player);
+    } else if (act === "admin") {
+      openArenaAdminMenu(player);
+    }
+  });
+}
 
 // === PANEL DE CONTROL ADMIN (/s:caos) ===
 
@@ -8550,19 +10243,22 @@ function openCaosAdminMenu(player) {
   }
   const blockBreak = isBlockBreakEnabled();
   const playerDmg = isPlayerDamageEnabled();
+  const lethalitySpec = getLethalityModeSpec(getLethalityMode());
 
   const form = new ActionFormData()
     .title("§4§l☠ Panel Pirotecnia Clandestina")
     .body(
-      `§7Control en vivo del sistema explosivo (Fase 4B · 50 ítems):\n` +
+      `§7Control en vivo del sistema explosivo (50 ítems · v1.5.0):\n` +
       `§f• Destrucción de Bloques: ${blockBreak ? "§aON" : "§cOFF"}\n` +
       `§f• Daño a Jugadores: ${playerDmg ? "§aON" : "§cOFF"}\n` +
+      `§f• Letalidad ("Modo Terror"): §e${lethalitySpec.label}\n` +
       `§8Minas: ${activeMines.size}/${MAX_ACTIVE_MINES} | Catap: ${activeCatapults.size}/${MAX_ACTIVE_CATAPULTS} | Barr: ${activeBarrels.size}/${MAX_ACTIVE_BARRELS} | C4: ${activeC4.size}/${MAX_ACTIVE_C4_GLOBAL}\n` +
       `§8Dron: ${activeDrones.size}/${MAX_ACTIVE_DRONES} | Tor: ${activeTurrets.size}/${MAX_ACTIVE_TURRETS} | Port: ${activePortals.size}/${MAX_ACTIVE_PORTALS} | Piñ: ${activePinatas.size}/${MAX_ACTIVE_PINATAS}\n` +
       `§8Sierr: ${activeSawblades.size}/${MAX_ACTIVE_SAWBLADES} | Vent: ${activeBlizzards.size}/${MAX_ACTIVE_BLIZZARDS} | Bat: ${activeChaosCakes.size}/${MAX_ACTIVE_CHAOS_CAKES}`
     )
     .button(`Destrucción de Bloques: ${blockBreak ? "§aON" : "§cOFF"}`)
     .button(`Daño a Jugadores: ${playerDmg ? "§aON" : "§cOFF"}`)
+    .button(`🔥 Letalidad: ${lethalitySpec.shortLabel}`)
     .button("§6Kit Fase 1–2 (22 ítems)")
     .button("§dKit Arsenal Prohibido Fase 3 (10 ítems)")
     .button("§bKit Fase 4A · Furia Cinética (9 ítems)")
@@ -8581,14 +10277,19 @@ function openCaosAdminMenu(player) {
       player.sendMessage(`${PREFIX} §fDaño a Jugadores: ${next ? "§aACTIVADO" : "§cDESACTIVADO"}§f.`);
       openCaosAdminMenu(player);
     } else if (res.selection === 2) {
-      giveKitPhase12(player);
+      const nextMode = setLethalityMode(cycleLethalityMode(getLethalityMode()));
+      const nextSpec = getLethalityModeSpec(nextMode);
+      player.sendMessage(`${PREFIX} §e🔥 Letalidad cambiada a: §f${nextSpec.label}§e.`);
+      openCaosAdminMenu(player);
     } else if (res.selection === 3) {
-      giveKitPhase3(player);
+      giveKitPhase12(player);
     } else if (res.selection === 4) {
-      giveKitPhase4A(player);
+      giveKitPhase3(player);
     } else if (res.selection === 5) {
-      giveKitPhase4B(player);
+      giveKitPhase4A(player);
     } else if (res.selection === 6) {
+      giveKitPhase4B(player);
+    } else if (res.selection === 7) {
       disarmAllPyroInRadius(player, 48);
     }
   });
@@ -8625,6 +10326,25 @@ try {
         );
       } catch (e) {
         ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "registerCaosCommand", category: "startup" });
+      }
+      try {
+        register(
+          {
+            name: `${COMMAND_NAMESPACE}:arena`,
+            description: "Arena PvP de Pirotecnia auto-regenerable",
+            permissionLevel: CommandPermissionLevel.Any,
+          },
+          (origin) => {
+            const sender = origin?.sourceEntity;
+            if (!isValidPlayer(sender)) {
+              return { status: CustomCommandStatus.Failure, message: "Este comando solo puede usarse por jugadores." };
+            }
+            system.run(() => openArenaMenu(sender));
+            return { status: CustomCommandStatus.Success, message: "Abriendo Arena PvP de Pirotecnia." };
+          }
+        );
+      } catch (e) {
+        ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "registerArenaCommand", category: "startup" });
       }
     });
   }

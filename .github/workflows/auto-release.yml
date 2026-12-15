@@ -92,6 +92,8 @@ jobs:
           node tools/test-survival-utility.js
           node tools/test-survival-world.js
           node tools/test-survival-rpg.js
+          node tools/test-pyro-arena-lethality.js
+          node tools/test-economy-audit.js
           node tools/test-shared-block.js
           node tools/test-persistence-restart.js
           node tools/audit_security.js

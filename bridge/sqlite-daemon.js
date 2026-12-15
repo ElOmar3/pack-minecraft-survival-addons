@@ -69,7 +69,9 @@ const CRITICAL_LOG_KEYS = new Set([
   'bank_savings_v1', 'bank_loan_v1', 'bank_cd_data_v1',
   'subastas_db', 'auction_pending_proceeds_v1',
   'player_shops_db', 'waystones_db', 'offline_payouts_db',
-  'rpg_skills_db', 'arcane_tables_db'
+  'rpg_skills_db', 'arcane_tables_db',
+  'pyro_arena_config_v1', 'pyro_arena_snapshot_v1', 'pyro_arena_stats_v1',
+  'fcx_pc_lethality_mode'
 ]);
 
 function isCriticalLogKey(key) {

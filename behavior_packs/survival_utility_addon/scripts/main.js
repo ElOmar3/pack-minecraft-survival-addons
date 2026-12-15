@@ -1426,6 +1426,11 @@ function openBackpackDepositMenu(player, openedTier = 0) {
       player.sendMessage("§c[Mochila] §7Ese ítem no puede guardarse en la mochila (shulker, bundle, mochila o libro escrito) para evitar pérdidas.");
       return;
     }
+    const checkSer = serializeItemStack(chosen.item, 1);
+    if (!checkSer.ok && checkSer.reason === "arena_kit_item") {
+      player.sendMessage("§c[Mochila] §7Los ítems temporales de la Arena PvP (§8[Arena Pirotecnia]§7) no pueden guardarse en mochilas.");
+      return;
+    }
     if (chosen.item.amount === 1) {
       executeBackpackDeposit(player, chosen.slotIndex, chosen.item, 1, bp.tier);
       return;
@@ -1453,7 +1458,11 @@ function executeBackpackDeposit(player, slotIndex, expectedItem, amount, openedT
     }
     const ser = serializeItemStack(liveItem, amount);
     if (!ser.ok) {
-      player.sendMessage("§c[Mochila] §7No se puede guardar ese tipo de ítem.");
+      player.sendMessage(
+        ser.reason === "arena_kit_item"
+          ? "§c[Mochila] §7Los ítems temporales de la Arena PvP (§8[Arena Pirotecnia]§7) no pueden guardarse."
+          : "§c[Mochila] §7No se puede guardar ese tipo de ítem."
+      );
       return;
     }
     const bp = loadBackpack(player, openedTier);

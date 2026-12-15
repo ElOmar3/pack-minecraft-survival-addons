@@ -2470,18 +2470,21 @@ function openGuidesMenu(player) {
         break;
       case 12:
         openGuideDetail(player, "Pirotecnia Clandestina",
-          "§6§l🧨 Pirotecnia Clandestina (50 Explosivos)\n" +
-          "§7Un arsenal completo de pólvora, trampas, lanzadores y armas exóticas para combate y espectáculo.\n\n" +
-          "§e🛒 ¿Cómo conseguirlos?\n" +
-          "§7- Craftéalos directamente en tu mesa de trabajo.\n" +
-          "§7- O cómpralos en §a/s:tienda §7→ §e🧨 Pirotecnia Clandestina§7.\n\n" +
+          "§6§l🧨 Pirotecnia Clandestina (50 Explosivos · Modo Terror)\n" +
+          "§7Un arsenal letal de pólvora, trampas, lanzadores y armas exóticas que perforan armadura de §bDiamante§7 y §dNetherita§7.\n\n" +
+          "§e🛒 ¿Cómo conseguirlos y defenderte?\n" +
+          "§7- Craftéalos en tu mesa de trabajo o cómpralos en §a/s:tienda §7→ §e🧨 Pirotecnia Clandestina§7.\n" +
+          "§7- §dDefensa recomendada§7: encanta tu armadura con §d✦ Blindaje Anti-Pólvora I–III §7en la Mesa Arcana (§a/s:arcana§7) para reducir hasta un §a45%§7 el daño y empuje explosivo.\n\n" +
           "§e💥 ¿Qué incluye este arsenal?\n" +
           "§7- §aClásicos y Trampas§7: Petardos, Minas Cebollón y C4 con Detonador Remoto.\n" +
           "§7- §aLanzadores y Caos§7: Bazuca Cohete, Trabuco de Chispas, Morteros y Torito Infernal.\n" +
           "§7- §aArmas Exóticas§7: Bomba Singularidad, Tormenta Tesla, Rayo Orbital, Bomba Crono, Dragón de Fuego, Dron Kamikaze, Torreta de Clan y Piñata Explosiva.\n" +
           "§7- §aMega Espectáculos§7: Baterías automáticas de hasta §e500 tiros§7.\n\n" +
+          "§c🏟 Arena PvP Auto-Regenerable (/s:arena):\n" +
+          "§7- Únete desde §a/s:arena §7para combatir con explosivos usando §eKits seguros de Arena §7(sin perder tu inventario survival ni preocuparte por reparar el mapa).\n" +
+          "§7- La Arena se reconstruye sola al finalizar y premia con §a$1,500 al ganador §7+ §e$300 por baja§7.\n\n" +
           "§a🛡️ Regla de Oro (Protección Total):\n" +
-          "§7Tus §acasas protegidas, Spawn, mascotas domesticadas y jugadores nuevos están 100% a salvo§7. En zonas seguras los explosivos solo lanzan chispas de adorno sin romper bloques ni hacer daño."
+          "§7Fuera de la Arena, tus §acasas protegidas, Spawn, mascotas domesticadas y jugadores nuevos están 100% a salvo§7."
         );
         break;
       case 13:

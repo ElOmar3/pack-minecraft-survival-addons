@@ -1451,7 +1451,14 @@ function openShopRestockMenu(player, shopId) {
       return;
     }
     const ser = serializeShopItem(chosen.item);
-    if (!ser.ok) return;
+    if (!ser.ok) {
+      player.sendMessage(
+        ser.reason === "arena_kit_item"
+          ? "§c[Tienda 3D] §7Los ítems temporales de la Arena PvP (§8[Arena Pirotecnia]§7) no pueden venderse."
+          : "§c[Tienda 3D] §7Ese ítem no puede venderse en tiendas."
+      );
+      return;
+    }
     if (curSig && itemSignature(ser.template) !== curSig) {
       player.sendMessage("§c[Tienda 3D] §7Esta tienda ya vende otro producto. Retira todo el stock y recógela si quieres vender otro ítem.");
       return;
@@ -1486,7 +1493,11 @@ function executeShopRestock(player, shopId, slotIndex, expectedItem, qty) {
     }
     const ser = serializeShopItem(liveItem);
     if (!ser.ok) {
-      player.sendMessage("§c[Tienda 3D] §7Ese ítem no está permitido en tiendas.");
+      player.sendMessage(
+        ser.reason === "arena_kit_item"
+          ? "§c[Tienda 3D] §7Los ítems temporales de la Arena PvP (§8[Arena Pirotecnia]§7) no pueden venderse."
+          : "§c[Tienda 3D] §7Ese ítem no está permitido en tiendas."
+      );
       return;
     }
     if (shop.item && itemSignature(shop.item) !== itemSignature(ser.template)) {

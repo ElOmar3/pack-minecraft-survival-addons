@@ -519,6 +519,7 @@ function sendHelp(sender) {
   reply(sender, "§e/s:qol / /s:mochila / /s:mascotas §7- Tala/veta rápida, mochilas mejorables y silbato.");
   reply(sender, "§e/s:mitienda / /s:waystones §7- Tiendas 3D offline 24/7 y obeliscos con peaje.");
   reply(sender, "§e/s:arcana / /s:habilidades §7(/s:rpg) §7- Mesa Arcana, encantamientos custom y 6 ramas RPG.");
+  reply(sender, "§e/s:arena §7- Arena PvP de Pirotecnia auto-regenerable con premios y Top 10.");
   reply(sender, "§e/s:pvp [activar] §7- Inmunidad de 30m de novato: consulta o renuncia.");
   reply(sender, "§e/s:casino §7- Minijuegos: Cara o Cruz, Blackjack 21, Ruleta y Tragamonedas.");
   reply(sender, "§e/s:tumba / /s:tumbatp §7- Localiza y viaja a tu tumba activa.");
@@ -840,6 +841,7 @@ const ALL_COMMANDS = [
   { name: "/s:arcana", desc: "Administra tus Mesas Arcanas 3D y encantamientos custom", cmd: "s:arcana", cat: "Survival+" },
   { name: "/s:habilidades", desc: "Árbol de 6 Habilidades Pasivas RPG (Niv. 1-25) y Top 10", cmd: "s:habilidades", cat: "Survival+" },
   { name: "/s:rpg", desc: "Alias de /s:habilidades — abre tu progreso RPG", cmd: "s:rpg", cat: "Survival+" },
+  { name: "/s:arena", desc: "Arena PvP de Pirotecnia auto-regenerable con premios en dinero", cmd: "s:arena", cat: "Eventos" },
   { name: "/s:tebex", desc: "Genera tu código de la tienda web", cmd: "s:tebex", cat: "Utilidades" }
 ];
 

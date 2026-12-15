@@ -227,6 +227,12 @@ export function grantAnticheatMoveGrace(player, durationMs = DEFAULT_MOVE_GRACE_
 }
 
 // === SERIALIZACION ANTI-DUPE DE ITEMS DE TIENDA ===
+export const ARENA_KIT_LORE = "§8[Arena Pirotecnia]";
+
+export function hasArenaKitLore(loreList) {
+  return Array.isArray(loreList) && loreList.some((line) => String(line) === ARENA_KIT_LORE);
+}
+
 export function isForbiddenShopItemId(typeId) {
   const id = String(typeId || "").toLowerCase();
   if (!id) return true;
@@ -278,7 +284,10 @@ export function serializeShopItem(itemStack) {
     template.nameTag = itemStack.nameTag.slice(0, 64);
   }
   try {
-    const lore = typeof itemStack.getLore === "function" ? itemStack.getLore() : [];
+    const lore = typeof itemStack.getLore === "function" ? itemStack.getLore() : itemStack.lore;
+    if (hasArenaKitLore(lore)) {
+      return { ok: false, reason: "arena_kit_item" };
+    }
     if (Array.isArray(lore) && lore.length > 0) {
       template.lore = lore.slice(0, 12).map((line) => String(line).slice(0, 80));
     }
