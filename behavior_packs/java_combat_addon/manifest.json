@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "FCX Combate Java Edition",
+    "description": "Motor de combate Java Edition 1.9+ / 1.21+ para BDS 1.26.x: Attack Cooldown, Críticos, Sprint-Knockback, Barrido (Sweep), Ruptura de Escudo con Hacha, Regeneración por Saturación y HUD JSON UI.",
+    "uuid": "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "3f8a1c42-9b70-4e2d-8f15-7c9d2e6a4018",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

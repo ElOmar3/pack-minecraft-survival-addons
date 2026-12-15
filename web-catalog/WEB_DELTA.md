@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.21.0 — 2026-12-15
+- **Entró:** `java_combat_addon` `v1.0.0` (BP 32), `java_combat_rp` `v1.0.0` (RP 4: HUD JSON UI bajo mira/hotbar, partícula `fcx:sweep_attack` y 8 SFX `fcx.combat.*`) y ficha `web-catalog/addons/java-combat.md`.
+- **Cambió:** `anticheat_addon` a `v1.1.1` (gracia `anticheat:combat_grace`), `manifest_addons.json` a `release_version: "1.21.0"` (`32` BP / `4` RP), `installation.md`, `changelog.md`, `addons/anticheat.md` y `catalog.json`.
+- **Eliminó:** —
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`32/32/4`).
+
 ## 1.20.1 — 2026-12-15
 - **Entró:** hotfix crítico de economía y seguridad en 9 Behavior Packs (`server-boosters`, `quests`, `currency`, `shop`, `protection`, `auction-house`, `fcx-limited-admin`, `clans`, `core-commands`): reembolsos, rollback de terrenos extra, sincronización `boosters:activate_jobs`, contrato único `currency:vault_tx`, liderazgo real de clan, `openBankTierInfoDialog`, `adminSystemLocked` persistido, líquidos en coliseos, `maxMembers`, nametags `ranks_addon`/`badge:` y TEMPBAN.
 - **Cambió:** versiones de los 9 packs (`1.0.1`/`1.1.2`/`1.0.2`), `manifest_addons.json.release_version` a `1.20.1`, `web-catalog/catalog.json` y fichas de los addons modificados; 31 `summary` preservados.

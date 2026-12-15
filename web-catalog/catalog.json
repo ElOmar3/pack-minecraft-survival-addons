@@ -9,13 +9,13 @@
     "summary": "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
     "url": "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE"
   },
-  "packVersion": "1.20.1",
+  "packVersion": "1.21.0",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-15T20:27:14.303Z",
+  "generatedAt": "2026-12-15T21:10:03.232Z",
   "stats": {
-    "totalAddons": 31,
-    "behaviorPacks": 31,
-    "resourcePacks": 3
+    "totalAddons": 32,
+    "behaviorPacks": 32,
+    "resourcePacks": 4
   },
   "categories": [
     "Supervivencia",
@@ -546,13 +546,13 @@
       "slug": "anticheat",
       "name": "Anti-Cheat Addon",
       "rawName": "Anti-Cheat Addon",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "packs": [
         "BP"
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Anticheat V2 v1.1.0: 6 módulos con VL (combate, movimiento, bloques, inventario, X-Ray y anti-flood), modos MONITOR/BALANCEADO/ESTRICTO, panel /s:anticheat, gracia cross-addon y combate-log con ban de 10 min.",
+      "summary": "Anticheat V2 v1.1.1: 6 módulos con VL (combate, movimiento, bloques, inventario, X-Ray y anti-flood), modos MONITOR/BALANCEADO/ESTRICTO, panel /s:anticheat, gracias cross-addon (combate/movimiento) y combat-log.",
       "uuids": {
         "bp": "b78e1215-fb8b-4a57-b248-cb580ee4f1ab",
         "rp": null
@@ -560,6 +560,7 @@
       "dependencies": [
         "fcx-limited-admin",
         "home-spawn",
+        "java-combat",
         "pyro-combat"
       ],
       "minEngineVersion": "1.26.0",
@@ -804,6 +805,36 @@
         "resource_packs/survival_plus_rp"
       ],
       "detailDoc": "web-catalog/addons/survival-rpg.md"
+    },
+    {
+      "slug": "java-combat",
+      "name": "FCX Combate Java Edition",
+      "rawName": "FCX Combate Java Edition",
+      "version": "1.0.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Combate",
+      "status": "estable",
+      "summary": "Combate Java Edition v1.0.0: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y Resource Pack con indicador en mira y hotbar.",
+      "uuids": {
+        "bp": "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91",
+        "rp": "38b1f35a-9c87-4fd0-a48a-1cb49159f431"
+      },
+      "dependencies": [
+        "clans",
+        "fcx-limited-admin",
+        "home-spawn",
+        "newbie",
+        "protection"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/java_combat_addon",
+        "resource_packs/java_combat_rp"
+      ],
+      "detailDoc": "web-catalog/addons/java-combat.md"
     }
   ]
 }

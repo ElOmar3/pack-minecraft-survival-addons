@@ -1,0 +1,5 @@
+pack.name=Java Combat RP
+pack.description=Crosshair and hotbar pixel-art recharge indicator, sweep attack particle and 8 Java combat SFX for FCX Bedrock Addons.
+fcx.java_combat.hud.crosshair=Crosshair attack indicator
+fcx.java_combat.hud.hotbar=Hotbar attack indicator
+fcx.java_combat.shield.broken=Shield disabled (5.0s)

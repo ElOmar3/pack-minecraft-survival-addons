@@ -172,7 +172,7 @@
     "version": [
       1,
       1,
-      0
+      1
     ]
   },
   {
@@ -241,6 +241,14 @@
   },
   {
     "pack_id": "8ddedbd2-3760-43ca-8ddd-93218d76f16b",
+    "version": [
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "pack_id": "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91",
     "version": [
       1,
       0,

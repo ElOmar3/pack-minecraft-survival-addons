@@ -96,6 +96,7 @@ const CURATED_CATEGORY_BY_SLUG = new Map([
   ["survival-utility", "Supervivencia"],
   ["survival-world", "Mundo"],
   ["survival-rpg", "RPG"],
+  ["java-combat", "Combate"],
 ]);
 
 /** Reglas de respaldo para addons nuevos que no estén en el mapa curado. */

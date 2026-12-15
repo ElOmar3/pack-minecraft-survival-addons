@@ -1,0 +1,30 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Java Combat RP",
+    "description": "FCX Java Combat RP v1.0.0: indicador pixel-art de recarga bajo la mira y hotbar (JSON UI), partícula animada de barrido (fcx:sweep_attack) y 8 SFX originales OGG Vorbis 44.1 kHz.",
+    "uuid": "38b1f35a-9c87-4fd0-a48a-1cb49159f431",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "description": "JSON UI HUD, partícula de barrido y SFX de Combate Java FCX",
+      "type": "resources",
+      "uuid": "414b65a1-0a30-4dc9-8fa5-5ef51f37ce5e",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

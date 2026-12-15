@@ -1,7 +1,7 @@
 ---
 slug: anticheat
 name: Anti-Cheat Addon
-version: 1.1.0
+version: 1.1.1
 category: Seguridad
 status: estable
 packs: [BP]
@@ -9,13 +9,13 @@ bpUuid: "b78e1215-fb8b-4a57-b248-cb580ee4f1ab"
 rpUuid: ""
 minEngineVersion: "1.26.0"
 sourcePaths: ["behavior_packs/anticheat_addon"]
-dependencies: ["fcx-limited-admin", "home-spawn", "pyro-combat"]
+dependencies: ["fcx-limited-admin", "home-spawn", "java-combat", "pyro-combat"]
 lastUpdated: 2026-12-15
 ---
 
 # Anti-Cheat Addon
 
-> Anticheat V2 v1.1.0: 6 módulos con VL (combate, movimiento, bloques, inventario, X-Ray y anti-flood), modos MONITOR/BALANCEADO/ESTRICTO, panel /s:anticheat, gracia cross-addon y combate-log con ban de 10 min.
+> Anticheat V2 v1.1.1: 6 módulos con VL (combate, movimiento, bloques, inventario, X-Ray y anti-flood), modos MONITOR/BALANCEADO/ESTRICTO, panel /s:anticheat, gracias cross-addon (combate/movimiento) y combat-log.
 
 ## Qué añade
 
@@ -43,7 +43,7 @@ lastUpdated: 2026-12-15
 - **Rol visual de FCX Limited Admin:** `ExemptionManager.isPlayerStaff()` lee la propiedad `fcx_admin:visual_role_v1` del jugador en SQLite bajo el addon `fcx_limited_admin`; si tiene un rol visual no vacío, queda exento como staff.
 - **Modo de juego:** creativo y espectador quedan exentos mediante `getGameMode()`.
 - **Tags de exención suave:** `anticheat_bypass`, `ac_bypass` y `staff_mode` eximen por completo. El tag `event_mode` solo afecta a la gracia de movimiento, que se aplica en el analizador de movimiento y en las comprobaciones de colocación de bloques (no es una exención global).
-- **Propiedades de gracia:** `fcx_ac_move_grace_until` y `fcx_ac_break_grace_until` son propiedades dinámicas del jugador con marca de tiempo en milisegundos. `ExemptionManager` exporta `grantMoveGrace(player, durationMs = 3000)` y `grantBreakGrace(player, durationMs = 2000)`, que solo extienden la ventana si el nuevo valor es mayor.
+- **Propiedades y canal de gracia:** `fcx_ac_move_grace_until`, `fcx_ac_break_grace_until` y `fcx_ac_combat_grace_until` son propiedades dinámicas del jugador con marca de tiempo en milisegundos. `ExemptionManager` exporta `grantMoveGrace(player, durationMs = 3000)`, `grantBreakGrace(player, durationMs = 2000)` y `grantCombatGrace(player, durationMs = 450)`, además de los listeners servidor-exclusivos `anticheat:combat_grace` y `anticheat:move_grace` en `scriptEventReceive` (bloquean cualquier origen de jugador). `CombatAnalyzer.analyzeHit()` omite las comprobaciones de alcance, ángulo y CPS mientras `hasCombatGrace(attacker)` esté activo, conservando el registro de Combat Tag PvP.
 - **Gracia por daño:** `entityHurt` añade una exención interna de knockback de 1500 ms al jugador herido. Movimiento también respeta las razones internas `teleport` y `move_grace`; los bloqueos de ruptura respetan `break_grace`.
 - Un salto horizontal mayor de 35 bloques en un intervalo se interpreta como teletransporte implícito de otro addon y reinicia la línea base de movimiento sin infracción.
 - Los jugadores exentos nunca reciben VL ni sanciones; en movimiento se limpia su estado y en inventario se omiten.
@@ -135,19 +135,19 @@ El addon no añade recetas, ítems, bloques ni Resource Pack. Su uso es administ
 
 ## Compatibilidad/Dependencias
 
-- **Versiones:** Behavior Pack `1.1.0` (UUID `b78e1215-fb8b-4a57-b248-cb580ee4f1ab`), `min_engine_version` `1.26.0`, sin Resource Pack emparejado.
+- **Versiones:** Behavior Pack `1.1.1` (UUID `b78e1215-fb8b-4a57-b248-cb580ee4f1ab`), `min_engine_version` `1.26.0`, sin Resource Pack emparejado.
 - **Script APIs:** `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. Formularios abiertos mediante `safeOpenForm` con manejo de `FormCancelationReason.UserBusy`, `canceled` y validez del jugador.
-- **Dependencias del catálogo:** `fcx-limited-admin`, `home-spawn` y `pyro-combat`.
+- **Dependencias del catálogo:** `fcx-limited-admin`, `home-spawn`, `java-combat` y `pyro-combat`.
 - **Contratos reales observados en código:**
   - `fcx_limited_admin`: lectura de `fcx_admin:visual_role_v1` en SQLite para reconocer staff con rol visual; el tag `fcx_admin:badge_role:<ROL>` también exime como staff.
-  - Ventanas de gracia `fcx_ac_move_grace_until` y `fcx_ac_break_grace_until` consumidas por movimiento y ruptura de bloques. En el repositorio las escriben `home_spawn_addon`, `pyro_combat_addon` y `survival_world_addon` (movimiento) y `survival_utility_addon` (ruptura).
+  - Ventanas de gracia `fcx_ac_move_grace_until`, `fcx_ac_break_grace_until` y `fcx_ac_combat_grace_until` consumidas por movimiento, ruptura de bloques y combate. En el repositorio las escriben `home_spawn_addon`, `pyro_combat_addon`, `survival_world_addon` y `java_combat_addon` (movimiento/empuje), `survival_utility_addon` (ruptura) y `java_combat_addon` (combate y barrido AOE, vía propiedad y `scriptevent anticheat:combat_grace`).
   - `bans_db`: persistencia de bans propia en `anticheat_addon/world/bans_db`; no comparte namespace con `protection_addon/world/bans_db`.
   - Persistencia SQLite V3 mediante el puente global `__sqlite_get_prop_v2__`, `__sqlite_set_prop_v2__` y protocolo `sqlite:*`; el módulo `ErrorReporter.js` solo deduplica errores en consola (ventana de 60 s, máximo 200 fingerprints), sin colector externo.
 - **Rendimiento:** sin `dimension.getEntities()` en bucles; solo `world.getAllPlayers()` en muestreos escalonados (movimiento cada 5 ticks, inventario cada 20 ticks con lote de 2, bans cada 100 ticks con pausa por lag de 20 ticks) y comprobaciones perezosas de bloques solo cuando una medición supera el umbral.
 
 ## Notas de versión
 
-- Versión actual del manifiesto: `1.1.0`, min_engine `1.26.0`; descripción del manifiesto: "Anticheat V2 modular, event-driven y ultra-ligero con ventanas de gracia y panel admin.".
+- Versión actual del manifiesto: `1.1.1`, min_engine `1.26.0`; descripción del manifiesto: "Anticheat V2 modular, event-driven y ultra-ligero con ventanas de gracia y panel admin.". En `1.1.1` se incorporó `fcx_ac_combat_grace_until` y el canal `anticheat:combat_grace` / `anticheat:move_grace` para compatibilidad con el barrido AOE de `java_combat_addon`.
 - No existen archivos de changelog por addon en el repositorio; todas las cifras y flujos descritos corresponden al código y manifiesto vigentes.
 - **Discrepancias y observaciones detectadas en código:**
   - El módulo `chat` se etiqueta como "Anti-Spam / Anti-Flood", pero `checkTextSpam()` no está conectado a ningún evento de chat; solo están activos el límite de interacciones y el de scriptevents de jugador, y sus valores de retorno no cancelan las acciones.

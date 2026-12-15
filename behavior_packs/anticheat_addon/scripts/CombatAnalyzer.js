@@ -76,10 +76,11 @@ export class CombatAnalyzer {
 
     const st = this._getState(key, now);
     const flags = [];
+    const hasCombatGrace = ExemptionManager.hasCombatGrace(attacker, now);
 
     // 1. Reach real 3D
     const reach = computeReach3D(attacker, victim);
-    if (reach > Config.combat.maxReachBlocks) {
+    if (!hasCombatGrace && reach > Config.combat.maxReachBlocks) {
       const weight = reach > 6.2 ? 4 : 2;
       ViolationManager.addViolation(
         attacker,
@@ -94,48 +95,50 @@ export class CombatAnalyzer {
     }
 
     // 2. KillAura / Ángulo imposible (producto punto con racha para tolerar giros en móvil)
-    try {
-      const viewDir = attacker.getViewDirection?.();
-      if (viewDir && victim.location && attacker.location) {
-        let eye;
-        try {
-          eye = attacker.getHeadLocation?.() || { x: attacker.location.x, y: attacker.location.y + 1.62, z: attacker.location.z };
-        } catch {
-          eye = { x: attacker.location.x, y: attacker.location.y + 1.62, z: attacker.location.z };
-        }
-        const dx = victim.location.x - eye.x;
-        const dy = (victim.location.y + 0.9) - eye.y;
-        const dz = victim.location.z - eye.z;
-        const horizDist = Math.hypot(dx, dz);
-        const mag = Math.hypot(dx, dy, dz);
+    if (!hasCombatGrace) {
+      try {
+        const viewDir = attacker.getViewDirection?.();
+        if (viewDir && victim.location && attacker.location) {
+          let eye;
+          try {
+            eye = attacker.getHeadLocation?.() || { x: attacker.location.x, y: attacker.location.y + 1.62, z: attacker.location.z };
+          } catch {
+            eye = { x: attacker.location.x, y: attacker.location.y + 1.62, z: attacker.location.z };
+          }
+          const dx = victim.location.x - eye.x;
+          const dy = (victim.location.y + 0.9) - eye.y;
+          const dz = victim.location.z - eye.z;
+          const horizDist = Math.hypot(dx, dz);
+          const mag = Math.hypot(dx, dy, dz);
 
-        if (horizDist > Config.combat.minAngleCheckDist && mag > 0.01) {
-          const dot = ((viewDir.x * dx) + (viewDir.y * dy) + (viewDir.z * dz)) / mag;
-          if (dot < Config.combat.minAngleDot) {
-            st.angleStreak++;
-            if (st.angleStreak >= Config.combat.angleStreakThreshold) {
-              const weight = dot < 0 ? 4 : 3;
-              ViolationManager.addViolation(
-                attacker,
-                "combat.killaura_angle",
-                dot,
-                Config.combat.minAngleDot,
-                weight,
-                { dot: Number(dot.toFixed(3)), streak: st.angleStreak, summary: `dot ${dot.toFixed(2)} (${st.angleStreak} golpes)` },
-                { now }
-              );
-              st.angleStreak = 0;
-              flags.push("angle");
+          if (horizDist > Config.combat.minAngleCheckDist && mag > 0.01) {
+            const dot = ((viewDir.x * dx) + (viewDir.y * dy) + (viewDir.z * dz)) / mag;
+            if (dot < Config.combat.minAngleDot) {
+              st.angleStreak++;
+              if (st.angleStreak >= Config.combat.angleStreakThreshold) {
+                const weight = dot < 0 ? 4 : 3;
+                ViolationManager.addViolation(
+                  attacker,
+                  "combat.killaura_angle",
+                  dot,
+                  Config.combat.minAngleDot,
+                  weight,
+                  { dot: Number(dot.toFixed(3)), streak: st.angleStreak, summary: `dot ${dot.toFixed(2)} (${st.angleStreak} golpes)` },
+                  { now }
+                );
+                st.angleStreak = 0;
+                flags.push("angle");
+              }
+            } else {
+              st.angleStreak = Math.max(0, st.angleStreak - 1);
             }
-          } else {
-            st.angleStreak = Math.max(0, st.angleStreak - 1);
           }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     // 3. Autoclicker / CPS (> 19 CPS sostenidos durante 2 ventanas consecutivas, auto-pausa por TPS)
-    if (!PerformanceMonitor.isPaused()) {
+    if (!hasCombatGrace && !PerformanceMonitor.isPaused()) {
       const elapsed = now - st.windowStartMs;
       if (elapsed >= 1000) {
         const prevCps = st.windowCount;

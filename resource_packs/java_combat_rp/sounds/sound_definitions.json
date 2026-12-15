@@ -1,0 +1,101 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "fcx.combat.attack.strong": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_strong",
+          "volume": 0.9,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.attack.weak": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_weak",
+          "volume": 0.8,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.attack.crit": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_crit",
+          "volume": 0.95,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.attack.sweep": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_sweep",
+          "volume": 0.92,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.attack.knockback": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_knockback",
+          "volume": 0.95,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.attack.nodamage": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/attack_nodamage",
+          "volume": 0.75,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.shield.block": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/shield_block",
+          "volume": 0.95,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.combat.shield.break": {
+      "category": "player",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx_combat/shield_break",
+          "volume": 1.0,
+          "pitch": 1.0,
+          "load_on_low_memory": true
+        }
+      ]
+    }
+  }
+}

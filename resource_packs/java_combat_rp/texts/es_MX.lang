@@ -1,0 +1,5 @@
+pack.name=Java Combat RP
+pack.description=Indicador HUD pixel-art bajo la mira y hotbar, partícula de barrido y 8 sonidos de combate Java para FCX Bedrock Addons.
+fcx.java_combat.hud.crosshair=Indicador bajo la mira
+fcx.java_combat.hud.hotbar=Indicador junto a la hotbar
+fcx.java_combat.shield.broken=Escudo roto (5.0s)

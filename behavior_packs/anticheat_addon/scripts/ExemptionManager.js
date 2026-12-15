@@ -4,6 +4,7 @@ import { playerKey } from "./Identity.js";
 
 export const MOVE_GRACE_PROP = "fcx_ac_move_grace_until";
 export const BREAK_GRACE_PROP = "fcx_ac_break_grace_until";
+export const COMBAT_GRACE_PROP = "fcx_ac_combat_grace_until";
 
 const SOFT_EXEMPT_TAGS = [
   "anticheat_bypass",
@@ -63,6 +64,27 @@ export function grantBreakGrace(player, durationMs = 2000) {
     const currentUntil = Number(player.getDynamicProperty?.(BREAK_GRACE_PROP) || 0);
     if (targetUntil > currentUntil) {
       player.setDynamicProperty(BREAK_GRACE_PROP, targetUntil);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Otorga una ventana breve de gracia de combate (ej. barrido/empuje Java Combat).
+ * @param {import("@minecraft/server").Player} player
+ * @param {number} durationMs
+ */
+export function grantCombatGrace(player, durationMs = 500) {
+  if (!player || typeof player.setDynamicProperty !== "function") return false;
+  const dur = Math.max(0, Math.min(5000, Number(durationMs) || 0));
+  if (dur <= 0) return false;
+  try {
+    const targetUntil = Date.now() + dur;
+    const currentUntil = Number(player.getDynamicProperty?.(COMBAT_GRACE_PROP) || 0);
+    if (targetUntil > currentUntil) {
+      player.setDynamicProperty(COMBAT_GRACE_PROP, targetUntil);
     }
     return true;
   } catch {
@@ -187,6 +209,16 @@ export class ExemptionManager {
     } catch {}
     const key = playerKey(player);
     return this.isExempt(key, "break_grace", now);
+  }
+
+  static hasCombatGrace(player, now = Date.now()) {
+    if (!player) return false;
+    try {
+      const propUntil = Number(player.getDynamicProperty?.(COMBAT_GRACE_PROP) || 0);
+      if (propUntil > now) return true;
+    } catch {}
+    const key = playerKey(player);
+    return this.isExempt(key, "combat_grace", now);
   }
 
   static clearPlayer(key) {

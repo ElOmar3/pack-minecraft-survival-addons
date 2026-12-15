@@ -205,3 +205,19 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 - `clans`: valida `maxMembers` según el nivel del clan al invitar y al unirse; corrige la lectura de `equipped_title` y `ranks:special_label_v1` en el namespace `ranks_addon` e incluye el prefijo `badge:` en el bucle de nametags.
 - `core-commands`: el formulario "MODERACIÓN: TEMPBAN" invoca `s:tempban "<jugador>" "<duracion>" "<motivo>"` con el orden de parámetros esperado por `fcx_limited_admin`.
 - Catálogo web sincronizado: `web-catalog/catalog.json` refleja las 9 versiones actualizadas preservando los 31 `summary`; se actualizan las fichas de los addons modificados.
+
+## v1.21.0 — 2026-12-15
+
+### Añadido
+
+- Motor de combate tipo Java Edition (`java_combat_addon` `v1.0.0`, BP 32 + `java_combat_rp` `v1.0.0`, RP 4):
+  - Tabla de armas Java (`WeaponData.js`: espadas, hachas, picos, palas, azadas, tridente y maza) con modificadores Prisa (`+10%`/nivel) y Fatiga (`-10%`/nivel), multiplicador `0.2 + 0.8 * charge^2` y reinicio por golpe y cambio de slot (`CooldownManager.js`).
+  - Prioridad Java exacta (`NoDamage > Weak > Sprint-Knockback > Critical > Sweep > Strong`), neutralización de críticos falsos de Bedrock, barrido AOE respetando safezones, Spawn, claims no-PvP, clanes, novatos, mascotas y entidades `fcx:*` (`CombatEngine.js` y `ProtectionGuard.js`).
+  - Bloqueo frontal y ruptura de escudo por `100` ticks (`5.0 s`) contra hachas (`ShieldManager.js`), regeneración rápida por saturación (`10` ticks) y lenta (`80` ticks) respetando `naturalRegeneration` (`RegenEngine.js`).
+  - Resource Pack `java_combat_rp`: indicador JSON UI bajo la mira (`§f§c§1§a`) y junto a la hotbar (`§f§c§1§b`) con filtro en `hud_title_text/title_frame/title`, partícula flipbook `fcx:sweep_attack` (`256×32`) y 8 SFX OGG Vorbis 44.1 kHz (`fcx.combat.*`).
+  - Menús `/s:combate` y `/s:admincombate` con persistencia SQLite V3 (`java_combat_config_v1` protegida en `bridge/database.js`), suite `tools/test-java-combat.js` y validador `tools/validate-java-combat-pack.mjs`.
+
+### Cambiado
+
+- `anticheat_addon` sube a `v1.1.1`: incorpora `fcx_ac_combat_grace_until` y listeners servidor-exclusivos `anticheat:combat_grace` y `anticheat:move_grace` para evitar falsos positivos durante barridos AOE y sprint-knockback.
+- Actualizados `manifest_addons.json` (`release_version: "1.21.0"`, `32` BP / `4` RP), `world_config/`, `scripts/export-web-catalog.mjs` y `web-catalog/`.

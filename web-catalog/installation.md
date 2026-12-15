@@ -1,13 +1,13 @@
 # Instalación — FCX Bedrock Addons
 
-Guía técnica de instalación de la suite **FCX Bedrock Addons** (`v1.20.0`): 31 Behavior Packs y 3 Resource Packs, con Script API `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0` y persistencia externa **SQLite V3** en servidores dedicados. El despliegue de producción está pensado para **Minecraft Bedrock Dedicated Server (BDS) 1.26.x**; en mundos locales y Realms los packs pueden cargarse, pero el puente SQLite no puede ejecutarse y la persistencia de negocio queda limitada.
+Guía técnica de instalación de la suite **FCX Bedrock Addons** (`v1.21.0`): 32 Behavior Packs y 4 Resource Packs, con Script API `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0` y persistencia externa **SQLite V3** en servidores dedicados. El despliegue de producción está pensado para **Minecraft Bedrock Dedicated Server (BDS) 1.26.x**; en mundos locales y Realms los packs pueden cargarse, pero el puente SQLite no puede ejecutarse y la persistencia de negocio queda limitada.
 
 ## Requisitos
 
-- **Servidor:** Minecraft Bedrock Dedicated Server `1.26.x`; el repositorio declara `server_version_tested: "1.26.60.0"` en `manifest_addons.json`. El manifiesto mayoritario es `min_engine_version: [1, 26, 0]` (28 de 31 Behavior Packs y 2 de 3 Resource Packs); los 3 módulos Survival+ y `survival_plus_rp` declaran `min_engine_version: [1, 21, 50]`, pero la suite se distribuye y prueba como conjunto en BDS `1.26.x`.
+- **Servidor:** Minecraft Bedrock Dedicated Server `1.26.x`; el repositorio declara `server_version_tested: "1.26.60.0"` en `manifest_addons.json`. El manifiesto mayoritario es `min_engine_version: [1, 26, 0]` (29 de 32 Behavior Packs y 3 de 4 Resource Packs); los 3 módulos Survival+ y `survival_plus_rp` declaran `min_engine_version: [1, 21, 50]`, pero la suite se distribuye y prueba como conjunto en BDS `1.26.x`.
 - **Node.js:** `>= 22.5.0` según `bridge/package.json`; el puente intenta primero `node:sqlite` nativo y, si no está disponible, usa `better-sqlite3` declarado como dependencia opcional. `start-server.sh` exige Node.js 22 o superior.
 - **Sistema operativo:** Linux/VPS con Bash para `install.sh` y `start-server.sh`; en Windows se incluye `start-server.bat` para lanzar el demonio con `bedrock_server.exe`.
-- **Script APIs:** los 31 Behavior Packs declaran `@minecraft/server` `2.11.0`; 26 de ellos declaran además `@minecraft/server-ui` `2.3.0`. Ningún manifiesto declara `@minecraft/server-net` ni `capabilities` experimentales, y no hay módulos de tipo `experimental` o `beta`.
+- **Script APIs:** los 32 Behavior Packs declaran `@minecraft/server` `2.11.0`; 27 de ellos declaran además `@minecraft/server-ui` `2.3.0`. Ningún manifiesto declara `@minecraft/server-net` ni `capabilities` experimentales, y no hay módulos de tipo `experimental` o `beta`.
 - **Opciones experimentales:** no se requiere activar Beta APIs ni experimentos de Script API. Los manifiestos no declaran capacidades experimentales y la documentación del repositorio (`README.md`, `AGENTS.md`) especifica cero toggles experimentales. Si tu BDS restringe módulos en `config/default/permissions.json`, deben estar permitidos `@minecraft/server` y `@minecraft/server-ui` en `allowed_modules`; no se necesita `@minecraft/server-net`.
 - **Opciones de `server.properties`:** `allow-cheats=true` (la suite lo recomienda y `install.sh` avisa si está desactivado porque algunos scripts y comandos lo requieren), `content-log-console-output-enabled=true` (obligatorio para que el demonio SQLite lea las líneas `[SQLITE_SAVE_V1]`, `[SQLITE_SAVE_CHUNK_V1]` y `[SQLITE_REQUEST_SYNC]` emitidas por consola) y se recomienda `content-log-file-enabled=true` para depurar. `level-name` define la carpeta del mundo donde `install.sh` copia las listas de activación.
 
@@ -15,10 +15,10 @@ Guía técnica de instalación de la suite **FCX Bedrock Addons** (`v1.20.0`): 3
 
 ```text
 pack-minecraft-survival-addons/
-├── behavior_packs/          # 31 Behavior Packs (scripts ES Modules, datos, entidades e ítems)
-├── resource_packs/          # 3 Resource Packs: christmas_event_rp, pyro_combat_rp, survival_plus_rp
+├── behavior_packs/          # 32 Behavior Packs (scripts ES Modules, datos, entidades e ítems)
+├── resource_packs/          # 4 Resource Packs: christmas_event_rp, pyro_combat_rp, survival_plus_rp, java_combat_rp
 ├── bridge/                  # Demonio SQLite V3: sqlite-daemon.js, database.js, package.json, test-bridge.js
-├── world_config/            # world_behavior_packs.json (31) y world_resource_packs.json (3)
+├── world_config/            # world_behavior_packs.json (32) y world_resource_packs.json (4)
 ├── manifest_addons.json     # Inventario maestro de UUIDs, versiones y release_version
 ├── tools/                   # sync-shared.js, build-mcpacks.js, build-release.py, generadores, tests y validadores
 ├── install.sh               # Instalador Linux/VPS
@@ -28,8 +28,8 @@ pack-minecraft-survival-addons/
 └── data/                    # Base SQLite local por defecto fuera del BDS; en BDS se usa <bds>/data/
 ```
 
-- **Inventario maestro:** `manifest_addons.json` contiene `release_version: "1.20.0"`, `server_version_tested: "1.26.60.0"`, `script_api_module: "@minecraft/server 2.11.0"`, 31 Behavior Packs y 3 Resource Packs con UUID y versión.
-- **Listas de activación:** `world_config/world_behavior_packs.json` contiene exactamente las 31 entradas de `manifest_addons.json` con sus versiones actuales; `world_config/world_resource_packs.json` contiene las 3 entradas de Resource Packs.
+- **Inventario maestro:** `manifest_addons.json` contiene `release_version: "1.21.0"`, `server_version_tested: "1.26.60.0"`, `script_api_module: "@minecraft/server 2.11.0"`, 32 Behavior Packs y 4 Resource Packs con UUID y versión.
+- **Listas de activación:** `world_config/world_behavior_packs.json` contiene exactamente las 32 entradas de `manifest_addons.json` con sus versiones actuales; `world_config/world_resource_packs.json` contiene las 4 entradas de Resource Packs.
 - **Resource Packs y su relación con los Behavior Packs:**
 
 | Resource Pack | UUID | Versión | Behavior Packs que lo usan |
@@ -37,8 +37,9 @@ pack-minecraft-survival-addons/
 | `christmas_event_rp` | `d4e4083d-a51a-4e31-944d-287d76d882c7` | 1.11.0 | `christmas_event_addon` |
 | `pyro_combat_rp` | `b938f693-0823-4619-b21d-ff68f4fd0313` | 1.4.0 | `pyro_combat_addon` |
 | `survival_plus_rp` | `f31d8843-a973-4ab8-9390-ee5736f114d2` | 1.3.0 | `survival_utility_addon`, `survival_world_addon` y `survival_rpg_addon` (RP unificado compartido) |
+| `java_combat_rp` | `38b1f35a-9c87-4fd0-a48a-1cb49159f431` | 1.0.0 | `java_combat_addon` |
 
-- **Empaquetado local:** `node tools/build-mcpacks.js` genera un `.mcpack` por Behavior Pack y por Resource Pack en `mcpacks/` (31 + 3), con ZIP POSIX, verificación CRC y exclusión de secretos. El archivo `OwnerProvisioning.js` se excluye y, cuando un pack lo importa, el empaquetador inyecta una copia exacta de `OwnerProvisioning.example.js` (plantilla deshabilitada) como valor por defecto seguro. El flujo de GitHub Actions (`tools/build-release.py`) genera además el ZIP completo de BDS, el `.mcaddon` con todos los addons y el paquete navideño independiente con `SHA256SUMS.txt`.
+- **Empaquetado local:** `node tools/build-mcpacks.js` genera un `.mcpack` por Behavior Pack y por Resource Pack en `mcpacks/` (32 + 4), con ZIP POSIX, verificación CRC y exclusión de secretos. El archivo `OwnerProvisioning.js` se excluye y, cuando un pack lo importa, el empaquetador inyecta una copia exacta de `OwnerProvisioning.example.js` (plantilla deshabilitada) como valor por defecto seguro. El flujo de GitHub Actions (`tools/build-release.py`) genera además el ZIP completo de BDS, el `.mcaddon` con todos los addons y el paquete navideño independiente con `SHA256SUMS.txt`.
 
 ## Instalación en Servidor Dedicado (BDS)
 
@@ -55,7 +56,7 @@ chmod +x install.sh start-server.sh
 
 1. Detecta la carpeta del mundo leyendo `level-name=` de `server.properties` (por defecto `Bedrock level`).
 2. Respalda `behavior_packs/fcx_limited_admin/scripts/config/OwnerProvisioning.js` si ya existe en el servidor; borra y recopía cada Behavior Pack desde el repositorio a la carpeta `behavior_packs/` del BDS; elimina cualquier `OwnerProvisioning.js` copiado desde el repo y restaura el respaldo del servidor o copia `OwnerProvisioning.example.js` a `OwnerProvisioning.js` si no había respaldo.
-3. Borra y recopía los 3 Resource Packs en `resource_packs/` del BDS.
+3. Borra y recopía los 4 Resource Packs en `resource_packs/` del BDS.
 4. Copia `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` dentro de `worlds/<level-name>/`.
 5. Revisa `server.properties`: avisa y ofrece activar `allow-cheats=true` si está en `false`; avisa y ofrece activar `content-log-console-output-enabled=true` si falta o no es verdadero; informa si `content-log-file-enabled=true` no está activo.
 6. Verifica `config/default/permissions.json` de forma no destructiva y avisa si `allowed_modules` no menciona `@minecraft/server-ui`; no sobrescribe la configuración sensible.
@@ -80,17 +81,17 @@ El script `start-server.sh` ejecuta `node bridge/sqlite-daemon.js --bds-path /ru
 
 ### Instalación manual en BDS
 
-1. Copia los 31 directorios de `behavior_packs/` a `behavior_packs/` en la raíz del BDS.
-2. Copia los 3 directorios de `resource_packs/` a `resource_packs/` en la raíz del BDS.
+1. Copia los 32 directorios de `behavior_packs/` a `behavior_packs/` en la raíz del BDS.
+2. Copia los 4 directorios de `resource_packs/` a `resource_packs/` en la raíz del BDS.
 3. Copia `world_config/world_behavior_packs.json` y `world_config/world_resource_packs.json` a `worlds/<level-name>/` (sustituyendo las listas existentes; las versiones deben coincidir con los `manifest.json` copiados).
 4. Copia `bridge/` y `tools/` a la raíz del BDS. En Windows, coloca `start-server.bat` junto a `bridge/` o ejecuta `node bridge/sqlite-daemon.js --bds-path "C:\ruta\bds" --auto-restart`.
 5. Arranca con `./start-server.sh` en Linux o `start-server.bat` en Windows.
 
 ## Instalación en Mundo Local y Realms
 
-- **Paquetes para cliente:** usa el `.mcaddon` completo de la release (31 Behavior Packs + 3 Resource Packs) o importa los `.mcpack` generados con `node tools/build-mcpacks.js` desde la pantalla de recursos de Minecraft Bedrock. Activa los 31 Behavior Packs y los 3 Resource Packs en la configuración del mundo; `survival_plus_rp` se activa una sola vez para los 3 módulos Survival+.
-- **Colocación manual en un mundo local:** copia los 31 directorios de `behavior_packs/` a la carpeta `behavior_packs/` del mundo, los 3 de `resource_packs/` a `resource_packs/` del mundo y los dos JSON de `world_config/` a la raíz del mundo. Las entradas de las listas deben conservar `pack_id` y `version` exactos de los manifiestos copiados.
-- **Realms:** sube un mundo creado localmente con los 31 Behavior Packs y 3 Resource Packs activados; no es posible subir el demonio Node.js `bridge/` a Realms.
+- **Paquetes para cliente:** usa el `.mcaddon` completo de la release (32 Behavior Packs + 4 Resource Packs) o importa los `.mcpack` generados con `node tools/build-mcpacks.js` desde la pantalla de recursos de Minecraft Bedrock. Activa los 32 Behavior Packs y los 4 Resource Packs en la configuración del mundo; `survival_plus_rp` se activa una sola vez para los 3 módulos Survival+.
+- **Colocación manual en un mundo local:** copia los 32 directorios de `behavior_packs/` a la carpeta `behavior_packs/` del mundo, los 4 de `resource_packs/` a `resource_packs/` del mundo y los dos JSON de `world_config/` a la raíz del mundo. Las entradas de las listas deben conservar `pack_id` y `version` exactos de los manifiestos copiados.
+- **Realms:** sube un mundo creado localmente con los 32 Behavior Packs y 4 Resource Packs activados; no es posible subir el demonio Node.js `bridge/` a Realms.
 - **Limitación de persistencia en local y Realms:** el puente SQLite V3 solo se ejecuta como proceso externo en BDS. Sin demonio, los addons entran en modo degradado tras unos 200 ticks (10 segundos): la RAM es la fuente de verdad, las escrituras se emiten marcadas `unhydrated=true` pero no hay base SQLite en disco. Los scoreboards y datos vanilla del mundo (por ejemplo `money`, efectos, bloques, cofres o tags) pueden sobrevivir según el guardado normal del mundo, pero los datos de negocio que viven en SQLite (claims y zonas, warps, clanes, tiendas, waystones, mochilas, mascotas, subastas, banco, expediciones, entre otros) no persisten tras reiniciar o recargar. Para producción 24/7 usa BDS con el supervisor.
 - **OwnerProvisioning en paquetes distribuidos:** los `.mcpack` y `.mcaddon` generados inyectan la plantilla deshabilitada `OwnerProvisioning.example.js`; no contienen secretos. El enrolamiento del `OWNER` de `fcx_limited_admin` requiere generar un token en la copia del servidor con `node tools/generate_admin_token.js`, que crea el `OwnerProvisioning.js` local real.
 
@@ -124,7 +125,7 @@ node bridge/sqlite-daemon.js --bds-path "C:\ruta\bds" --auto-restart
 
 - El demonio crea `<bds>/data/pacifico_server.db` y `<bds>/backups/sqlite/` si no existen. La ruta por defecto cuando se pasa `--bds-path` es `<bds>/data/pacifico_server.db`; si ejecutas el demonio sin `--bds-path`, usa la carpeta padre de `bridge/` como BDS por defecto.
 - Verifica el estado del motor con `node bridge/test-bridge.js`; la suite crea un sandbox temporal, prueba WAL, 500 escrituras, borrados, objetos grandes, respaldos y rehidratación.
-- Verifica la paridad del bloque SQLite V3 de los 31 packs con `node tools/sync-shared.js --check`.
+- Verifica la paridad del bloque SQLite V3 de los 32 packs con `node tools/sync-shared.js --check`.
 
 ### Respaldo y restauración
 
@@ -158,10 +159,10 @@ El orden oficial de `world_config/world_behavior_packs.json` (el mismo de `manif
 13. lag_cleaner_addon           29. survival_utility_addon
 14. mining_fever_addon          30. survival_world_addon
 15. trade_addon                 31. survival_rpg_addon
-16. home_spawn_addon
+16. home_spawn_addon            32. java_combat_addon
 ```
 
-Los Resource Packs se activan en el orden `christmas_event_rp`, `pyro_combat_rp`, `survival_plus_rp` (`world_config/world_resource_packs.json`).
+Los Resource Packs se activan en el orden `christmas_event_rp`, `pyro_combat_rp`, `survival_plus_rp`, `java_combat_rp` (`world_config/world_resource_packs.json`).
 
 - **Núcleo y hub:** `core_commands_addon` aporta `/s:menu`, `/s:ayuda`, `/s:ping` y el buscador de comandos; delega en comandos de los demás addons mediante `player.runCommand`. Los comandos `/s:*` de cada pack se registran de forma independiente, pero el hub unificado requiere `core_commands_addon`.
 - **Economía central:** `currency_addon` administra la moneda `money`, la banca y el techo diario anti-inflación (`emission_day` / `emission_earned`). Varios addons (`shop_addon`, `ranks_addon`, `quests_addon`, `rewards_addon`, `casino_addon`, `auction_house_addon`, `trade_addon`, `jobs_addon`, `crates_addon`, `clans_addon`, `horde_event_addon`, `mining_fever_addon`, `blood_moon_addon`, `server_boosters_addon`, `home_spawn_addon`, `christmas_event_addon`) comparten esos scoreboards o emiten `currency:wealth_ping`; si falta `currency_addon`, las funciones que dependen de su API o de sus objetivos pueden fallar o quedar limitadas.
@@ -174,9 +175,9 @@ Los Resource Packs se activan en el orden `christmas_event_rp`, `pyro_combat_rp`
 ## Verificación rápida tras arrancar
 
 1. **Logs de consola del puente:** deberías ver el banner `PACÍFICO BDS - SERVICIO PUENTE SQLITE HOST V3`, la línea `[SQLite Bridge] Iniciando BDS desde: ...`, `[SQLite Bridge] Base de datos conectada en modo WAL: .../data/pacifico_server.db`, mensajes `[SQLite Bridge] Sincronizando '<addon>': N registros encontrados.` y la confirmación de sincronización exitosa con el conteo de registros. También aparecen los avisos de inicio de los addons; por ejemplo `Warps Addon iniciado.`, `Mining Fever Addon iniciado.`, `Horde Event Addon iniciado.` y `Blood Moon Addon auditado e iniciado.`.
-2. **Archivos creados:** comprueba que existe `<bds>/data/pacifico_server.db`; tras la primera hora de ejecución debe existir un archivo en `<bds>/backups/sqlite/`. Verifica que `<bds>/worlds/<level-name>/world_behavior_packs.json` tiene 31 entradas y `world_resource_packs.json` tiene 3.
+2. **Archivos creados:** comprueba que existe `<bds>/data/pacifico_server.db`; tras la primera hora de ejecución debe existir un archivo en `<bds>/backups/sqlite/`. Verifica que `<bds>/worlds/<level-name>/world_behavior_packs.json` tiene 32 entradas y `world_resource_packs.json` tiene 4.
 3. **Comandos en juego:** escribe `/s:menu` para abrir el hub gráfico, `/s:ayuda` para la ayuda de comandos y `/s:ping` (responde `Pong`). Prueba `/s:destinos` para el menú de warps, `/s:dinero` para la economía y, tras enrolar al `OWNER`, `/s:admin` para el panel de administración. Si `fcx_limited_admin` inicia en lockdown, completa `/s:admin enroll-owner <token>` y `/s:lockdown off`.
-4. **Revisiones del repositorio:** `node tools/sync-shared.js --check` debe reportar paridad de los 31 packs; `node bridge/test-bridge.js` valida WAL, batching, chunking, respaldo y rehidratación. Si modificas documentación del catálogo web, ejecuta `node scripts/export-web-catalog.mjs`.
+4. **Revisiones del repositorio:** `node tools/sync-shared.js --check` debe reportar paridad de los 32 packs; `node bridge/test-bridge.js` valida WAL, batching, chunking, respaldo y rehidratación. Si modificas documentación del catálogo web, ejecuta `node scripts/export-web-catalog.mjs`.
 
 ## Solución de problemas comunes
 
@@ -184,8 +185,8 @@ Los Resource Packs se activan en el orden `christmas_event_rp`, `pyro_combat_rp`
 |---|---|---|
 | El demonio termina con "No se encontró 'node:sqlite' nativo ni 'better-sqlite3'" | Node.js anterior a 22.5 o binario sin SQLite nativo | Instala Node.js 22 o superior con `node:sqlite`; si tu binario no lo incluye, ejecuta `cd bridge && npm install` para instalar `better-sqlite3` |
 | Los datos de negocio se pierden tras reiniciar o recargar | BDS arrancado directamente con `bedrock_server` sin `start-server.sh`, `content-log-console-output-enabled=false` o `--bds-path` incorrecto | Arranca siempre con `./start-server.sh` o `start-server.bat`; activa `content-log-console-output-enabled=true`; revisa la ruta de `--bds-path` y la creación de `data/pacifico_server.db` |
-| No aparecen los comandos `/s:*` o los scripts no cargan | Packs no activados, versiones de `world_behavior_packs.json` distintas a los manifiestos, `allow-cheats=false`, versión de BDS anterior a `1.26.x` o módulos bloqueados en `permissions.json` | Verifica 31 UUID y versiones en `world_behavior_packs.json` y 3 en `world_resource_packs.json`; activa `allow-cheats=true`; permite `@minecraft/server` y `@minecraft/server-ui` en `allowed_modules`; actualiza BDS |
-| No se ven texturas, modelos 3D o sonidos custom | Resource Packs no activados o con versión incorrecta | Activa los 3 Resource Packs en `world_resource_packs.json` con las versiones del manifiesto; recuerda que `survival_plus_rp` sirve a los 3 módulos Survival+ |
+| No aparecen los comandos `/s:*` o los scripts no cargan | Packs no activados, versiones de `world_behavior_packs.json` distintas a los manifiestos, `allow-cheats=false`, versión de BDS anterior a `1.26.x` o módulos bloqueados en `permissions.json` | Verifica 32 UUID y versiones en `world_behavior_packs.json` y 4 en `world_resource_packs.json`; activa `allow-cheats=true`; permite `@minecraft/server` y `@minecraft/server-ui` en `allowed_modules`; actualiza BDS |
+| No se ven texturas, modelos 3D o sonidos custom | Resource Packs no activados o con versión incorrecta | Activa los 4 Resource Packs en `world_resource_packs.json` con las versiones del manifiesto; recuerda que `survival_plus_rp` sirve a los 3 módulos Survival+ y `java_combat_rp` sirve a `java_combat_addon` |
 | `fcx_limited_admin` bloquea acciones o no reconoce al dueño | Lockdown inicial activo o `OwnerProvisioning.js` es la plantilla deshabilitada | Ejecuta `node tools/generate_admin_token.js` en el servidor, enrola con `/s:admin enroll-owner <token>` y desactiva con `/s:lockdown off`; en actualizaciones deja que `install.sh` preserve el archivo real |
 | El puente no captura guardados aunque esté iniciado | `content-log-console-output-enabled` desactivado o BDS iniciado fuera del supervisor | Añade `content-log-console-output-enabled=true` y `content-log-file-enabled=true` en `server.properties`; reinicia con `start-server.sh` |
 | Un jugador en local o Realms pierde claims, warps o clanes al reiniciar | En local y Realms no se ejecuta el demonio SQLite; los addons operan en modo degradado sin persistencia de negocio | Usa BDS con `bridge/` para persistencia real; en local/Realms asume el modo degradado solo para pruebas |

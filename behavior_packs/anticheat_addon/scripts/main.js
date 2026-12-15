@@ -2,7 +2,7 @@ import { ErrorReporter } from "./ErrorReporter.js";
 import { world, system, CommandPermissionLevel, CustomCommandStatus, CustomCommandParamType } from "@minecraft/server";
 import { Core } from "./Core.js";
 import { Config } from "./Config.js";
-import { ExemptionManager } from "./ExemptionManager.js";
+import { ExemptionManager, grantCombatGrace, grantMoveGrace } from "./ExemptionManager.js";
 import { CombatAnalyzer } from "./CombatAnalyzer.js";
 import { BlockAnalyzer } from "./BlockAnalyzer.js";
 import { XRayMonitor } from "./XRayMonitor.js";
@@ -554,6 +554,31 @@ try {
     if (!Config.enabled) return;
     if (event?.sourceEntity?.typeId === "minecraft:player") {
       AntiFloodGuard.recordScriptEvent(event.sourceEntity, event.id);
+      return;
+    }
+    // Canal confiable server-side para ventanas de gracia cross-addon (ej. java_combat_addon)
+    if (event?.id === "anticheat:combat_grace" || event?.id === "anticheat:move_grace") {
+      try {
+        const rawMsg = event.message || "{}";
+        const payload = globalThis.__sqlite_read_json_v3__
+          ? globalThis.__sqlite_read_json_v3__(rawMsg, null)
+          : JSON.parse(rawMsg);
+        const targetName = String(payload?.player || "").trim().toLowerCase();
+        if (!targetName) return;
+        const durationMs = Math.max(1, Math.min(5000, Number(payload?.durationMs || 500)));
+        const targetPlayer = world.getAllPlayers().find((p) => p.name.toLowerCase() === targetName);
+        if (!targetPlayer) return;
+        const key = playerKey(targetPlayer);
+        if (event.id === "anticheat:combat_grace") {
+          ExemptionManager.addExemption(key, "combat_grace", durationMs);
+          grantCombatGrace(targetPlayer, durationMs);
+        } else {
+          ExemptionManager.addExemption(key, "move_grace", durationMs);
+          grantMoveGrace(targetPlayer, durationMs);
+        }
+      } catch (e) {
+        ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "main.js", operation: "graceScriptEvent", category: "runtime" });
+      }
     }
   });
 } catch (e) {
