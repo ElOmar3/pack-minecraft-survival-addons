@@ -36,6 +36,7 @@ const MANIFEST_ADDONS_PATH = path.join(ROOT, "manifest_addons.json");
 const SCHEMA_VERSION = "1.0.0";
 const PROJECT_NAME = "FCX Bedrock Addons";
 const REPO_URL = "https://github.com/ElOmar3/pack-minecraft-survival-addons";
+const WEBSITE_URL = "https://fcx-bedrock-addons.pages.dev/";
 const GLOBAL_DOCS = {
   installation: "web-catalog/installation.md",
   changelog: "web-catalog/changelog.md",
@@ -934,6 +935,7 @@ function main() {
     schemaVersion: SCHEMA_VERSION,
     projectName: PROJECT_NAME,
     repoUrl: REPO_URL,
+    websiteUrl: WEBSITE_URL,
     license: { ...LICENSE_INFO },
     packVersion,
     bedrockMinVersion,

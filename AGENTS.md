@@ -208,3 +208,32 @@ git diff --cached --name-only
   - **Nunca** se incluye `OwnerProvisioning.js`.
   - **Nunca** se incluyen carpetas temporales (`.tmp/`) ni reportes/previews locales en `docs/` no solicitados.
   - **Nunca** se filtran rutas locales de máquina, IPs privadas, webhooks ni credenciales.
+
+---
+
+## 6. Sincronización con la Web Oficial (`web-catalog/`)
+
+- **Web oficial:** `https://fcx-bedrock-addons.pages.dev/` (proyecto **FCX Bedrock Addons** en Cloudflare Pages, desplegado desde `ElOmar3/fcx-bedrock-addons-web`).
+- **Mecanismo:** cualquier `push` a `master` que modifique rutas dentro de `web-catalog/**` dispara automáticamente `.github/workflows/sync-web-deploy.yml`, que valida `web-catalog/catalog.json` y ejecuta el Deploy Hook de Cloudflare Pages (`secrets.CF_PAGES_DEPLOY_HOOK_URL`) para recompilar la web sin tocar el repositorio web.
+
+### Cuándo SÍ actualizar `web-catalog/`
+
+Actualizar la documentación pública cuando el cambio:
+- Agrega, renombra o elimina un Behavior Pack o Resource Pack.
+- Cambia una versión en `manifest.json` o `manifest_addons.json`, o cambia `min_engine_version`.
+- Cambia comandos, permisos, crafteos, ítems, bloques, precios, topes, cooldowns, recompensas, mecánicas visibles al jugador o dependencias entre addons.
+- Cambia requisitos de instalación, Script APIs o configuración del puente SQLite (reflejarlo en `web-catalog/installation.md`).
+- Corrige un bug o discrepancia que ya estaba documentada en la ficha del addon.
+
+### Cuándo NO tocar `web-catalog/`
+
+No modificar `web-catalog/` en refactors internos, limpieza de código, comentarios o ajustes internos que no alteren comportamiento, comandos, valores, versiones ni compatibilidad. Evitar deploys innecesarios de la web.
+
+### Protocolo obligatorio cuando aplica
+
+1. Ejecutar `node scripts/export-web-catalog.mjs` para sincronizar versiones, UUIDs y dependencias reales desde los manifests y el código.
+2. Actualizar únicamente las fichas afectadas en `web-catalog/addons/<slug>.md` leyendo siempre el código real. Respetar `web-catalog/addons/_TEMPLATE.md`: 6 secciones `##` en orden, solo encabezados `#`/`##`/`###` (sin `####`), sin HTML crudo fuera de código y sin emojis.
+3. Si cambió la funcionalidad principal del addon, actualizar su `summary` en `web-catalog/catalog.json` (150–220 caracteres, sin saltos de línea).
+4. Si cambiaron la instalación o los requisitos, actualizar `web-catalog/installation.md`.
+5. Registrar los cambios en `web-catalog/changelog.md` y agregar un bloque corto (máx. 10 líneas) al inicio de `web-catalog/WEB_DELTA.md`.
+6. Al hacer commit y `git push origin master`, incluir los archivos afectados de `web-catalog/` (omitiendo siempre `docs/` y `mcpacks/`) e informar al usuario si se disparará el redeploy automático de la web o si los cambios fueron internos y no requirieron actualización web.

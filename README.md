@@ -4,6 +4,7 @@
 
 **Ecosistema survival modular, interconectado y 100% en español compuesto por 31 Behavior Packs + 3 Resource Packs, con persistencia externa SQLite V3 y cero toggles experimentales.**
 
+[![Web Oficial](https://img.shields.io/badge/Web%20Oficial-fcx--bedrock--addons.pages.dev-0ea5e9?style=for-the-badge&logo=cloudflare&logoColor=white)](https://fcx-bedrock-addons.pages.dev/)
 [![BDS 1.26.x](https://img.shields.io/badge/BDS-1.26.x%20(1.26.60%2B)-2ea44f?style=for-the-badge&logo=minecraft&logoColor=white)](#instalacion)
 [![Script API 2.11.0](https://img.shields.io/badge/Script%20API-%40minecraft%2Fserver%202.11.0-0969da?style=for-the-badge)](AGENTS.md)
 [![Addons](https://img.shields.io/badge/Suite-31%20Behavior%20Packs%20%2B%203%20RP-8250df?style=for-the-badge)](#los-27-addons)
@@ -18,6 +19,10 @@
 ---
 
 Esta suite convierte un servidor dedicado vanilla de **Minecraft Bedrock Dedicated Server (`BDS 1.26.x`)** en un **servidor survival multijugador listo para producción 24/7**, usando `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. En lugar de depender de scripts aislados o propiedades dinámicas propensas a corrupción, todos los módulos comparten contratos económicos, seguridad por capas y un demonio externo en Node.js con **SQLite en modo WAL**.
+
+> **Web Oficial:** [fcx-bedrock-addons.pages.dev](https://fcx-bedrock-addons.pages.dev/) — Catálogo interactivo de los 31 addons, fichas técnicas con comandos y crafteos, guía de instalación y changelog.
+>
+> Accesos directos: [Catálogo de Addons](https://fcx-bedrock-addons.pages.dev/addons) · [Instalación](https://fcx-bedrock-addons.pages.dev/instalacion) · [Changelog](https://fcx-bedrock-addons.pages.dev/changelog)
 
 ---
 
