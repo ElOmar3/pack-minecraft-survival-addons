@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:dragon_fuego",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_dragon_fuego",
+      "minecraft:display_name": {
+        "value": "Dragón de Fuego Chino 3D"
+      },
+      "minecraft:max_stack_size": 2,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

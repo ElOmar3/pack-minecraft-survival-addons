@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_rueda_catalina_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "SGS",
+      "CTC",
+      "SGS"
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:stick"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "C": {
+        "item": "minecraft:fire_charge"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:tnt"
+      }
+    ],
+    "result": {
+      "item": "fcx:rueda_catalina",
+      "count": 2
+    }
+  }
+}

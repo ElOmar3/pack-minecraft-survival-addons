@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:prisma_laser",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_prisma_laser",
+      "minecraft:display_name": {
+        "value": "Prisma Láser Mortal 3D"
+      },
+      "minecraft:max_stack_size": 2,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

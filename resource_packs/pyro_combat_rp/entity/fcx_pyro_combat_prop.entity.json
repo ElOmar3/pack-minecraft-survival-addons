@@ -35,7 +35,16 @@
         "geiser_magma": "geometry.fcx_pc_geiser_magma",
         "esfera_plasma": "geometry.fcx_pc_esfera_plasma",
         "enjambre_cohetes": "geometry.fcx_pc_enjambre_cohetes",
-        "bateria_supernova": "geometry.fcx_pc_bateria_supernova_300"
+        "bateria_supernova": "geometry.fcx_pc_bateria_supernova_300",
+        "rueda_catalina": "geometry.fcx_pc_rueda_catalina",
+        "dragon_fuego": "geometry.fcx_pc_dragon_fuego",
+        "prisma_laser": "geometry.fcx_pc_prisma_laser",
+        "cohete_helice": "geometry.fcx_pc_cohete_helice",
+        "bomba_toxica": "geometry.fcx_pc_bomba_toxica",
+        "lluvia_meteoros": "geometry.fcx_pc_lluvia_meteoros",
+        "mina_catapulta": "geometry.fcx_pc_mina_catapulta",
+        "bomba_domino": "geometry.fcx_pc_bomba_domino",
+        "bomba_crono": "geometry.fcx_pc_bomba_crono"
       },
       "animations": {
         "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
@@ -51,12 +60,18 @@
         "orbital_beacon_pulse": "animation.fcx_pyro_combat.orbital_beacon_pulse",
         "antigrav_hover": "animation.fcx_pyro_combat.antigrav_hover",
         "plasma_pulse": "animation.fcx_pyro_combat.plasma_pulse",
-        "supernova_charge": "animation.fcx_pyro_combat.supernova_charge"
+        "supernova_charge": "animation.fcx_pyro_combat.supernova_charge",
+        "catalina_spin": "animation.fcx_pyro_combat.catalina_spin",
+        "dragon_undulate": "animation.fcx_pyro_combat.dragon_undulate",
+        "prism_rotate": "animation.fcx_pyro_combat.prism_rotate",
+        "helix_spin": "animation.fcx_pyro_combat.helix_spin",
+        "catapult_boing": "animation.fcx_pyro_combat.catapult_boing",
+        "chrono_float": "animation.fcx_pyro_combat.chrono_float"
       },
       "scripts": {
         "animate": [
           {
-            "fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22)"
+            "fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22 || query.variant == 30 || query.variant == 31 || query.variant == 33)"
           },
           {
             "mine_blink": "query.variant == 2"
@@ -96,6 +111,24 @@
           },
           {
             "supernova_charge": "query.variant == 25"
+          },
+          {
+            "catalina_spin": "query.variant == 26"
+          },
+          {
+            "dragon_undulate": "query.variant == 27"
+          },
+          {
+            "prism_rotate": "query.variant == 28"
+          },
+          {
+            "helix_spin": "query.variant == 29"
+          },
+          {
+            "catapult_boing": "query.variant == 32"
+          },
+          {
+            "chrono_float": "query.variant == 34"
           }
         ]
       },

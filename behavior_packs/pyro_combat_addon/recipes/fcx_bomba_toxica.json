@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bomba_toxica_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "FSF",
+      "GTG",
+      "IRI"
+    ],
+    "key": {
+      "F": {
+        "item": "minecraft:fermented_spider_eye"
+      },
+      "S": {
+        "item": "minecraft:slime_ball"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "R": {
+        "item": "minecraft:redstone"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:fermented_spider_eye"
+      }
+    ],
+    "result": {
+      "item": "fcx:bomba_toxica",
+      "count": 2
+    }
+  }
+}

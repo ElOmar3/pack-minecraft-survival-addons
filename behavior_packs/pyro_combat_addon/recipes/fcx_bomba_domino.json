@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bomba_domino_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "SGS",
+      "FTF",
+      "SGS"
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:slime_ball"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "F": {
+        "item": "minecraft:fire_charge"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:slime_ball"
+      }
+    ],
+    "result": {
+      "item": "fcx:bomba_domino",
+      "count": 2
+    }
+  }
+}

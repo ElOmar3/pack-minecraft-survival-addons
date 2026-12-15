@@ -27,6 +27,9 @@ const ITEM_KEYS = [
   "bomba_singularidad", "cohete_tormenta", "bomba_sismica", "tornado_fuego",
   "rayo_orbital", "bomba_antigravedad", "geiser_magma", "esfera_plasma",
   "enjambre_cohetes", "bateria_supernova_300",
+  "rueda_catalina", "dragon_fuego", "prisma_laser", "cohete_helice",
+  "bomba_toxica", "lluvia_meteoros", "mina_catapulta", "bomba_domino",
+  "bomba_crono",
 ];
 
 const PHASE3_MATRIX = [
@@ -47,6 +50,26 @@ const PHASE3_NEW_PARTICLES = [
 const PHASE3_NEW_SFX = [
   "fcx.pc.void_implode", "fcx.pc.tesla_zap", "fcx.pc.seismic_quake",
   "fcx.pc.orbital_charge", "fcx.pc.plasma_bounce", "fcx.pc.swarm_whine",
+];
+
+const PHASE4A_MATRIX = [
+  { key: "rueda_catalina", variant: 26, anim: "catalina_spin", particle: "fcx:pc_helix_spark", sfx: "fcx.pc.wheel_whirl" },
+  { key: "dragon_fuego", variant: 27, anim: "dragon_undulate", particle: "fcx:pc_meteor_trail", sfx: "fcx.pc.dragon_roar" },
+  { key: "prisma_laser", variant: 28, anim: "prism_rotate", particle: "fcx:pc_laser_beam", sfx: "fcx.pc.laser_hum" },
+  { key: "cohete_helice", variant: 29, anim: "helix_spin", particle: "fcx:pc_helix_spark", sfx: "fcx.pc.rocket_whoosh" },
+  { key: "bomba_toxica", variant: 30, anim: "fuse_pulse", particle: "fcx:pc_toxic_cloud", sfx: "fcx.pc.toxic_hiss" },
+  { key: "lluvia_meteoros", variant: 31, anim: "fuse_pulse", particle: "fcx:pc_meteor_trail", sfx: "fcx.pc.airstrike_siren" },
+  { key: "mina_catapulta", variant: 32, anim: "catapult_boing", particle: "fcx:pc_thick_smoke", sfx: "fcx.pc.catapult_boing" },
+  { key: "bomba_domino", variant: 33, anim: "fuse_pulse", particle: "fcx:pc_helix_spark", sfx: "fcx.pc.plasma_bounce" },
+  { key: "bomba_crono", variant: 34, anim: "chrono_float", particle: "fcx:pc_chrono_spark", sfx: "fcx.pc.chrono_tick" },
+];
+const PHASE4A_NEW_PARTICLES = [
+  "fcx:pc_laser_beam", "fcx:pc_toxic_cloud", "fcx:pc_meteor_trail",
+  "fcx:pc_chrono_spark", "fcx:pc_helix_spark",
+];
+const PHASE4A_NEW_SFX = [
+  "fcx.pc.wheel_whirl", "fcx.pc.dragon_roar", "fcx.pc.laser_hum",
+  "fcx.pc.toxic_hiss", "fcx.pc.catapult_boing", "fcx.pc.chrono_tick",
 ];
 
 const errors = [];
@@ -130,16 +153,17 @@ for (const gf of walk(path.join(RP, "models", "entity")).filter((f) => f.endsWit
     }
   }
 }
-if (entityGeoIds.size !== 26) errors.push(`Se esperaban 26 geometrías en RP, encontradas: ${entityGeoIds.size}`);
+if (entityGeoIds.size !== 35) errors.push(`Se esperaban 35 geometrías en RP, encontradas: ${entityGeoIds.size}`);
 
 const bpProp = readJson(path.join(BP, "entities", "fcx_pyro_combat_prop.json"));
 const rpEntity = readJson(path.join(RP, "entity", "fcx_pyro_combat_prop.entity.json"));
 const rpRc = readJson(path.join(RP, "render_controllers", "fcx_pyro_combat_prop.render_controllers.json"));
+const rpAnims = readJson(path.join(RP, "animations", "fcx_pyro_combat.animation.json"));
 const rcGeos = rpRc?.render_controllers?.["controller.render.fcx_pyro_combat_prop"]?.arrays?.geometries?.["Array.geos"] || [];
 const clientGeos = Object.values(rpEntity?.["minecraft:client_entity"]?.description?.geometry || {});
-if (rcGeos.length !== 26) errors.push(`Render controller Array.geos debe tener 26 entradas, tiene: ${rcGeos.length}`);
-if (clientGeos.length !== 26) errors.push(`Client entity debe tener 26 geometrías, tiene: ${clientGeos.length}`);
-for (let v = 0; v < 26; v++) {
+if (rcGeos.length !== 35) errors.push(`Render controller Array.geos debe tener 35 entradas, tiene: ${rcGeos.length}`);
+if (clientGeos.length !== 35) errors.push(`Client entity debe tener 35 geometrías, tiene: ${clientGeos.length}`);
+for (let v = 0; v < 35; v++) {
   if (!bpProp?.["minecraft:entity"]?.component_groups?.[`fcx:var_${v}`]) {
     errors.push(`BP entity: falta component_group fcx:var_${v}`);
   }
@@ -150,11 +174,11 @@ for (let v = 0; v < 26; v++) {
 
 // 4. Partículas y sonidos
 const particles = walk(path.join(RP, "particles")).filter((f) => f.endsWith(".particle.json"));
-if (particles.length !== 11) errors.push(`Se esperaban 11 partículas, encontradas: ${particles.length}`);
+if (particles.length !== 16) errors.push(`Se esperaban 16 partículas, encontradas: ${particles.length}`);
 
 const sndDef = readJson(path.join(RP, "sounds", "sound_definitions.json"));
 const sndKeys = Object.keys(sndDef?.sound_definitions || {});
-if (sndKeys.length !== 20) errors.push(`Se esperaban 20 sound_definitions, encontradas: ${sndKeys.length}`);
+if (sndKeys.length !== 26) errors.push(`Se esperaban 26 sound_definitions, encontradas: ${sndKeys.length}`);
 for (const sk of sndKeys) {
   for (const s of sndDef.sound_definitions[sk]?.sounds || []) {
     const ogg = path.join(RP, `${s.name}.ogg`);
@@ -165,8 +189,8 @@ for (const sk of sndKeys) {
 // 5. Items, recetas y traducciones duales sin BOM
 const bpItems = walk(path.join(BP, "items")).filter((f) => f.endsWith(".json"));
 const bpRecipes = walk(path.join(BP, "recipes")).filter((f) => f.endsWith(".json"));
-if (bpItems.length !== 32) errors.push(`Se esperaban 32 ítems BP, encontrados: ${bpItems.length}`);
-if (bpRecipes.length !== 32) errors.push(`Se esperaban 32 recetas BP, encontradas: ${bpRecipes.length}`);
+if (bpItems.length !== 41) errors.push(`Se esperaban 41 ítems BP, encontrados: ${bpItems.length}`);
+if (bpRecipes.length !== 41) errors.push(`Se esperaban 41 recetas BP, encontradas: ${bpRecipes.length}`);
 
 for (const key of ITEM_KEYS) {
   const itemFile = path.join(BP, "items", `fcx_${key}.json`);
@@ -264,6 +288,48 @@ for (const spec of PHASE3_MATRIX) {
   if (itemOk) phase3OkCount++;
 }
 
+// 6B. Auditoría programática Fase 4A (Matriz 9/9, animaciones, nuevas partículas/SFX, tienda, lag_cleaner)
+for (const pId of PHASE4A_NEW_PARTICLES) {
+  if (!mainJs.includes(`"${pId}"`)) errors.push(`main.js: no referencia nueva partícula Fase 4A ${pId}`);
+}
+for (const sId of PHASE4A_NEW_SFX) {
+  if (!mainJs.includes(`"${sId}"`)) errors.push(`main.js: no referencia nuevo sonido Fase 4A ${sId}`);
+  if (!sndKeys.includes(sId)) errors.push(`sound_definitions.json: falta sonido Fase 4A ${sId}`);
+}
+
+let phase4aOkCount = 0;
+for (const spec of PHASE4A_MATRIX) {
+  const fullId = `fcx:${spec.key}`;
+  let itemOk = true;
+  if (!mainJs.includes(`"${fullId}"`)) {
+    errors.push(`main.js: falta implementación de ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.particle)) {
+    errors.push(`main.js: falta partícula ${spec.particle} para ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.sfx)) {
+    errors.push(`main.js: falta SFX ${spec.sfx} para ${fullId}`);
+    itemOk = false;
+  }
+  const animDef = rpAnims?.animations?.[`animation.fcx_pyro_combat.${spec.anim}`];
+  const clientAnim = rpEntity?.["minecraft:client_entity"]?.description?.animations?.[spec.anim];
+  if (!animDef || !clientAnim) {
+    errors.push(`Animación ${spec.anim} faltante en RP para ${fullId}`);
+    itemOk = false;
+  }
+  if (!shopJs.includes(`"${fullId}"`)) {
+    errors.push(`shop_addon/scripts/main.js: falta ${fullId}`);
+    itemOk = false;
+  }
+  if (!lagJs.includes(`"${fullId}"`)) {
+    errors.push(`lag_cleaner_addon/scripts/main.js: falta ${fullId} en VALUABLE_ITEM_IDS`);
+    itemOk = false;
+  }
+  if (itemOk) phase4aOkCount++;
+}
+
 // 7. Manifest sync + peso total RP
 const rpFiles = walk(RP);
 const rpBytes = rpFiles.reduce((acc, f) => acc + fs.statSync(f).size, 0);
@@ -323,6 +389,9 @@ if (RUN_MCT) {
 console.log(`[validate-pyro-combat-pack] JSONs=${parsedCount} | RP=${rpFiles.length} archivos (${rpKb.toFixed(2)} KB) | mct=${RUN_MCT ? "ON" : "OFF"}`);
 if (phase3OkCount === PHASE3_MATRIX.length && errors.length === 0) {
   console.log(`[validate-pyro-combat-pack] PHASE3_MATRIX_OK (${phase3OkCount}/${PHASE3_MATRIX.length})`);
+}
+if (phase4aOkCount === PHASE4A_MATRIX.length && errors.length === 0) {
+  console.log(`[validate-pyro-combat-pack] PHASE4A_MATRIX_OK (${phase4aOkCount}/${PHASE4A_MATRIX.length})`);
 }
 console.log(`[validate-pyro-combat-pack] Errors=${errors.length} | Warnings=${warnings.length}`);
 for (const w of warnings) console.warn("  WARN:", w);

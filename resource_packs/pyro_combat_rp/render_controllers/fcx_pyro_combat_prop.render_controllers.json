@@ -30,7 +30,16 @@
             "Geometry.geiser_magma",
             "Geometry.esfera_plasma",
             "Geometry.enjambre_cohetes",
-            "Geometry.bateria_supernova"
+            "Geometry.bateria_supernova",
+            "Geometry.rueda_catalina",
+            "Geometry.dragon_fuego",
+            "Geometry.prisma_laser",
+            "Geometry.cohete_helice",
+            "Geometry.bomba_toxica",
+            "Geometry.lluvia_meteoros",
+            "Geometry.mina_catapulta",
+            "Geometry.bomba_domino",
+            "Geometry.bomba_crono"
           ]
         }
       },

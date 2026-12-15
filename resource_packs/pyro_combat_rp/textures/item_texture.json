@@ -161,6 +161,51 @@
       "textures": [
         "textures/items/fcx_bateria_supernova_300"
       ]
+    },
+    "fcx_rueda_catalina": {
+      "textures": [
+        "textures/items/fcx_rueda_catalina"
+      ]
+    },
+    "fcx_dragon_fuego": {
+      "textures": [
+        "textures/items/fcx_dragon_fuego"
+      ]
+    },
+    "fcx_prisma_laser": {
+      "textures": [
+        "textures/items/fcx_prisma_laser"
+      ]
+    },
+    "fcx_cohete_helice": {
+      "textures": [
+        "textures/items/fcx_cohete_helice"
+      ]
+    },
+    "fcx_bomba_toxica": {
+      "textures": [
+        "textures/items/fcx_bomba_toxica"
+      ]
+    },
+    "fcx_lluvia_meteoros": {
+      "textures": [
+        "textures/items/fcx_lluvia_meteoros"
+      ]
+    },
+    "fcx_mina_catapulta": {
+      "textures": [
+        "textures/items/fcx_mina_catapulta"
+      ]
+    },
+    "fcx_bomba_domino": {
+      "textures": [
+        "textures/items/fcx_bomba_domino"
+      ]
+    },
+    "fcx_bomba_crono": {
+      "textures": [
+        "textures/items/fcx_bomba_crono"
+      ]
     }
   }
 }

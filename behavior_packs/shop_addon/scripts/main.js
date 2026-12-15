@@ -1431,7 +1431,16 @@ CATEGORIES.push({
     { name: "Tornado de Fuego 3D", id: "fcx:tornado_fuego", buyPrice: 2200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido tornado fuego vortice igneo 3d" },
     { name: "Bomba de Singularidad 3D", id: "fcx:bomba_singularidad", buyPrice: 3200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bomba singularidad agujero negro succion 3d" },
     { name: "Baliza de Rayo Orbital 3D", id: "fcx:rayo_orbital", buyPrice: 3200, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido rayo orbital laser solar 3d" },
-    { name: "Batería Supernova · 300 Tiros 3D", id: "fcx:bateria_supernova_300", buyPrice: 24000, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bateria supernova 300 tiros exoticos 3d" }
+    { name: "Batería Supernova · 300 Tiros 3D", id: "fcx:bateria_supernova_300", buyPrice: 24000, sellPrice: 0, searchAliases: "pirotecnia clandestina arsenal prohibido bateria supernova 300 tiros exoticos 3d" },
+    { name: "Mina Catapulta Aérea 3D", id: "fcx:mina_catapulta", buyPrice: 650, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica mina catapulta aerea resorte 3d" },
+    { name: "Cohete Doble Hélice 3D", id: "fcx:cohete_helice", buyPrice: 800, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica cohete doble helice espiral 3d" },
+    { name: "Bomba Dominó Rebotante 3D", id: "fcx:bomba_domino", buyPrice: 800, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica bomba domino rebotante 3d" },
+    { name: "Bomba de Esporas Tóxicas 3D", id: "fcx:bomba_toxica", buyPrice: 1100, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica bomba esporas toxicas acido 3d" },
+    { name: "Rueda Catalina Pirotécnica 3D", id: "fcx:rueda_catalina", buyPrice: 1350, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica rueda catalina giratoria 3d" },
+    { name: "Prisma Láser Mortal 3D", id: "fcx:prisma_laser", buyPrice: 2100, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica prisma laser rayos 3d" },
+    { name: "Dragón de Fuego Chino 3D", id: "fcx:dragon_fuego", buyPrice: 2400, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica dragon fuego chino 3d" },
+    { name: "Orbe Lluvia de Meteoritos 3D", id: "fcx:lluvia_meteoros", buyPrice: 2800, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica orbe lluvia meteoritos 3d" },
+    { name: "Bomba Crono Temporal 3D", id: "fcx:bomba_crono", buyPrice: 3400, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica bomba crono temporal reloj arena 3d" }
   ]
 });
 

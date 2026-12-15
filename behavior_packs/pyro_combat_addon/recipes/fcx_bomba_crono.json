@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bomba_crono_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "GDG",
+      "ATA",
+      "ERE"
+    ],
+    "key": {
+      "G": {
+        "item": "minecraft:gold_ingot"
+      },
+      "D": {
+        "item": "minecraft:diamond"
+      },
+      "A": {
+        "item": "minecraft:amethyst_shard"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "E": {
+        "item": "minecraft:ender_pearl"
+      },
+      "R": {
+        "item": "minecraft:clock"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:clock"
+      }
+    ],
+    "result": {
+      "item": "fcx:bomba_crono",
+      "count": 1
+    }
+  }
+}

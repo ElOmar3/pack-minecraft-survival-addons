@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:bomba_crono",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_bomba_crono",
+      "minecraft:display_name": {
+        "value": "Bomba Crono Temporal 3D"
+      },
+      "minecraft:max_stack_size": 2,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

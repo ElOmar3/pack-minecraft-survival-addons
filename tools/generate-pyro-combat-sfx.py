@@ -742,6 +742,197 @@ def synth_swarm_whine() -> list[float]:
     return normalize_peak(fade_edges(buf, 0.002, 0.12))
 
 
+# --- FASE 4A SFX ---
+
+def synth_wheel_whirl() -> list[float]:
+    """21. wheel_whirl (~1.8s): silbido rotatorio acelerado con chisporroteo pirotecnico."""
+    rng = random.Random(2121)
+    dur = 1.80
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_whoosh = Biquad("bp", 750.0, 1.2)
+    bp_spark = Biquad("bp", 3800.0, 2.0)
+    ph_spin = 0.0
+    ph_tone = 0.0
+    for i in range(n):
+        t = i / SR
+        u = t / dur
+        w = rng.uniform(-1.0, 1.0)
+        spin_hz = 3.2 + 12.5 * (u ** 1.35)
+        ph_spin += 2.0 * math.pi * spin_hz / SR
+        doppler = 0.55 + 0.45 * math.sin(ph_spin)
+        f_tone = (240.0 + 520.0 * u) * (1.0 + 0.18 * math.sin(ph_spin))
+        ph_tone += 2.0 * math.pi * f_tone / SR
+        if i % 64 == 0:
+            bp_whoosh.set_params("bp", 550.0 + 1600.0 * doppler + 600.0 * u, 1.3)
+        env = math.sin(min(1.0, t / 0.10) * math.pi * 0.5) * (1.0 - max(0.0, (u - 0.78) / 0.22) ** 1.5)
+        whirl = (bp_whoosh.step(w) * (0.9 + 0.7 * doppler) + math.sin(ph_tone) * 0.28 * doppler) * env
+        buf[i] = soft_clip(whirl, 1.35)
+    # Chisporroteo pirotecnico sincronizado con los giros
+    for _ in range(34):
+        t0 = rng.uniform(0.05, 1.68)
+        idx = int(t0 * SR)
+        length = int(rng.uniform(0.008, 0.022) * SR)
+        amp = rng.uniform(0.22, 0.55)
+        for j in range(length):
+            if idx + j >= n:
+                break
+            buf[idx + j] += bp_spark.step(rng.uniform(-1.0, 1.0)) * amp * math.exp(-j / (length * 0.35))
+    return normalize_peak(fade_edges(buf, 0.004, 0.10))
+
+
+def synth_dragon_roar() -> list[float]:
+    """22. dragon_roar (~1.9s): bramido pirotecnico de fuego + silbido aereo agudo."""
+    rng = random.Random(2222)
+    dur = 1.90
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_fire = Biquad("lp", 420.0, 0.85)
+    bp_roar = Biquad("bp", 680.0, 1.5)
+    ph_low = 0.0
+    ph_sky = 0.0
+    for i in range(n):
+        t = i / SR
+        u = t / dur
+        w = rng.uniform(-1.0, 1.0)
+        f_low = 72.0 + 48.0 * math.sin(2.0 * math.pi * 6.5 * t) * math.exp(-t / 1.1)
+        f_sky = 980.0 + 1350.0 * math.sin(min(1.0, u * 1.3) * math.pi * 0.5) - 420.0 * (u ** 2)
+        ph_low += 2.0 * math.pi * f_low / SR
+        ph_sky += 2.0 * math.pi * f_sky / SR
+        if i % 64 == 0:
+            bp_roar.set_params("bp", 420.0 + 950.0 * math.exp(-t / 0.65), 1.4)
+        env_roar = (1.0 - math.exp(-t / 0.035)) * math.exp(-max(0.0, t - 0.25) / 0.68)
+        env_whistle = math.sin(min(1.0, t / 0.08) * math.pi * 0.5) * math.exp(-max(0.0, t - 0.18) / 0.72)
+        flame = (lp_fire.step(w) * 1.25 + bp_roar.step(w) * 1.1 + (math.sin(ph_low) + 0.5 * math.sin(ph_low * 2.0)) * 0.45) * env_roar
+        whistle = (math.sin(ph_sky) * 0.45 + math.sin(ph_sky * 2.01) * 0.14) * env_whistle
+        buf[i] = soft_clip(flame + whistle, 1.45)
+    buf = apply_echo(buf, [(0.14, 0.22, 1100.0), (0.31, 0.11, 700.0)])
+    return normalize_peak(fade_edges(buf, 0.004, 0.14))
+
+
+def synth_laser_hum() -> list[float]:
+    """23. laser_hum (~1.6s): zumbido prismatico cristalino/laser rotando."""
+    rng = random.Random(2323)
+    dur = 1.60
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_beam = Biquad("bp", 1850.0, 1.9)
+    ph1 = 0.0
+    ph2 = 0.0
+    ph_fm = 0.0
+    for i in range(n):
+        t = i / SR
+        u = t / dur
+        lfo = 0.65 + 0.35 * math.sin(2.0 * math.pi * (4.0 + 3.0 * u) * t)
+        f1 = 220.0 + 30.0 * math.sin(2.0 * math.pi * 8.0 * t)
+        f2 = 880.0 + 180.0 * math.sin(2.0 * math.pi * 5.0 * t)
+        ph1 += 2.0 * math.pi * f1 / SR
+        ph2 += 2.0 * math.pi * f2 / SR
+        ph_fm += 2.0 * math.pi * 440.0 / SR
+        env = math.sin(min(1.0, t / 0.06) * math.pi * 0.5) * (1.0 - max(0.0, (u - 0.80) / 0.20) ** 1.5)
+        core = math.sin(ph1 + 0.6 * math.sin(ph_fm)) * 0.55 + math.sin(ph2) * 0.38 + math.sin(ph2 * 1.5) * 0.22
+        shimmer = bp_beam.step(rng.uniform(-1.0, 1.0)) * 0.48
+        buf[i] = soft_clip((core + shimmer) * lfo * env, 1.3)
+    buf = apply_echo(buf, [(0.11, 0.20, 2200.0)])
+    return normalize_peak(fade_edges(buf, 0.003, 0.12))
+
+
+def synth_toxic_hiss() -> list[float]:
+    """24. toxic_hiss (~1.7s): fuga presurizada de gas acido burbujeando."""
+    rng = random.Random(2424)
+    dur = 1.70
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_gas = Biquad("bp", 3100.0, 0.9)
+    bp_sub = Biquad("bp", 1100.0, 1.4)
+    for i in range(n):
+        t = i / SR
+        u = t / dur
+        w = rng.uniform(-1.0, 1.0)
+        if i % 64 == 0:
+            bp_gas.set_params("bp", 3400.0 - 1500.0 * u, 0.95)
+        env = (1.0 - math.exp(-t / 0.015)) * math.exp(-max(0.0, t - 0.12) / 0.72)
+        hiss = (bp_gas.step(w) * 1.1 + bp_sub.step(w) * 0.7) * env
+        buf[i] = soft_clip(hiss, 1.3)
+    # 22 burbujas acidas con barrido ascendente corto ("bloop")
+    for _ in range(22):
+        t0 = rng.uniform(0.06, 1.35)
+        idx = int(t0 * SR)
+        blen = rng.uniform(0.025, 0.055)
+        cnt = int(blen * SR)
+        f0 = rng.uniform(320.0, 720.0)
+        bph = 0.0
+        amp = rng.uniform(0.24, 0.52) * math.exp(-t0 / 1.1)
+        for j in range(cnt):
+            if idx + j >= n:
+                break
+            tj = j / SR
+            f_cur = f0 * (1.0 + 1.45 * (tj / blen))
+            bph += 2.0 * math.pi * f_cur / SR
+            env_b = math.sin(math.pi * (tj / blen))
+            buf[idx + j] += math.sin(bph) * env_b * amp
+    return normalize_peak(fade_edges(buf, 0.002, 0.14))
+
+
+def synth_catapult_boing() -> list[float]:
+    """25. catapult_boing (~0.9s): golpe mecanico de resorte + disparo neumatico."""
+    rng = random.Random(2525)
+    dur = 0.90
+    n = int(dur * SR)
+    buf = [0.0] * n
+    bp_mech = Biquad("bp", 1700.0, 1.8)
+    ph = 0.0
+    ph2 = 0.0
+    for i in range(n):
+        t = i / SR
+        w = rng.uniform(-1.0, 1.0)
+        # Golpe seco + rebote elastico de resorte metalico vibrando
+        f_spring = 145.0 + 290.0 * (1.0 - math.exp(-t / 0.08)) + 52.0 * math.sin(2.0 * math.pi * 24.0 * t) * math.exp(-t / 0.25)
+        ph += 2.0 * math.pi * f_spring / SR
+        ph2 += 2.0 * math.pi * (f_spring * 2.52) / SR
+        spring = (math.sin(ph) * 0.78 + math.sin(ph2) * 0.34) * math.exp(-t / 0.32) * (1.0 - math.exp(-t / 0.002))
+        clack = bp_mech.step(w) * math.exp(-t / 0.018) * 1.4
+        pneumatic = math.sin(2.0 * math.pi * (92.0 * math.exp(-t / 0.06) + 45.0) * t) * math.exp(-t / 0.12) * 0.65
+        buf[i] = soft_clip(spring + clack + pneumatic, 1.4)
+    buf = apply_echo(buf, [(0.09, 0.18, 1200.0)])
+    return normalize_peak(fade_edges(buf, 0.001, 0.09))
+
+
+def synth_chrono_tick() -> list[float]:
+    """26. chrono_tick (~2.0s): desaceleracion temporal grave + tictac cristalino acelerandose hasta el corte."""
+    rng = random.Random(2626)
+    dur = 2.00
+    n = int(dur * SR)
+    buf = [0.0] * n
+    lp_warp = Biquad("lp", 360.0, 1.0)
+    # Desaceleracion temporal inicial ("BWOOOMMM" descendente)
+    ph_warp = 0.0
+    for i in range(int(0.85 * SR)):
+        t = i / SR
+        u = t / 0.85
+        f_w = 240.0 * math.exp(-u * 1.65) + 44.0
+        ph_warp += 2.0 * math.pi * f_w / SR
+        env_w = (1.0 - math.exp(-t / 0.015)) * math.exp(-u / 0.55)
+        warp = (math.sin(ph_warp) * 0.75 + math.sin(ph_warp * 0.5) * 0.45 + lp_warp.step(rng.uniform(-1.0, 1.0)) * 0.5) * env_w
+        buf[i] += soft_clip(warp, 1.3)
+    # Tictacs cristalinos acelerandose hasta corte final en 1.86s
+    tick_times = [0.18, 0.52, 0.80, 1.04, 1.24, 1.40, 1.53, 1.64, 1.73, 1.80, 1.86]
+    for ti, t0 in enumerate(tick_times):
+        idx = int(t0 * SR)
+        f_bell = 1480.0 + ti * 115.0 if ti < len(tick_times) - 1 else 2960.0
+        tlen = int((0.06 if ti < len(tick_times) - 1 else 0.14) * SR)
+        amp = 0.55 + 0.04 * ti
+        for j in range(tlen):
+            if idx + j >= n:
+                break
+            tj = j / SR
+            env_t = math.exp(-tj / (0.014 if ti < len(tick_times) - 1 else 0.038))
+            tone = math.sin(2.0 * math.pi * f_bell * tj) * 0.72 + math.sin(2.0 * math.pi * f_bell * 2.0 * tj) * 0.25
+            buf[idx + j] += tone * env_t * amp
+    buf = apply_echo(buf, [(0.12, 0.22, 1600.0)])
+    return normalize_peak(fade_edges(buf, 0.002, 0.10))
+
+
 SFX_SPECS = [
     ("combat_nuke", "fcx.pc.combat_nuke", 96, 1.0, synth_combat_nuke),
     ("cluster_crack", "fcx.pc.cluster_crack", 80, 0.96, synth_cluster_crack),
@@ -763,9 +954,16 @@ SFX_SPECS = [
     ("orbital_charge", "fcx.pc.orbital_charge", 104, 1.0, synth_orbital_charge),
     ("plasma_bounce", "fcx.pc.plasma_bounce", 68, 0.94, synth_plasma_bounce),
     ("swarm_whine", "fcx.pc.swarm_whine", 84, 0.95, synth_swarm_whine),
+    ("wheel_whirl", "fcx.pc.wheel_whirl", 80, 0.95, synth_wheel_whirl),
+    ("dragon_roar", "fcx.pc.dragon_roar", 92, 0.98, synth_dragon_roar),
+    ("laser_hum", "fcx.pc.laser_hum", 80, 0.95, synth_laser_hum),
+    ("toxic_hiss", "fcx.pc.toxic_hiss", 76, 0.95, synth_toxic_hiss),
+    ("catapult_boing", "fcx.pc.catapult_boing", 72, 0.96, synth_catapult_boing),
+    ("chrono_tick", "fcx.pc.chrono_tick", 88, 0.96, synth_chrono_tick),
 ]
 PHASE2_SFX = {"flashbang_ring", "cryo_shatter", "shockwave_boom", "torpedo_detonate", "c4_click_arm", "airstrike_siren"}
 PHASE3_SFX = {"void_implode", "tesla_zap", "seismic_quake", "orbital_charge", "plasma_bounce", "swarm_whine"}
+PHASE4A_SFX = {"wheel_whirl", "dragon_roar", "laser_hum", "toxic_hiss", "catapult_boing", "chrono_tick"}
 
 
 def write_wav(path: Path, samples: list[float]) -> None:
@@ -814,6 +1012,7 @@ def main() -> int:
     total_bytes = 0
     phase2_bytes = 0
     phase3_bytes = 0
+    phase4a_bytes = 0
 
     try:
         for fname, snd_id, max_dist, vol, synth_fn in SFX_SPECS:
@@ -832,6 +1031,8 @@ def main() -> int:
                 phase2_bytes += sz
             if fname in PHASE3_SFX:
                 phase3_bytes += sz
+            if fname in PHASE4A_SFX:
+                phase4a_bytes += sz
             assert stream["codec_name"] == "vorbis", f"Codec invalido: {stream}"
             assert int(stream["channels"]) == 1, f"No mono: {stream}"
             assert int(stream["sample_rate"]) == 22050, f"Sample rate invalido: {stream}"
@@ -857,7 +1058,8 @@ def main() -> int:
         )
         assert phase2_bytes < 95 * 1024, f"Los 6 SFX Fase 2 exceden 95 KB: {phase2_bytes / 1024:.2f} KB"
         assert phase3_bytes < 100 * 1024, f"Los 6 SFX Fase 3 exceden 100 KB: {phase3_bytes / 1024:.2f} KB"
-        print(f"[OK] {len(SFX_SPECS)} SFX generados | Fase 3 (6 nuevos): {phase3_bytes / 1024:.2f} KB (< 100 KB) | Total (20 .ogg): {total_bytes / 1024:.2f} KB")
+        assert phase4a_bytes < 95 * 1024, f"Los 6 SFX Fase 4A exceden 95 KB: {phase4a_bytes / 1024:.2f} KB"
+        print(f"[OK] {len(SFX_SPECS)} SFX generados | Fase 4A (6 nuevos): {phase4a_bytes / 1024:.2f} KB (< 95 KB) | Total (26 .ogg): {total_bytes / 1024:.2f} KB")
     finally:
         shutil.rmtree(TMP_DIR, ignore_errors=True)
         tmp_root = ROOT / ".tmp"
