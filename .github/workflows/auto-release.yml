@@ -89,34 +89,47 @@ jobs:
           node tools/validate-christmas-pack.mjs
           node tools/validate-pyro-combat-pack.mjs
           node tools/validate-survival-plus-pack.mjs
+          node tools/validate-java-combat-pack.mjs
+          node tools/validate-quick-craft-pack.mjs
+          node tools/validate-rgb-xp-bar-pack.mjs
           node tools/test-survival-utility.js
           node tools/test-survival-world.js
           node tools/test-cooking-gourmet.js
           node tools/test-survival-rpg.js
           node tools/test-pyro-arena-lethality.js
+          node tools/test-java-combat.js
+          node tools/test-quick-craft.js
+          node tools/test-rgb-xp-bar.js
           node tools/test-economy-audit.js
           node tools/test-shared-block.js
           node tools/test-persistence-restart.js
+          node tools/sync-shared.js --check
+          node bridge/test-bridge.js
           node tools/audit_security.js
 
       - name: Detect release version and check existing tags
         id: version
         run: |
-          VERSION=$(python3 - <<'PY'
+          META=$(python3 - <<'PY'
           import json
           from pathlib import Path
           addons = json.loads(Path("manifest_addons.json").read_text(encoding="utf-8"))
           rel_ver = addons.get("release_version")
           if isinstance(rel_ver, str) and rel_ver.strip():
-              print(rel_ver.strip().lstrip("v"))
+              version = rel_ver.strip().lstrip("v")
           else:
               manifest = json.loads(Path("resource_packs/christmas_event_rp/manifest.json").read_text(encoding="utf-8"))
               ver = manifest["header"]["version"]
-              print(".".join(str(x) for x in ver))
+              version = ".".join(str(x) for x in ver)
+          bp_dirs = sorted(p.name for p in Path("behavior_packs").iterdir() if p.is_dir() and (p / "manifest.json").is_file())
+          rp_dirs = sorted(p.name for p in Path("resource_packs").iterdir() if p.is_dir() and (p / "manifest.json").is_file())
+          rp_list = ", ".join(f"`{r}`" for r in rp_dirs)
+          print(f"{version}|{len(bp_dirs)}|{len(rp_dirs)}|{rp_list}")
           PY
           )
+          IFS='|' read -r VERSION BP_COUNT RP_COUNT RP_LIST <<< "$META"
           TAG="v${VERSION}"
-          echo "Versión detectada: ${VERSION} (tag: ${TAG})"
+          echo "Versión detectada: ${VERSION} (tag: ${TAG}, ${BP_COUNT} BP / ${RP_COUNT} RP)"
 
           TAG_EXISTS=false
           if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
@@ -127,6 +140,9 @@ jobs:
 
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "bp_count=${BP_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "rp_count=${RP_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "rp_list=${RP_LIST}" >> "$GITHUB_OUTPUT"
           if [ "$TAG_EXISTS" = "true" ]; then
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             echo "Aviso: Tag ${TAG} ya existe; omitiendo publicación."
@@ -197,15 +213,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (31 BP + 3 RP + SQLite V3)"
+          name: "${{ steps.version.outputs.tag }} — Pack Survival BDS (${{ steps.version.outputs.bp_count }} BP + ${{ steps.version.outputs.rp_count }} RP + SQLite V3)"
           generate_release_notes: true
           make_latest: true
           files: dist/v${{ steps.version.outputs.version }}/*
           body: |
             ### Descargas disponibles
 
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **31 Behavior Packs**, **3 Resource Packs** (`christmas_event_rp`, `pyro_combat_rp` y `survival_plus_rp`), puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
-            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los 31 Behavior Packs y 3 Resource Packs listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-bds-complete.zip`**: Paquete completo para **Minecraft Bedrock Dedicated Server (BDS 1.26.x)** con los **${{ steps.version.outputs.bp_count }} Behavior Packs**, **${{ steps.version.outputs.rp_count }} Resource Packs** (${{ steps.version.outputs.rp_list }}), puente de persistencia **SQLite V3**, configuraciones de mundo (`world_config/`) y scripts de instalación/arranque (`install.sh`, `start-server.sh`).
+            - **`pack-minecraft-survival-addons-v${{ steps.version.outputs.version }}-all-addons.mcaddon`**: Todos los ${{ steps.version.outputs.bp_count }} Behavior Packs y ${{ steps.version.outputs.rp_count }} Resource Packs listos para importar directamente en clientes/mundos locales de Minecraft Bedrock.
             - **`christmas-event-pirotecnia-v${{ steps.version.outputs.version }}.mcaddon`**: Paquete independiente del **Evento Navideño + Pirotecnia Mexicana** (`christmas_event_addon` + `christmas_event_rp`).
             - **`SHA256SUMS.txt`**: Sumas de verificación SHA-256 para validar la integridad de cada descarga (`sha256sum -c SHA256SUMS.txt`).
 

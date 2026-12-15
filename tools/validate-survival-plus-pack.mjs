@@ -509,8 +509,31 @@ else if (JSON.stringify(wWorldEntry.version) !== JSON.stringify(bpWorldMan?.head
 if (!wRpgEntry) errors.push("survival_rpg_addon UUID no registrado en world_behavior_packs.json");
 else if (JSON.stringify(wRpgEntry.version) !== JSON.stringify(bpRpgMan?.header?.version)) errors.push("survival_rpg_addon version desincronizada");
 
-if (mAddons?.total_packs !== 31) errors.push(`manifest_addons.json total_packs debe ser 31, es ${mAddons?.total_packs}`);
-if (mAddons?.total_resource_packs !== 3) errors.push(`manifest_addons.json total_resource_packs debe ser 3, es ${mAddons?.total_resource_packs}`);
+const actualBpCount = fs.readdirSync(path.join(ROOT, "behavior_packs")).filter((d) =>
+  fs.existsSync(path.join(ROOT, "behavior_packs", d, "manifest.json"))
+).length;
+const actualRpCount = fs.readdirSync(path.join(ROOT, "resource_packs")).filter((d) =>
+  fs.existsSync(path.join(ROOT, "resource_packs", d, "manifest.json"))
+).length;
+
+if (mAddons?.total_packs !== actualBpCount) {
+  errors.push(`manifest_addons.json total_packs debe ser ${actualBpCount}, es ${mAddons?.total_packs}`);
+}
+if (!Array.isArray(mAddons?.packs) || mAddons.packs.length !== actualBpCount) {
+  errors.push(`manifest_addons.json packs.length (${mAddons?.packs?.length}) != behavior_packs (${actualBpCount})`);
+}
+if (wBp.length !== actualBpCount) {
+  errors.push(`world_behavior_packs.json tiene ${wBp.length} entradas, esperadas ${actualBpCount}`);
+}
+if (mAddons?.total_resource_packs !== actualRpCount) {
+  errors.push(`manifest_addons.json total_resource_packs debe ser ${actualRpCount}, es ${mAddons?.total_resource_packs}`);
+}
+if (!Array.isArray(mAddons?.resource_packs) || mAddons.resource_packs.length !== actualRpCount) {
+  errors.push(`manifest_addons.json resource_packs.length (${mAddons?.resource_packs?.length}) != resource_packs (${actualRpCount})`);
+}
+if (wRp.length !== actualRpCount) {
+  errors.push(`world_resource_packs.json tiene ${wRp.length} entradas, esperadas ${actualRpCount}`);
+}
 if (!mAddons?.packs?.some((p) => p.folder === "survival_utility_addon" && p.uuid === bpUtilMan?.header?.uuid)) {
   errors.push("manifest_addons.json: falta survival_utility_addon");
 }

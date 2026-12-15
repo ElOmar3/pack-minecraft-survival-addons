@@ -82,8 +82,20 @@ if (!worldRp?.some((e) => e.pack_id === rpManifest?.header?.uuid && e.version?.j
 if (!worldBp?.some((e) => e.pack_id === bpManifest?.header?.uuid && e.version?.join(".") === expectedBpVer)) {
   errors.push(`world_behavior_packs.json no registra java_combat_addon ${expectedBpVer}`);
 }
-if (!manifestAddons?.release_version || manifestAddons?.total_packs < 32 || manifestAddons?.total_resource_packs < 4) {
-  errors.push("manifest_addons.json inválido (< 32 BP o < 4 RP)");
+const actualBpCount = fs.readdirSync(path.join(ROOT, "behavior_packs")).filter((d) =>
+  fs.existsSync(path.join(ROOT, "behavior_packs", d, "manifest.json"))
+).length;
+const actualRpCount = fs.readdirSync(path.join(ROOT, "resource_packs")).filter((d) =>
+  fs.existsSync(path.join(ROOT, "resource_packs", d, "manifest.json"))
+).length;
+if (!manifestAddons?.release_version || manifestAddons?.total_packs !== actualBpCount || manifestAddons?.total_resource_packs !== actualRpCount) {
+  errors.push(`manifest_addons.json desincronizado (${manifestAddons?.total_packs} BP / ${manifestAddons?.total_resource_packs} RP vs ${actualBpCount} BP / ${actualRpCount} RP reales)`);
+}
+if (!manifestAddons?.packs?.some((p) => p.folder === "java_combat_addon" && p.uuid === bpManifest?.header?.uuid && p.version?.join(".") === expectedBpVer)) {
+  errors.push(`manifest_addons.json no registra java_combat_addon ${expectedBpVer}`);
+}
+if (!manifestAddons?.resource_packs?.some((p) => p.folder === "java_combat_rp" && p.uuid === rpManifest?.header?.uuid && p.version?.join(".") === expectedRpVer)) {
+  errors.push(`manifest_addons.json no registra java_combat_rp ${expectedRpVer}`);
 }
 
 // 3. Verificar pack_icon y partícula fcx_sweep.png + sweep_attack.particle.json
