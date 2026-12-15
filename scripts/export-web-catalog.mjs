@@ -34,8 +34,15 @@ const CATALOG_PATH = path.join(OUTPUT_DIR, "catalog.json");
 const MANIFEST_ADDONS_PATH = path.join(ROOT, "manifest_addons.json");
 
 const SCHEMA_VERSION = "1.0.0";
-const PROJECT_NAME = "Pack Minecraft Survival Addons";
+const PROJECT_NAME = "FCX Bedrock Addons";
 const REPO_URL = "https://github.com/ElOmar3/pack-minecraft-survival-addons";
+const LICENSE_INFO = {
+  spdx: "LicenseRef-FCX-ARR",
+  name: "All Rights Reserved (Source-Available)",
+  summary:
+    "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
+  url: "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE",
+};
 const CATEGORIES = [
   "Supervivencia",
   "Economía",
@@ -923,6 +930,7 @@ function main() {
     schemaVersion: SCHEMA_VERSION,
     projectName: PROJECT_NAME,
     repoUrl: REPO_URL,
+    license: { ...LICENSE_INFO },
     packVersion,
     bedrockMinVersion,
     generatedAt: new Date().toISOString(),

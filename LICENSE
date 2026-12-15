@@ -1,21 +1,118 @@
-MIT License
+FCX Bedrock Addons — Source-Available License (All Rights Reserved)
+====================================================================
+Licencia Source-Available (Todos los derechos reservados)
 
-Copyright (c) 2026 Pacífico Comunitario Team
+© 2026 ElOmar3 (FCX Bedrock Addons). Todos los derechos reservados.
+© 2026 ElOmar3 (FCX Bedrock Addons). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+---
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+VERSIÓN EN ESPAÑOL
+------------------
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Este repositorio y todos sus archivos —incluidos los 31 Behavior Packs, los 3
+Resource Packs, scripts, modelos 3D, texturas y documentación— son propiedad
+intelectual de ElOmar3 (FCX Bedrock Addons). Se publican como código visible
+(Source-Available) bajo la licencia "FCX Bedrock Addons — Source-Available
+License (All Rights Reserved)". Cualquier uso no permitido expresamente en
+este documento queda reservado al autor.
+
+### Permitido (Allowed)
+
+1. Descargar y usar el pack de forma gratuita en mundos personales, Realms y
+   servidores dedicados, tanto públicos como privados.
+2. Inspeccionar el código fuente con fines de aprendizaje, auditoría de
+   seguridad o para reportar bugs y enviar Pull Requests en el repositorio
+   oficial.
+3. Realizar ajustes de configuración privados dentro de tu propio servidor,
+   sin redistribuir ni publicar los archivos modificados.
+4. Crear videos, directos, reseñas o tutoriales que muestren los addons,
+   siempre que des crédito a ElOmar3 / FCX Bedrock Addons y enlaces únicamente
+   a los canales oficiales (el repositorio oficial de GitHub o la web oficial).
+
+### Prohibido sin permiso escrito del autor (Prohibited)
+
+1. Resubir o redistribuir los archivos (`.mcaddon`, `.mcpack`, `.zip`, código,
+   modelos 3D o texturas) en sitios o plataformas de terceros (MCPEDL,
+   MediaFire, Telegram, Discord, Mega, etc.).
+2. Monetizar descargas mediante acortadores con publicidad (Linkvertise,
+   LootLabs, Adf.ly o similares), muros de pago o la venta directa del pack o
+   de partes del mismo.
+3. Empaquetar o redistribuir estos addons dentro de otros modpacks públicos o
+   comerciales.
+4. Reempaquetar, renombrar o atribuirte la autoría del proyecto o de sus
+   assets.
+
+### Sin garantía
+
+El software se proporciona "TAL CUAL" ("AS IS"), sin garantías de ningún tipo,
+expresas o implícitas, incluidas, entre otras, las garantías de comerciabilidad,
+idoneidad para un fin determinado y no infracción. En ningún caso el autor será
+responsable de reclamaciones, daños u otras responsabilidades derivadas del uso
+del software.
+
+### No retroactividad
+
+Las versiones anteriores publicadas bajo la licencia MIT conservan su licencia
+original. Esta licencia Source-Available (All Rights Reserved) se aplica
+únicamente a partir de este cambio en adelante.
+
+### Aviso de plataforma
+
+ESTE NO ES UN PRODUCTO OFICIAL DE MINECRAFT. NO ESTÁ APROBADO NI ASOCIADO CON
+MOJANG O MICROSOFT.
+
+---
+
+ENGLISH VERSION
+---------------
+
+This repository and all of its files —including the 31 Behavior Packs, the 3
+Resource Packs, scripts, 3D models, textures and documentation— are the
+intellectual property of ElOmar3 (FCX Bedrock Addons). They are published as
+Source-Available under the "FCX Bedrock Addons — Source-Available License (All
+Rights Reserved)". Any use not expressly permitted in this document is
+reserved to the author.
+
+### Allowed
+
+1. Download and use the pack for free in personal worlds, Realms and dedicated
+   servers, whether public or private.
+2. Inspect the source code for learning, security auditing, or reporting bugs
+   and submitting Pull Requests in the official repository.
+3. Make private configuration adjustments within your own server, without
+   redistributing or publishing the modified files.
+4. Create videos, live streams, reviews or tutorials showing the addons,
+   provided you credit ElOmar3 / FCX Bedrock Addons and link only to the
+   official channels (the official GitHub repository or the official website).
+
+### Prohibited without written permission from the author
+
+1. Re-uploading or redistributing the files (`.mcaddon`, `.mcpack`, `.zip`,
+   code, 3D models or textures) on third-party sites or platforms (MCPEDL,
+   MediaFire, Telegram, Discord, Mega, etc.).
+2. Monetizing downloads through advertising link shorteners (Linkvertise,
+   LootLabs, Adf.ly or similar), paywalls, or direct sale of the pack or any
+   part of it.
+3. Packaging or redistributing these addons inside other public or commercial
+   modpacks.
+4. Repackaging, renaming, or claiming authorship of the project or its assets.
+
+### No warranty
+
+The software is provided "AS IS", without warranty of any kind, express or
+implied, including but not limited to the warranties of merchantability,
+fitness for a particular purpose and non-infringement. In no event shall the
+author be liable for any claim, damages or other liability arising from the
+use of the software.
+
+### Non-retroactivity
+
+Previous versions published under the MIT license retain their original
+license. This Source-Available (All Rights Reserved) license applies only from
+this change onward.
+
+### Platform notice
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR
+MICROSOFT.

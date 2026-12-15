@@ -17,7 +17,7 @@
     "anti-corruption"
   ],
   "author": "Pacífico Comunitario Team",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=22.5.0"
   },

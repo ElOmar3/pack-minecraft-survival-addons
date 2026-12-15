@@ -9,7 +9,7 @@
 [![Addons](https://img.shields.io/badge/Suite-31%20Behavior%20Packs%20%2B%203%20RP-8250df?style=for-the-badge)](#los-27-addons)
 [![SQLite V3](https://img.shields.io/badge/Persistencia-SQLite%20V3%20(WAL)-bf8700?style=for-the-badge&logo=sqlite&logoColor=white)](#arquitectura-sqlite)
 [![Cero Experimentales](https://img.shields.io/badge/Experimentales-0%20Toggles-1a7f37?style=for-the-badge)](#pilares-del-ecosistema)
-[![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-6e7781?style=for-the-badge)](LICENSE)
+[![Licencia Source-Available (ARR)](https://img.shields.io/badge/Licencia-Source--Available%20%28ARR%29-6e7781?style=for-the-badge)](LICENSE)
 
 [Pilares del Ecosistema](#pilares-del-ecosistema) · [Cómo se Conectan](#como-se-conectan) · [Los 31 Addons](#los-27-addons) · [Arquitectura SQLite](#arquitectura-sqlite) · [Módulo Estacional](#modulo-estacional) · [Instalación](#instalacion) · [Herramientas](#herramientas)
 
@@ -333,4 +333,4 @@ node tools/build-mcpacks.js
 
 ### Contribuir y Licencia
 
-Este proyecto se distribuye bajo la **[Licencia MIT](LICENSE)**. Si detectas un bug en BDS `1.26.x`, problemas de TPS o quieres proponer un nuevo módulo compatible con `@minecraft/server` `2.11.0`, abre un *Issue* indicando versión de BDS, pasos de reproducción y extracto de logs, o revisa primero las reglas técnicas en [AGENTS.md](AGENTS.md) antes de enviar un *Pull Request*.
+Este proyecto se distribuye bajo la **[Licencia Source-Available (All Rights Reserved) de FCX Bedrock Addons](LICENSE)**: uso gratuito en mundos personales, Realms y servidores dedicados (públicos o privados), con código visible para aprendizaje, auditoría de seguridad y reportes, y crédito obligatorio a ElOmar3 / FCX Bedrock Addons al crear contenido. La redistribución, reempaquetado, venta o monetización de enlaces sin permiso escrito está prohibida; las versiones anteriores publicadas bajo MIT conservan su licencia original. Si detectas un bug en BDS `1.26.x`, problemas de TPS o quieres proponer un nuevo módulo compatible con `@minecraft/server` `2.11.0`, abre un *Issue* indicando versión de BDS, pasos de reproducción y extracto de logs, o revisa primero las reglas técnicas en [AGENTS.md](AGENTS.md) antes de enviar un *Pull Request*.

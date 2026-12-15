@@ -1,10 +1,16 @@
 {
   "schemaVersion": "1.0.0",
-  "projectName": "Pack Minecraft Survival Addons",
+  "projectName": "FCX Bedrock Addons",
   "repoUrl": "https://github.com/ElOmar3/pack-minecraft-survival-addons",
+  "license": {
+    "spdx": "LicenseRef-FCX-ARR",
+    "name": "All Rights Reserved (Source-Available)",
+    "summary": "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
+    "url": "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE"
+  },
   "packVersion": "1.20.0",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-15T06:51:23.277Z",
+  "generatedAt": "2026-12-15T07:11:07.829Z",
   "stats": {
     "totalAddons": 31,
     "behaviorPacks": 31,
