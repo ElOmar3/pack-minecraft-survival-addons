@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.22.1 — 2026-12-15
+- **Entró:** validación automática de `KNOWN_ADDONS` y paridad `world_config/` vs manifiestos en `bridge/test-bridge.js` y `tools/sync-shared.js --check`.
+- **Cambió:** `bridge/sqlite-daemon.js` (agrega `java_combat_addon`, `quick_craft_addon` y `rgb_xp_bar_addon` a `KNOWN_ADDONS`), `world_config/world_behavior_packs.json` (sincroniza versiones de los 9 packs `v1.20.1`), `manifest_addons.json` (`1.22.1`), `installation.md`, `changelog.md` y `catalog.json`.
+- **Eliminó:** —
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`34/34/6`).
+
 ## v1.22.0 — 2026-12-15
 - **Entró:** `quick_craft_addon` `v1.0.0` (BP 33), `quick_craft_rp` `v1.0.0` (RP 5), `rgb_xp_bar_addon` `v1.0.0` (BP 34), `rgb_xp_bar_rp` `v1.0.0` (RP 6) y fichas `addons/quick-craft.md` + `addons/rgb-xp-bar.md`.
 - **Cambió:** `java_combat_addon` y `java_combat_rp` a `v1.0.1` (protocolo HUD compartido `§f§c§`), `manifest_addons.json` a `1.22.0` (`34` BP / `6` RP), `installation.md`, `changelog.md`, `addons/java-combat.md` y `catalog.json`.

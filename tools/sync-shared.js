@@ -524,6 +524,67 @@ function walkJs(dir, out = []) {
   return out;
 }
 
+function checkEcosystemRegistryParity() {
+  const issues = [];
+  const daemonPath = path.join(ROOT, "bridge", "sqlite-daemon.js");
+  if (!fs.existsSync(daemonPath)) {
+    issues.push("Falta bridge/sqlite-daemon.js");
+    return { issues, bpCount: 0, rpCount: 0 };
+  }
+  const daemonSrc = fs.readFileSync(daemonPath, "utf8");
+  const knownMatch = daemonSrc.match(/const KNOWN_ADDONS = new Set\(\[([\s\S]*?)\]\);/);
+  const knownAddons = knownMatch
+    ? new Set([...knownMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]))
+    : new Set();
+
+  const bpDirs = fs.readdirSync(PACKS_DIR).filter((d) =>
+    fs.existsSync(path.join(PACKS_DIR, d, "manifest.json"))
+  ).sort();
+  const rpRoot = path.join(ROOT, "resource_packs");
+  const rpDirs = fs.existsSync(rpRoot)
+    ? fs.readdirSync(rpRoot).filter((d) => fs.existsSync(path.join(rpRoot, d, "manifest.json"))).sort()
+    : [];
+
+  for (const d of bpDirs) {
+    if (!knownAddons.has(d)) {
+      issues.push(`bridge/sqlite-daemon.js KNOWN_ADDONS no incluye '${d}'`);
+    }
+  }
+
+  const worldBpPath = path.join(ROOT, "world_config", "world_behavior_packs.json");
+  const worldRpPath = path.join(ROOT, "world_config", "world_resource_packs.json");
+  const worldBp = JSON.parse(fs.readFileSync(worldBpPath, "utf8"));
+  const worldRp = JSON.parse(fs.readFileSync(worldRpPath, "utf8"));
+
+  if (worldBp.length !== bpDirs.length) {
+    issues.push(`world_behavior_packs.json tiene ${worldBp.length} entradas vs ${bpDirs.length} packs en behavior_packs/`);
+  }
+  if (worldRp.length !== rpDirs.length) {
+    issues.push(`world_resource_packs.json tiene ${worldRp.length} entradas vs ${rpDirs.length} packs en resource_packs/`);
+  }
+
+  for (const d of bpDirs) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, d, "manifest.json"), "utf8"));
+    const entry = worldBp.find((x) => x.pack_id === manifest.header.uuid);
+    if (!entry) {
+      issues.push(`world_behavior_packs.json no registra ${d} (${manifest.header.uuid})`);
+    } else if (JSON.stringify(entry.version) !== JSON.stringify(manifest.header.version)) {
+      issues.push(`world_behavior_packs.json versión desfasada para ${d}: ${JSON.stringify(entry.version)} != ${JSON.stringify(manifest.header.version)}`);
+    }
+  }
+  for (const d of rpDirs) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(rpRoot, d, "manifest.json"), "utf8"));
+    const entry = worldRp.find((x) => x.pack_id === manifest.header.uuid);
+    if (!entry) {
+      issues.push(`world_resource_packs.json no registra ${d} (${manifest.header.uuid})`);
+    } else if (JSON.stringify(entry.version) !== JSON.stringify(manifest.header.version)) {
+      issues.push(`world_resource_packs.json versión desfasada para ${d}: ${JSON.stringify(entry.version)} != ${JSON.stringify(manifest.header.version)}`);
+    }
+  }
+
+  return { issues, bpCount: bpDirs.length, rpCount: rpDirs.length };
+}
+
 function main() {
   const packs = fs.readdirSync(PACKS_DIR).filter(d =>
     fs.existsSync(path.join(PACKS_DIR, d, "scripts", "main.js"))
@@ -605,12 +666,22 @@ function main() {
     }
   }
 
+  const regCheck = checkEcosystemRegistryParity();
+
   if (CHECK_ONLY) {
-    const drift = changedPacks > 0 || reporterDrift > 0;
+    const drift = changedPacks > 0 || reporterDrift > 0 || regCheck.issues.length > 0;
+    if (regCheck.issues.length > 0) {
+      console.error("\nDESAJUSTES DE REGISTRO (KNOWN_ADDONS / world_config):");
+      for (const iss of regCheck.issues) console.error("  - " + iss);
+    }
     console.log(drift
-      ? `\nParidad rota: ${changedPacks} packs y ${reporterDrift} reporteros divergen. Ejecuta: node tools/sync-shared.js`
-      : `\nParidad OK: ${packs.length} packs alineados (${totalCodemods} lecturas ya tolerantes, ${reporterTotal} reporteros canónicos).`);
+      ? `\nParidad rota: ${changedPacks} packs, ${reporterDrift} reporteros y ${regCheck.issues.length} desajustes de registro. Ejecuta: node tools/sync-shared.js`
+      : `\nParidad OK: ${packs.length} packs alineados (${totalCodemods} lecturas ya tolerantes, ${reporterTotal} reporteros canónicos; ${regCheck.bpCount} BP + ${regCheck.rpCount} RP verificados en KNOWN_ADDONS y world_config).`);
     process.exit(drift ? 1 : 0);
+  }
+
+  if (regCheck.issues.length > 0) {
+    errors.push(...regCheck.issues);
   }
 
   if (errors.length > 0) {

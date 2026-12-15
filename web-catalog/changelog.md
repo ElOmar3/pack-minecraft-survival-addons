@@ -239,3 +239,12 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 
 - **Protocolo HUD compartido `§f§c§` sin conflictos:** `java_combat_addon` y `java_combat_rp` suben a `v1.0.1`. Ambos Resource Packs usan el filtro unificado `((#text - '§f§c§') = #text)` en `hud_title_text/title_frame/title`, y `HudBridge.js` multiplexa `combatPayload + xpToken` vía `fcx_hud_xp_token` / `fcx:hud_sync` preservando la barra RGB tras salir de combate.
 - Actualizados `manifest_addons.json` (`release_version: "1.22.0"`, `34` BP / `6` RP físicos), `world_config/`, `scripts/export-web-catalog.mjs` y `web-catalog/`.
+
+## v1.22.1 — 2026-12-15
+
+### Corregido
+
+- **Persistencia SQLite V3 habilitada en el demonio para los 3 addons recientes:** `bridge/sqlite-daemon.js` registra `java_combat_addon`, `quick_craft_addon` y `rgb_xp_bar_addon` dentro de `KNOWN_ADDONS` (completando los 34 addons reconocidos) y añade `java_combat_config_v1`, `quick_craft_config_v1` y `rgb_xp_config_v1` en `CRITICAL_LOG_KEYS`.
+- **Sincronía 1:1 de `world_config/`:** `world_config/world_behavior_packs.json` actualiza las versiones de los 9 packs del hotfix `v1.20.1` (`core_commands_addon` `1.0.2`, `currency_addon` `1.0.1`, `shop_addon` `1.0.1`, `quests_addon` `1.0.1`, `auction_house_addon` `1.0.1`, `clans_addon` `1.0.2`, `protection_addon` `1.1.2`, `fcx_limited_admin` `1.0.1`, `server_boosters_addon` `1.0.1`) para coincidir exactamente con cada `manifest.json` (`34` BP + `6` RP).
+- **Guardia automática anti-regresión:** `bridge/test-bridge.js` (Prueba 9) y `tools/sync-shared.js --check` ahora verifican automáticamente que todas las carpetas de `behavior_packs/` estén en `KNOWN_ADDONS` y que `world_behavior_packs.json` / `world_resource_packs.json` coincidan en UUID y versión con todos los manifiestos.
+- **Catálogo web `v1.22.1`:** actualizado `manifest_addons.json` (`release_version: "1.22.1"`) y regenerado `web-catalog/catalog.json` preservando los `34` resúmenes manuales sin fichas pendientes.

@@ -46,10 +46,12 @@ const KNOWN_ADDONS = new Set([
   'anticheat_addon', 'antidupe_addon', 'auction_house_addon', 'block_audit_addon',
   'blood_moon_addon', 'camera_follower_addon', 'casino_addon', 'christmas_event_addon',
   'clans_addon', 'core_commands_addon', 'crates_addon', 'currency_addon',
-  'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'jobs_addon',
-  'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon', 'protection_addon',
-  'pyro_combat_addon', 'quests_addon', 'ranks_addon', 'rewards_addon',
-  'server_boosters_addon', 'shop_addon', 'survival_rpg_addon', 'survival_utility_addon', 'survival_world_addon', 'trade_addon', 'warps_addon'
+  'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'java_combat_addon',
+  'jobs_addon', 'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon',
+  'protection_addon', 'pyro_combat_addon', 'quests_addon', 'quick_craft_addon',
+  'ranks_addon', 'rewards_addon', 'rgb_xp_bar_addon', 'server_boosters_addon',
+  'shop_addon', 'survival_rpg_addon', 'survival_utility_addon', 'survival_world_addon',
+  'trade_addon', 'warps_addon'
 ]);
 
 // El slice debe dejar margen para el escapado JSON y la cabecera del comando:
@@ -71,7 +73,7 @@ const CRITICAL_LOG_KEYS = new Set([
   'player_shops_db', 'waystones_db', 'offline_payouts_db', 'kitchen_stations_db',
   'rpg_skills_db', 'arcane_tables_db',
   'pyro_arena_config_v1', 'pyro_arena_snapshot_v1', 'pyro_arena_stats_v1',
-  'fcx_pc_lethality_mode'
+  'fcx_pc_lethality_mode', 'java_combat_config_v1', 'quick_craft_config_v1', 'rgb_xp_config_v1'
 ]);
 
 function isCriticalLogKey(key) {

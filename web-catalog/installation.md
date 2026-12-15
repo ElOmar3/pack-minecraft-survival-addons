@@ -1,6 +1,6 @@
 # Instalación — FCX Bedrock Addons
 
-Guía técnica de instalación de la suite **FCX Bedrock Addons** (`v1.22.0`): 34 Behavior Packs y 6 Resource Packs, con Script API `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0` y persistencia externa **SQLite V3** en servidores dedicados. El despliegue de producción está pensado para **Minecraft Bedrock Dedicated Server (BDS) 1.26.x**; en mundos locales y Realms los packs pueden cargarse, pero el puente SQLite no puede ejecutarse y la persistencia de negocio queda limitada.
+Guía técnica de instalación de la suite **FCX Bedrock Addons** (`v1.22.1`): 34 Behavior Packs y 6 Resource Packs, con Script API `@minecraft/server` `2.11.0`, `@minecraft/server-ui` `2.3.0` y persistencia externa **SQLite V3** en servidores dedicados. El despliegue de producción está pensado para **Minecraft Bedrock Dedicated Server (BDS) 1.26.x**; en mundos locales y Realms los packs pueden cargarse, pero el puente SQLite no puede ejecutarse y la persistencia de negocio queda limitada.
 
 ## Requisitos
 
@@ -28,7 +28,7 @@ pack-minecraft-survival-addons/
 └── data/                    # Base SQLite local por defecto fuera del BDS; en BDS se usa <bds>/data/
 ```
 
-- **Inventario maestro:** `manifest_addons.json` contiene `release_version: "1.22.0"`, `server_version_tested: "1.26.60.0"`, `script_api_module: "@minecraft/server 2.11.0"`, 34 Behavior Packs y 6 Resource Packs con UUID y versión.
+- **Inventario maestro:** `manifest_addons.json` contiene `release_version: "1.22.1"`, `server_version_tested: "1.26.60.0"`, `script_api_module: "@minecraft/server 2.11.0"`, 34 Behavior Packs y 6 Resource Packs con UUID y versión.
 - **Listas de activación:** `world_config/world_behavior_packs.json` contiene exactamente las 34 entradas de `manifest_addons.json` con sus versiones actuales; `world_config/world_resource_packs.json` contiene las 6 entradas de Resource Packs.
 - **Resource Packs y su relación con los Behavior Packs:**
 

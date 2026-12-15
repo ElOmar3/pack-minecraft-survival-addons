@@ -201,8 +201,45 @@ async function runTests() {
   // Limpiar sandbox
   fs.rmSync(TEST_DIR, { recursive: true, force: true });
 
+  console.log("-> [Prueba 9] Verificando paridad de KNOWN_ADDONS y world_config vs manifests...");
+  const ROOT_DIR = path.resolve(__dirname, '..');
+  const daemonSrc = fs.readFileSync(path.join(__dirname, 'sqlite-daemon.js'), 'utf8');
+  const knownMatch = daemonSrc.match(/const KNOWN_ADDONS = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(knownMatch, 'No se pudo localizar KNOWN_ADDONS en bridge/sqlite-daemon.js');
+  const knownAddons = new Set([...knownMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
+
+  const bpDirs = fs.readdirSync(path.join(ROOT_DIR, 'behavior_packs')).filter((d) =>
+    fs.existsSync(path.join(ROOT_DIR, 'behavior_packs', d, 'manifest.json'))
+  ).sort();
+  const rpDirs = fs.readdirSync(path.join(ROOT_DIR, 'resource_packs')).filter((d) =>
+    fs.existsSync(path.join(ROOT_DIR, 'resource_packs', d, 'manifest.json'))
+  ).sort();
+
+  const missingKnown = bpDirs.filter((d) => !knownAddons.has(d));
+  assert.deepStrictEqual(missingKnown, [], `Faltan addons en KNOWN_ADDONS: ${missingKnown.join(', ')}`);
+
+  const worldBp = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'world_config', 'world_behavior_packs.json'), 'utf8'));
+  const worldRp = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'world_config', 'world_resource_packs.json'), 'utf8'));
+
+  assert.strictEqual(worldBp.length, bpDirs.length, `world_behavior_packs.json (${worldBp.length}) != behavior_packs (${bpDirs.length})`);
+  assert.strictEqual(worldRp.length, rpDirs.length, `world_resource_packs.json (${worldRp.length}) != resource_packs (${rpDirs.length})`);
+
+  for (const d of bpDirs) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'behavior_packs', d, 'manifest.json'), 'utf8'));
+    const entry = worldBp.find((x) => x.pack_id === manifest.header.uuid);
+    assert.ok(entry, `${d} (${manifest.header.uuid}) falta en world_behavior_packs.json`);
+    assert.deepStrictEqual(entry.version, manifest.header.version, `Versión desfasada en world_behavior_packs.json para ${d}`);
+  }
+  for (const d of rpDirs) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'resource_packs', d, 'manifest.json'), 'utf8'));
+    const entry = worldRp.find((x) => x.pack_id === manifest.header.uuid);
+    assert.ok(entry, `${d} (${manifest.header.uuid}) falta en world_resource_packs.json`);
+    assert.deepStrictEqual(entry.version, manifest.header.version, `Versión desfasada en world_resource_packs.json para ${d}`);
+  }
+  console.log(`   ✅ ${bpDirs.length} addons en KNOWN_ADDONS y ${bpDirs.length} BP + ${rpDirs.length} RP sincronizados con world_config/.`);
+
   console.log("\n=================================================");
-  console.log("   ¡TODAS LAS PRUEBAS PASARON EXITOSAMENTE! (8/8)");
+  console.log("   ¡TODAS LAS PRUEBAS PASARON EXITOSAMENTE! (9/9)");
   console.log("   El sistema SQLite es 100% estable y seguro.   ");
   console.log("=================================================");
 }
