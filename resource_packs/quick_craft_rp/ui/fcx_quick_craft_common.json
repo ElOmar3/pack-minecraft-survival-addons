@@ -1,0 +1,104 @@
+{
+  "namespace": "fcx_quick_craft",
+
+  "btn_state_layer": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "bg": {
+          "type": "image",
+          "size": [ "100%", "100%" ],
+          "texture": "$qc_bg_texture",
+          "layer": 1
+        }
+      },
+      {
+        "badge": {
+          "type": "image",
+          "size": "$qc_badge_size",
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "offset": "$qc_badge_offset",
+          "texture": "textures/ui/fcx_quick_craft/stack_badge_64",
+          "keep_ratio": true,
+          "layer": 2
+        }
+      }
+    ]
+  },
+
+  "stack_craft_button_base@common.button": {
+    "size": [ "100%", "100%" ],
+    "layer": 6,
+    "$qc_collection_name|default": "crafting_output_items",
+    "$qc_button_id|default": "button.crafting_output_tertiary",
+    "$qc_badge_size|default": [ 16, 8 ],
+    "$qc_badge_offset|default": [ 0, 0 ],
+    "$pressed_button_name": "$qc_button_id",
+    "$button_tts_name": "fcx.quick_craft.stack_btn_tts",
+    "default_control": "default",
+    "hover_control": "hover",
+    "pressed_control": "pressed",
+    "sound_name": "random.click",
+    "sound_volume": 0.75,
+    "sound_pitch": 1.15,
+    "bindings": [
+      {
+        "binding_type": "collection_details",
+        "binding_collection_name": "$qc_collection_name",
+        "binding_condition": "once"
+      }
+    ],
+    "button_mappings": [
+      {
+        "from_button_id": "button.menu_select",
+        "to_button_id": "$qc_button_id",
+        "mapping_type": "pressed"
+      },
+      {
+        "from_button_id": "button.menu_ok",
+        "to_button_id": "$qc_button_id",
+        "mapping_type": "focused"
+      },
+      {
+        "from_button_id": "button.controller_select",
+        "to_button_id": "$qc_button_id",
+        "mapping_type": "pressed"
+      }
+    ],
+    "controls": [
+      {
+        "default@fcx_quick_craft.btn_state_layer": {
+          "$qc_bg_texture": "textures/ui/fcx_quick_craft/stack_btn_default"
+        }
+      },
+      {
+        "hover@fcx_quick_craft.btn_state_layer": {
+          "$qc_bg_texture": "textures/ui/fcx_quick_craft/stack_btn_hover"
+        }
+      },
+      {
+        "pressed@fcx_quick_craft.btn_state_layer": {
+          "$qc_bg_texture": "textures/ui/fcx_quick_craft/stack_btn_pressed",
+          "$qc_badge_offset": [ 0, 1 ]
+        }
+      }
+    ]
+  },
+
+  "stack_craft_grid_wrapper": {
+    "type": "grid",
+    "grid_dimensions": [ 1, 1 ],
+    "$qc_collection_name|default": "crafting_output_items",
+    "$qc_button_id|default": "button.crafting_output_tertiary",
+    "$qc_badge_size|default": [ 16, 8 ],
+    "collection_name": "$qc_collection_name",
+    "layer": 6,
+    "controls": [
+      {
+        "stack_craft_btn@fcx_quick_craft.stack_craft_button_base": {}
+      }
+    ]
+  }
+}

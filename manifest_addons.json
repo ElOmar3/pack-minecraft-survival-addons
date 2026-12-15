@@ -1,8 +1,8 @@
 {
-  "release_version": "1.21.0",
+  "release_version": "1.22.0",
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
-  "total_packs": 32,
+  "total_packs": 34,
   "packs": [
     {
       "order": 1,
@@ -353,11 +353,33 @@
       "version": [
         1,
         0,
+        1
+      ]
+    },
+    {
+      "order": 33,
+      "folder": "quick_craft_addon",
+      "name": "FCX Crafteo Rápido",
+      "uuid": "c8a6f075-061b-4f34-8768-19a8522de1d5",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "order": 34,
+      "folder": "rgb_xp_bar_addon",
+      "name": "FCX Barra XP RGB",
+      "uuid": "3b5d09d6-ab57-4286-806d-ba78905abdf7",
+      "version": [
+        1,
+        0,
         0
       ]
     }
   ],
-  "total_resource_packs": 4,
+  "total_resource_packs": 6,
   "resource_packs": [
     {
       "order": 1,
@@ -397,6 +419,28 @@
       "folder": "java_combat_rp",
       "name": "Java Combat RP",
       "uuid": "38b1f35a-9c87-4fd0-a48a-1cb49159f431",
+      "version": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "order": 5,
+      "folder": "quick_craft_rp",
+      "name": "Quick Craft RP",
+      "uuid": "263bb168-aff7-47c9-a100-9fc0fb396220",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "order": 6,
+      "folder": "rgb_xp_bar_rp",
+      "name": "RGB XP Bar RP",
+      "uuid": "42c23c8b-8703-4adf-8b1d-502a154005dc",
       "version": [
         1,
         0,

@@ -1,10 +1,14 @@
-// HudBridge.js — Puente HUD desacoplado (Crosshair / ActionBar / Hotbar / Off) preparado para java_combat_rp
+// HudBridge.js — Puente HUD desacoplado (Crosshair / ActionBar / Hotbar / Off) con protocolo compartido §f§c§ (java_combat_rp + rgb_xp_bar_rp)
 
 import { HUD_MODES } from "./ConfigStore.js";
 
 // Contrato de prefijos ocultos (códigos de formato válidos en Bedrock: 0 caracteres visibles sin RP)
 export const HUD_PREFIX_CROSSHAIR = "§f§c§1§a";
 export const HUD_PREFIX_HOTBAR = "§f§c§1§b";
+export const HUD_XP_PREFIX = "§f§c§2";
+export const HUD_SYNC_EVENT = "fcx:hud_sync";
+export const PROP_XP_TOKEN = "fcx_hud_xp_token";
+export const PROP_COMBAT_ACTIVE_UNTIL = "fcx_hud_combat_active_until";
 
 export const HUD_STATES = Object.freeze({
   READY: "a",
@@ -14,7 +18,7 @@ export const HUD_STATES = Object.freeze({
 });
 
 /**
- * Construye la señal estructurada invisible para JSON UI (`java_combat_rp` Paso 2).
+ * Construye la señal estructurada invisible para JSON UI (`java_combat_rp`).
  * Formato exacto:
  *   `<prefix>§<stepHex 0..f>§<state a|b|c|d>§r`
  */
@@ -42,11 +46,73 @@ export function formatActionBarIndicator(charge, shieldDisableTicks = 0, isCritR
   return `§7[${barStr}§7] §f${pct}%${badge}`;
 }
 
+export function sanitizeXpToken(raw) {
+  if (typeof raw !== "string") return "";
+  return raw.startsWith(HUD_XP_PREFIX) ? raw : "";
+}
+
 export class HudBridge {
-  static states = new Map(); // playerId -> { lastPayload, lastEmitTick, idleSinceFullTicks, lastMode }
+  static states = new Map(); // playerKey -> { lastPayload, lastEmitTick, idleSinceFullTicks, lastMode, lastXpToken }
+  static xpTokens = new Map(); // key (player.id / lower(name)) -> token
 
   static _key(player) {
     return String(player?.id || player?.name || "");
+  }
+
+  static setXpToken(playerOrKey, token) {
+    const clean = sanitizeXpToken(token);
+    if (!playerOrKey) return clean;
+    if (typeof playerOrKey === "string") {
+      if (clean) this.xpTokens.set(playerOrKey, clean);
+      else this.xpTokens.delete(playerOrKey);
+      return clean;
+    }
+    const keys = new Set();
+    if (playerOrKey.id) keys.add(String(playerOrKey.id));
+    if (playerOrKey.name) keys.add(String(playerOrKey.name).toLowerCase());
+    for (const k of keys) {
+      if (clean) this.xpTokens.set(k, clean);
+      else this.xpTokens.delete(k);
+    }
+    return clean;
+  }
+
+  static handleHudSyncEvent(event) {
+    if (!event || event.id !== HUD_SYNC_EVENT) return false;
+    // Jamás aceptar sincronización desde jugadores
+    if (event.sourceEntity?.typeId === "minecraft:player") return false;
+    try {
+      const msg = JSON.parse(event.message || "{}");
+      if (msg.kind === "xp_token") {
+        const clean = sanitizeXpToken(msg.token);
+        if (msg.playerId) this.setXpToken(String(msg.playerId), clean);
+        if (msg.playerName) this.setXpToken(String(msg.playerName).toLowerCase(), clean);
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  static getActiveXpToken(player) {
+    if (!player) return "";
+    // Fuente viva cross-isolate en la entidad del jugador; si existe propiedad explícita ("") se respeta
+    try {
+      const prop = player.getDynamicProperty?.(PROP_XP_TOKEN);
+      if (typeof prop === "string") {
+        return sanitizeXpToken(prop);
+      }
+    } catch {}
+    const kId = player.id ? String(player.id) : "";
+    const kName = player.name ? String(player.name).toLowerCase() : "";
+    if (kId && this.xpTokens.has(kId)) return sanitizeXpToken(this.xpTokens.get(kId));
+    if (kName && this.xpTokens.has(kName)) return sanitizeXpToken(this.xpTokens.get(kName));
+    return "";
+  }
+
+  static _setCombatActiveUntil(player, untilMs) {
+    try {
+      player?.setDynamicProperty?.(PROP_COMBAT_ACTIVE_UNTIL, untilMs);
+    } catch {}
   }
 
   static updatePlayerHud(player, params, currentTick) {
@@ -62,18 +128,36 @@ export class HudBridge {
     const key = this._key(player);
     let st = this.states.get(key);
     if (!st) {
-      st = { lastPayload: "__HIDDEN__", lastEmitTick: -100, idleSinceFullTicks: 100, lastMode: mode };
+      st = {
+        lastPayload: "__HIDDEN__",
+        lastEmitTick: -100,
+        idleSinceFullTicks: 100,
+        lastMode: mode,
+        lastXpToken: "",
+      };
       this.states.set(key, st);
     }
 
+    const xpToken = this.getActiveXpToken(player);
+
     if (mode === HUD_MODES.OFF || (!cooldownEnabled && shieldDisableTicks <= 0)) {
-      if (st.lastPayload && (st.lastMode === HUD_MODES.CROSSHAIR || st.lastMode === HUD_MODES.HOTBAR)) {
+      this._setCombatActiveUntil(player, 0);
+      const hadTitle =
+        st.lastPayload &&
+        st.lastPayload !== "__HIDDEN__" &&
+        (st.lastMode === HUD_MODES.CROSSHAIR || st.lastMode === HUD_MODES.HOTBAR);
+      if (hadTitle) {
         try {
-          player.onScreenDisplay?.setTitle("", { fadeInDuration: 0, stayDuration: 1, fadeOutDuration: 0 });
+          if (xpToken) {
+            player.onScreenDisplay?.setTitle(xpToken, { fadeInDuration: 0, stayDuration: 20, fadeOutDuration: 0 });
+          } else {
+            player.onScreenDisplay?.setTitle("", { fadeInDuration: 0, stayDuration: 1, fadeOutDuration: 0 });
+          }
         } catch {}
       }
       st.lastPayload = "";
       st.lastMode = mode;
+      st.lastXpToken = xpToken;
       return null;
     }
 
@@ -85,20 +169,28 @@ export class HudBridge {
       st.idleSinceFullTicks++;
     }
 
-    // No pisar actionbar de otros addons ni emitir títulos innecesarios tras permanecer inactivo al 100%
+    // No pisar actionbar de otros addons ni emitir señales de combate tras permanecer inactivo al 100%
     if (st.idleSinceFullTicks > 15 && st.lastMode === mode) {
+      this._setCombatActiveUntil(player, 0);
       if (st.lastPayload !== "__HIDDEN__" && (mode === HUD_MODES.CROSSHAIR || mode === HUD_MODES.HOTBAR)) {
         st.lastPayload = "__HIDDEN__";
         try {
-          player.onScreenDisplay?.setTitle("", { fadeInDuration: 0, stayDuration: 1, fadeOutDuration: 0 });
+          if (xpToken) {
+            // Cede el canal suavemente manteniendo visible el token de barra XP RGB
+            player.onScreenDisplay?.setTitle(xpToken, { fadeInDuration: 0, stayDuration: 20, fadeOutDuration: 0 });
+          } else {
+            player.onScreenDisplay?.setTitle("", { fadeInDuration: 0, stayDuration: 1, fadeOutDuration: 0 });
+          }
         } catch {}
       }
+      st.lastXpToken = xpToken;
       return null;
     }
 
     st.lastMode = mode;
 
     if (mode === HUD_MODES.ACTIONBAR) {
+      this._setCombatActiveUntil(player, 0);
       const text = formatActionBarIndicator(charge, shieldDisableTicks, isCritReady);
       if (text !== st.lastPayload || currentTick - st.lastEmitTick >= 4) {
         st.lastPayload = text;
@@ -107,28 +199,33 @@ export class HudBridge {
           player.onScreenDisplay?.setActionBar(text);
         } catch {}
       }
+      st.lastXpToken = xpToken;
       return text;
     }
 
-    // Crosshair o Hotbar: señal JSON UI invisible vía title (sin tocar actionBar)
+    // Crosshair o Hotbar: multiplexar con rgb_xp_bar vía prefijo compartido §f§c§
     let stateCode = HUD_STATES.READY;
     if (hasShieldAlert) stateCode = HUD_STATES.SHIELD_BROKEN;
     else if (isCharging) stateCode = HUD_STATES.CHARGING;
     else if (isCritReady) stateCode = HUD_STATES.CRIT_READY;
 
-    const payload = buildHudSignalPayload(mode, charge, stateCode);
-    if (payload !== st.lastPayload || currentTick - st.lastEmitTick >= 4) {
-      st.lastPayload = payload;
+    const combatPayload = buildHudSignalPayload(mode, charge, stateCode);
+    const fullPayload = xpToken ? `${combatPayload}${xpToken}` : combatPayload;
+
+    this._setCombatActiveUntil(player, Date.now() + 500);
+    if (fullPayload !== st.lastPayload || xpToken !== st.lastXpToken || currentTick - st.lastEmitTick >= 4) {
+      st.lastPayload = fullPayload;
+      st.lastXpToken = xpToken;
       st.lastEmitTick = currentTick;
       try {
-        player.onScreenDisplay?.setTitle(payload, {
+        player.onScreenDisplay?.setTitle(fullPayload, {
           fadeInDuration: 0,
-          stayDuration: 10,
+          stayDuration: 15,
           fadeOutDuration: 0,
         });
       } catch {}
     }
-    return payload;
+    return fullPayload;
   }
 
   static notifyShieldBroken(victim, attacker) {
@@ -153,6 +250,10 @@ export class HudBridge {
 
   static cleanupPlayer(playerOrId) {
     const k = typeof playerOrId === "string" ? playerOrId : this._key(playerOrId);
-    if (k) this.states.delete(k);
+    if (k) {
+      this.states.delete(k);
+      this.xpTokens.delete(k.toLowerCase());
+      this.xpTokens.delete(k);
+    }
   }
 }

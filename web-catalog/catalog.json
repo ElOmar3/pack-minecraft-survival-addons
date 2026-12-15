@@ -9,13 +9,13 @@
     "summary": "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
     "url": "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE"
   },
-  "packVersion": "1.21.0",
+  "packVersion": "1.22.0",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-15T21:10:03.232Z",
+  "generatedAt": "2026-12-15T21:42:36.630Z",
   "stats": {
-    "totalAddons": 32,
-    "behaviorPacks": 32,
-    "resourcePacks": 4
+    "totalAddons": 34,
+    "behaviorPacks": 34,
+    "resourcePacks": 6
   },
   "categories": [
     "Supervivencia",
@@ -810,14 +810,14 @@
       "slug": "java-combat",
       "name": "FCX Combate Java Edition",
       "rawName": "FCX Combate Java Edition",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "packs": [
         "BP",
         "RP"
       ],
       "category": "Combate",
       "status": "estable",
-      "summary": "Combate Java Edition v1.0.0: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y Resource Pack con indicador en mira y hotbar.",
+      "summary": "Combate Java Edition v1.0.1: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y protocolo HUD §f§c§ compartido.",
       "uuids": {
         "bp": "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91",
         "rp": "38b1f35a-9c87-4fd0-a48a-1cb49159f431"
@@ -827,7 +827,8 @@
         "fcx-limited-admin",
         "home-spawn",
         "newbie",
-        "protection"
+        "protection",
+        "rgb-xp-bar"
       ],
       "minEngineVersion": "1.26.0",
       "sourcePaths": [
@@ -835,6 +836,59 @@
         "resource_packs/java_combat_rp"
       ],
       "detailDoc": "web-catalog/addons/java-combat.md"
+    },
+    {
+      "slug": "quick-craft",
+      "name": "FCX Crafteo Rápido",
+      "rawName": "FCX Crafteo Rápido",
+      "version": "1.0.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Crafteo Rápido v1.0.0: botón táctil x64 en Pocket/Classic UI (Mesa, 2x2 y Cortapiedras), más /s:craftear con compresor 9→1 / 4→1, descompresor seguro 1→9 y stack craft atómico anti-dupe.",
+      "uuids": {
+        "bp": "c8a6f075-061b-4f34-8768-19a8522de1d5",
+        "rp": "263bb168-aff7-47c9-a100-9fc0fb396220"
+      },
+      "dependencies": [
+        "fcx-limited-admin"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/quick_craft_addon",
+        "resource_packs/quick_craft_rp"
+      ],
+      "detailDoc": "web-catalog/addons/quick-craft.md"
+    },
+    {
+      "slug": "rgb-xp-bar",
+      "name": "FCX Barra XP RGB",
+      "rawName": "FCX Barra XP RGB",
+      "version": "1.0.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Barra XP RGB v1.0.0: 7 temas animados a 60 FPS en barra y nivel (Arcoíris, Ciclo RGB, Neón, OLED, Magma, Galaxia, Aurora), 2 velocidades, modo Vanilla en /s:xprgb y protocolo HUD §f§c§.",
+      "uuids": {
+        "bp": "3b5d09d6-ab57-4286-806d-ba78905abdf7",
+        "rp": "42c23c8b-8703-4adf-8b1d-502a154005dc"
+      },
+      "dependencies": [
+        "fcx-limited-admin",
+        "java-combat"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/rgb_xp_bar_addon",
+        "resource_packs/rgb_xp_bar_rp"
+      ],
+      "detailDoc": "web-catalog/addons/rgb-xp-bar.md"
     }
   ]
 }

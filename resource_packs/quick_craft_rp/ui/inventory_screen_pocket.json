@@ -1,0 +1,47 @@
+{
+  "namespace": "crafting_pocket",
+
+  "survival_panel_pocket": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "quick_craft_pocket_2x2_grid@fcx_quick_craft.stack_craft_grid_wrapper": {
+              "anchor_from": "bottom_middle",
+              "anchor_to": "bottom_left",
+              "offset": [ 18, -20 ],
+              "size": [ 28, 24 ],
+              "$qc_badge_size": [ 18, 9 ],
+              "$qc_collection_name": "crafting_output_items",
+              "$qc_button_id": "button.crafting_output_tertiary"
+            }
+          }
+        ]
+      }
+    ]
+  },
+
+  "survival_panel_crafting_pocket": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "quick_craft_pocket_3x3_grid@fcx_quick_craft.stack_craft_grid_wrapper": {
+              "anchor_from": "bottom_middle",
+              "anchor_to": "bottom_left",
+              "offset": [ 18, -9 ],
+              "size": [ 28, 24 ],
+              "$qc_badge_size": [ 18, 9 ],
+              "$qc_collection_name": "crafting_output_items",
+              "$qc_button_id": "button.crafting_output_tertiary"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

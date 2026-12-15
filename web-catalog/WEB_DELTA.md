@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.22.0 — 2026-12-15
+- **Entró:** `quick_craft_addon` `v1.0.0` (BP 33), `quick_craft_rp` `v1.0.0` (RP 5), `rgb_xp_bar_addon` `v1.0.0` (BP 34), `rgb_xp_bar_rp` `v1.0.0` (RP 6) y fichas `addons/quick-craft.md` + `addons/rgb-xp-bar.md`.
+- **Cambió:** `java_combat_addon` y `java_combat_rp` a `v1.0.1` (protocolo HUD compartido `§f§c§`), `manifest_addons.json` a `1.22.0` (`34` BP / `6` RP), `installation.md`, `changelog.md`, `addons/java-combat.md` y `catalog.json`.
+- **Eliminó:** —
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`34/34/6`).
+
 ## v1.21.0 — 2026-12-15
 - **Entró:** `java_combat_addon` `v1.0.0` (BP 32), `java_combat_rp` `v1.0.0` (RP 4: HUD JSON UI bajo mira/hotbar, partícula `fcx:sweep_attack` y 8 SFX `fcx.combat.*`) y ficha `web-catalog/addons/java-combat.md`.
 - **Cambió:** `anticheat_addon` a `v1.1.1` (gracia `anticheat:combat_grace`), `manifest_addons.json` a `release_version: "1.21.0"` (`32` BP / `4` RP), `installation.md`, `changelog.md`, `addons/anticheat.md` y `catalog.json`.

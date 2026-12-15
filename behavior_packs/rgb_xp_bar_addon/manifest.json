@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "FCX Barra XP RGB",
+    "description": "Barra de experiencia RGB configurable (7 temas animados + Vanilla, 2 velocidades y color de nivel opcional) con protocolo HUD compartido §f§c§ y persistencia SQLite V3.",
+    "uuid": "3b5d09d6-ab57-4286-806d-ba78905abdf7",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "ef60686b-8b6d-4e35-80f8-ffaa1e6beb8f",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

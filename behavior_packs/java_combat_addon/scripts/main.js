@@ -735,6 +735,15 @@ system.runInterval(() => {
   }
 }, 1);
 
+// === LISTENER DE SINCRONIZACIÓN HUD COMPARTIDA (§f§c§) ===
+try {
+  system.afterEvents?.scriptEventReceive?.subscribe((event) => {
+    try {
+      HudBridge.handleHudSyncEvent(event);
+    } catch {}
+  }, { namespaces: ["fcx"] });
+} catch {}
+
 // === LIMPIEZA DE MEMORIA ===
 try {
   world.afterEvents.playerLeave?.subscribe((event) => {

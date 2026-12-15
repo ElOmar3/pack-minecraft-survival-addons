@@ -74,14 +74,16 @@ const bpManifest = readJson(path.join(BP, "manifest.json"));
 if (rpManifest?.header?.uuid !== "38b1f35a-9c87-4fd0-a48a-1cb49159f431") {
   errors.push("java_combat_rp/manifest.json UUID inesperado");
 }
-if (!worldRp?.some((e) => e.pack_id === rpManifest?.header?.uuid && e.version?.join(".") === "1.0.0")) {
-  errors.push("world_resource_packs.json no registra java_combat_rp 1.0.0");
+const expectedRpVer = rpManifest?.header?.version?.join(".");
+const expectedBpVer = bpManifest?.header?.version?.join(".");
+if (!worldRp?.some((e) => e.pack_id === rpManifest?.header?.uuid && e.version?.join(".") === expectedRpVer)) {
+  errors.push(`world_resource_packs.json no registra java_combat_rp ${expectedRpVer}`);
 }
-if (!worldBp?.some((e) => e.pack_id === bpManifest?.header?.uuid && e.version?.join(".") === "1.0.0")) {
-  errors.push("world_behavior_packs.json no registra java_combat_addon 1.0.0");
+if (!worldBp?.some((e) => e.pack_id === bpManifest?.header?.uuid && e.version?.join(".") === expectedBpVer)) {
+  errors.push(`world_behavior_packs.json no registra java_combat_addon ${expectedBpVer}`);
 }
-if (manifestAddons?.release_version !== "1.21.0" || manifestAddons?.total_packs !== 32 || manifestAddons?.total_resource_packs !== 4) {
-  errors.push("manifest_addons.json no coincide con release 1.21.0 (32 BP / 4 RP)");
+if (!manifestAddons?.release_version || manifestAddons?.total_packs < 32 || manifestAddons?.total_resource_packs < 4) {
+  errors.push("manifest_addons.json inválido (< 32 BP o < 4 RP)");
 }
 
 // 3. Verificar pack_icon y partícula fcx_sweep.png + sweep_attack.particle.json

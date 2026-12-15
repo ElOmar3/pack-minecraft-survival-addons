@@ -221,3 +221,21 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 
 - `anticheat_addon` sube a `v1.1.1`: incorpora `fcx_ac_combat_grace_until` y listeners servidor-exclusivos `anticheat:combat_grace` y `anticheat:move_grace` para evitar falsos positivos durante barridos AOE y sprint-knockback.
 - Actualizados `manifest_addons.json` (`release_version: "1.21.0"`, `32` BP / `4` RP), `world_config/`, `scripts/export-web-catalog.mjs` y `web-catalog/`.
+
+## v1.22.0 — 2026-12-15
+
+### Añadido
+
+- **Crafteo Rápido para Móviles (`quick_craft_addon` `v1.0.0`, BP 33 + `quick_craft_rp` `v1.0.0`, RP 5):**
+  - Botón táctil `x64` no destructivo en `quick_craft_rp` para Pocket UI (`ui/inventory_screen_pocket.json`, `ui/stonecutter_screen_pocket.json`) y Classic UI (`ui/inventory_screen.json`, `ui/stonecutter_screen.json`), disparando las acciones nativas `button.crafting_output_tertiary` y `button.container_auto_place`.
+  - Comandos `/s:craftear` (alias `/s:quickcraft`, `/s:stackcraft`) y `/s:admincrafteo` con compresor 9→1 (20 recetas en cascada) y 4→1 (6 recetas), descompresor seguro 1→9 / 1→4 respetando slots libres y 7 grupos de crafteos frecuentes en stack, con validación anti-dupe atómica y cooldown de `10` ticks.
+  - Pruebas `tools/test-quick-craft.js` (`8/8`) y validador `tools/validate-quick-craft-pack.mjs`; clave `quick_craft_config_v1` protegida en `bridge/database.js`.
+- **Barra de Experiencia RGB Configurable (`rgb_xp_bar_addon` `v1.0.0`, BP 34 + `rgb_xp_bar_rp` `v1.0.0`, RP 6):**
+  - `rgb_xp_bar_rp`: 7 temas animados a 60 FPS (`Arcoíris Fluido`, `Ciclo RGB Suave`, `Neón Cian–Magenta`, `Esmeralda OLED FCX`, `Fuego / Magma`, `Galaxia Amatista` y `Aurora Boreal`) + modo `Vanilla`, 2 velocidades (`12`/`24` FPS) y teñido opcional del número de nivel en `ui/hud_screen.json` compatible con Classic, Pocket y monturas.
+  - `rgb_xp_bar_addon`: comandos `/s:xprgb` (alias `/s:barraxprgb`, `/s:xpcolor`) y `/s:adminxprgb` con preferencias por jugador (`rgb_xp_prefs_v1`) y config global (`rgb_xp_config_v1`) protegida en `bridge/database.js`.
+  - Pruebas `tools/test-rgb-xp-bar.js` y validador `tools/validate-rgb-xp-bar-pack.mjs`.
+
+### Cambiado
+
+- **Protocolo HUD compartido `§f§c§` sin conflictos:** `java_combat_addon` y `java_combat_rp` suben a `v1.0.1`. Ambos Resource Packs usan el filtro unificado `((#text - '§f§c§') = #text)` en `hud_title_text/title_frame/title`, y `HudBridge.js` multiplexa `combatPayload + xpToken` vía `fcx_hud_xp_token` / `fcx:hud_sync` preservando la barra RGB tras salir de combate.
+- Actualizados `manifest_addons.json` (`release_version: "1.22.0"`, `34` BP / `6` RP físicos), `world_config/`, `scripts/export-web-catalog.mjs` y `web-catalog/`.

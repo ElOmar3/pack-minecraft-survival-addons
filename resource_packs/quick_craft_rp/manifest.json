@@ -1,0 +1,30 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Quick Craft RP",
+    "description": "FCX Crafteo Rápido x64 v1.0.0: botón táctil no destructivo en Pocket UI y Classic UI (Mesa 3x3, Inventario 2x2 y Cortapiedras) para craftear stacks completos en un toque.",
+    "uuid": "263bb168-aff7-47c9-a100-9fc0fb396220",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "description": "Overlays JSON UI Pocket/Classic y texturas pixel-art de Crafteo Rápido FCX",
+      "type": "resources",
+      "uuid": "46c55cb6-4d89-459f-9f86-facad4c4a78b",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

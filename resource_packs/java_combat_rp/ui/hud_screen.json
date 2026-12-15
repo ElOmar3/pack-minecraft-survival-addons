@@ -9,7 +9,7 @@
         "value": [
           {
             "binding_type": "view",
-            "source_property_name": "((#text - '§f§c§1') = #text)",
+            "source_property_name": "((#text - '§f§c§') = #text)",
             "target_property_name": "#visible"
           }
         ]

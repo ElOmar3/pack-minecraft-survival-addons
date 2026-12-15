@@ -1,0 +1,39 @@
+{
+  "namespace": "stonecutter",
+
+  "top_half_stack_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "padding_qc": {
+              "type": "panel",
+              "size": [ 4, 0 ]
+            }
+          },
+          {
+            "quick_craft_stonecutter_holder": {
+              "type": "panel",
+              "size": [ "100%c", "100%c" ],
+              "inherit_max_sibling_height": true,
+              "controls": [
+                {
+                  "quick_craft_stonecutter_grid@fcx_quick_craft.stack_craft_grid_wrapper": {
+                    "anchor_from": "center",
+                    "anchor_to": "center",
+                    "size": [ 26, 22 ],
+                    "$qc_badge_size": [ 16, 8 ],
+                    "$qc_collection_name": "stonecutter_result_items",
+                    "$qc_button_id": "button.container_auto_place"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

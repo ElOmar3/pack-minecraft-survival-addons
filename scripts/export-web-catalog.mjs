@@ -97,6 +97,8 @@ const CURATED_CATEGORY_BY_SLUG = new Map([
   ["survival-world", "Mundo"],
   ["survival-rpg", "RPG"],
   ["java-combat", "Combate"],
+  ["quick-craft", "Utilidades"],
+  ["rgb-xp-bar", "Utilidades"],
 ]);
 
 /** Reglas de respaldo para addons nuevos que no estén en el mapa curado. */

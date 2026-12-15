@@ -1,7 +1,7 @@
 ---
 slug: java-combat
 name: FCX Combate Java Edition
-version: 1.0.0
+version: 1.0.1
 category: Combate
 status: estable
 packs: [BP, RP]
@@ -9,13 +9,13 @@ bpUuid: "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91"
 rpUuid: "38b1f35a-9c87-4fd0-a48a-1cb49159f431"
 minEngineVersion: "1.26.0"
 sourcePaths: ["behavior_packs/java_combat_addon", "resource_packs/java_combat_rp"]
-dependencies: ["clans", "fcx-limited-admin", "home-spawn", "newbie", "protection"]
+dependencies: ["clans", "fcx-limited-admin", "home-spawn", "newbie", "protection", "rgb-xp-bar"]
 lastUpdated: 2026-12-15
 ---
 
 # FCX Combate Java Edition
 
-> Combate Java Edition v1.0.0: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y Resource Pack con indicador en mira y hotbar.
+> Combate Java Edition v1.0.1: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y protocolo HUD §f§c§ compartido.
 
 ## Qué añade
 
@@ -74,7 +74,7 @@ La carga de ataque progresa cada tick como `charge = clamp(elapsedTicks / requir
 - **Hotbar:** emite `§f§c§1§b§<0..f>§<a|b|c|d>§r` y dibuja la espada de carga `18×18` a la derecha de la hotbar (`offset: [104, -3]`).
 - **ActionBar ASCII:** alternativa textual sin Resource Pack para clientes que no usen `java_combat_rp`.
 - **Off:** desactiva el indicador del jugador.
-- **Filtro anti-conflicto:** modifica `hud_title_text/title_frame/title` para ocultar la etiqueta nativa únicamente cuando `#text` contiene `§f§c§1`, sin alterar títulos normales del servidor ni de otros addons.
+- **Filtro anti-conflicto y protocolo compartido `§f§c§` (`v1.0.1`):** modifica `hud_title_text/title_frame/title` con la expresión unificada `((#text - '§f§c§') = #text)` para ocultar cualquier señal interna sin alterar títulos normales del servidor. `HudBridge.js` lee `fcx_hud_xp_token` / `fcx:hud_sync` de `rgb_xp_bar_addon`: durante el combate concatena `combatPayload + xpToken` en el mismo `setTitle` (marcando `fcx_hud_combat_active_until`), y al quedar inactivo preserva `xpToken` en pantalla en lugar de limpiar con `""` salvo cuando ambos módulos están apagados.
 
 ## Crafteos/Uso
 
@@ -95,13 +95,15 @@ El addon no agrega ítems ni recetas de crafteo nuevas: aplica automáticamente 
 
 ## Compatibilidad/Dependencias
 
-- **Versiones:** Behavior Pack `1.0.0` + Resource Pack `1.0.0`, `min_engine_version` `1.26.0`, Script APIs `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. El RP es opcional para no bloquear clientes sin pack visual (`ActionBar ASCII` disponible como respaldo), pero requerido para el indicador gráfico bajo la mira, la partícula `fcx:sweep_attack` y los 8 SFX.
+- **Versiones:** Behavior Pack `1.0.1` + Resource Pack `1.0.1`, `min_engine_version` `1.26.0`, Script APIs `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. El RP es opcional para no bloquear clientes sin pack visual (`ActionBar ASCII` disponible como respaldo), pero requerido para el indicador gráfico bajo la mira, la partícula `fcx:sweep_attack` y los 8 SFX.
+- **Coordinación con `rgb-xp-bar` `v1.0.0`:** comparte el canal `setTitle` sin sobrescrituras mediante `fcx_hud_xp_token`, `fcx_hud_combat_active_until` y `scriptevent fcx:hud_sync` (solo servidor).
 - **Protecciones y filtros en `ProtectionGuard.js`:** consulta `protection_addon` (`protecciones_db`, fail-closed en safezones,Spawn `SPAWN_SAFE_RADIUS = 36` de `home_spawn_addon` y claims con PvP desactivado, permitiendo PvP en coliseos), `clans_addon` (`clan_key` y tags `clan:` para evitar fuego amigo), `newbie_addon` (`pvp_immune_until` y tag `newbie_pvp_immune`), mascotas domesticadas (`fcx_pet` / `minecraft:tameable`), aldeanos dentro de claims/safezones, `fcx:survival_prop`, `fcx:pyro_combat_prop`, entidades `fcx:*` no jefes y NPCs con tags `npc_interactivo`/`protected_npc`.
 - **Integración con `anticheat_addon` `v1.1.1`:** `CombatEngine.js` otorga `fcx_ac_combat_grace_until` y emite `scriptevent anticheat:combat_grace` durante el barrido AOE y sprint-knockback, además de `fcx_ac_move_grace_until` al objetivo empujado, evitando falsos positivos de Reach, Angle o CPS sin apagar el Combat Tag PvP.
 - **Persistencia SQLite V3:** `java_combat_config_v1` está protegida en `CRITICAL_CONFIG_VALUE_KEYS` de `bridge/database.js`; las preferencias de jugador se guardan en `java_combat_prefs_v1`.
 
 ## Notas de versión
 
+- **Versión `1.0.1` (release `v1.22.0`, 2026-12-15):** actualiza `HudBridge.js` y el filtro `((#text - '§f§c§') = #text)` en `java_combat_rp/ui/hud_screen.json` para multiplexar señales sin conflictos con `rgb_xp_bar_addon` y `rgb_xp_bar_rp`.
 - **Versión `1.0.0` (release `v1.21.0`, 2026-12-15):** estreno de `java_combat_addon` (BP 32) y `java_combat_rp` (RP 4) con pruebas unitarias automatizadas (`tools/test-java-combat.js`) y validador de pack (`tools/validate-java-combat-pack.mjs`).
 - **Limitaciones inherentes a Minecraft Bedrock:**
   - En Bedrock Edition el escudo se activa al agacharse (`isSneaking`) y el control del botón secundario depende del cliente; no es posible interceptar ni bloquear desde Script API un golpe recibido antes de que el jugador suelte el escudo si mantiene agacharse presionado.

@@ -1,0 +1,30 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "RGB XP Bar RP",
+    "description": "FCX Barra XP RGB v1.0.0: 7 temas animados a 60 FPS en JSON UI (Arcoíris, Ciclo RGB, Neón, Esmeralda OLED, Magma, Galaxia, Aurora), 2 velocidades y protocolo compartido §f§c§ sin conflictos.",
+    "uuid": "42c23c8b-8703-4adf-8b1d-502a154005dc",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      0
+    ]
+  },
+  "modules": [
+    {
+      "description": "JSON UI animado para barra de experiencia RGB y textos FCX",
+      "type": "resources",
+      "uuid": "1eaa4214-b95a-4ea8-ba4c-e87b243320dd",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

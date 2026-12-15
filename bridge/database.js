@@ -51,6 +51,8 @@ const CRITICAL_COLLECTION_KEYS = new Set([
 const CRITICAL_CONFIG_VALUE_KEYS = new Set([
   'fcx_pc_lethality_mode',
   'java_combat_config_v1',
+  'quick_craft_config_v1',
+  'rgb_xp_config_v1',
 ]);
 
 const CRITICAL_ECONOMY_VALUE_KEYS = new Set([

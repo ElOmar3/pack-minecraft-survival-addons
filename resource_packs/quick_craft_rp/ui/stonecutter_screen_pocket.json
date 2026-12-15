@@ -1,0 +1,25 @@
+{
+  "namespace": "stonecutter_pocket",
+
+  "stonecutter_content_stack_panel/panel/stack_panel/result_item_slot_holder": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "quick_craft_stonecutter_pocket_grid@fcx_quick_craft.stack_craft_grid_wrapper": {
+              "anchor_from": "center",
+              "anchor_to": "left_middle",
+              "offset": [ 18, 0 ],
+              "size": [ 28, 24 ],
+              "$qc_badge_size": [ 18, 9 ],
+              "$qc_collection_name": "stonecutter_result_items",
+              "$qc_button_id": "button.container_auto_place"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
