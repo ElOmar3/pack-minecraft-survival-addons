@@ -34,7 +34,13 @@ const CRITICAL_COLLECTION_KEYS = new Set([
 
 function isCriticalKey(key) {
   const k = String(key || '');
-  return CRITICAL_COLLECTION_KEYS.has(k) || k.startsWith('spawn_') || k.startsWith('home_');
+  return (
+    CRITICAL_COLLECTION_KEYS.has(k) ||
+    k.startsWith('spawn_') ||
+    k.startsWith('home_') ||
+    k.startsWith('bp_inv_') ||
+    k.startsWith('pets_db_')
+  );
 }
 
 function parseStoredValueSafe(raw) {
@@ -49,14 +55,23 @@ function parseStoredValueSafe(raw) {
   }
 }
 
-function isEmptyStoredValue(raw, deleted = false) {
+function isEmptyStoredValue(raw, deleted = false, keyStr = '') {
   if (deleted) return true;
   if (raw === undefined || raw === null) return true;
   const parsed = parseStoredValueSafe(raw);
   if (parsed === undefined || parsed === null) return true;
   if (typeof parsed === 'string') return parsed.trim() === '';
   if (Array.isArray(parsed)) return parsed.length === 0;
-  if (typeof parsed === 'object') return Object.keys(parsed).length === 0;
+  if (typeof parsed === 'object') {
+    const k = String(keyStr || '');
+    if (k.startsWith('bp_inv_') && Array.isArray(parsed.slots)) {
+      return parsed.slots.length === 0;
+    }
+    if (k.startsWith('pets_db_') && Array.isArray(parsed.stored) && Array.isArray(parsed.fallen)) {
+      return parsed.stored.length === 0 && parsed.fallen.length === 0;
+    }
+    return Object.keys(parsed).length === 0;
+  }
   return false;
 }
 
@@ -208,12 +223,12 @@ class AddonDatabase {
    */
   shouldBlockWrite(addonKey, ownerKey, keyStr, serializedValue, deleted, meta = {}) {
     const isCritical = isCriticalKey(keyStr);
-    const incomingEmpty = isEmptyStoredValue(serializedValue, deleted);
+    const incomingEmpty = isEmptyStoredValue(serializedValue, deleted, keyStr);
     if (!incomingEmpty) return { blocked: false };
     if (!meta.unhydrated && !isCritical) return { blocked: false };
 
     const current = this.getCurrentEffectiveValue(addonKey, ownerKey, keyStr);
-    if (!current.exists || isEmptyStoredValue(current.value, false)) {
+    if (!current.exists || isEmptyStoredValue(current.value, false, keyStr)) {
       return { blocked: false };
     }
 

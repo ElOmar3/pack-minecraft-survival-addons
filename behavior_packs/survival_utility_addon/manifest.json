@@ -1,0 +1,50 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "FCX Survival+ Utilidades QoL",
+    "description": "Survival+ Paso 1 v1.0.0: Tala Inteligente con replanteo, Minería en Veta, Cosecha Rápida, Mochilas Tácticas (4 niveles en SQLite V3) y Silbato de Mascotas.",
+    "uuid": "4fe8728e-6fb3-40ab-a1f7-eae837af06f7",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      50
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "6828bc87-1dd2-44cc-8648-0e944521d2b7",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "ba50395c-7b0b-4eb8-898a-6e6157f74aaf",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

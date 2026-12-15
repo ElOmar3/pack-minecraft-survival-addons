@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:mochila_diamante_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "DDD",
+      "DMD",
+      "DDD"
+    ],
+    "key": {
+      "D": {
+        "item": "minecraft:diamond"
+      },
+      "M": {
+        "item": "fcx:mochila_hierro"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:mochila_hierro"
+      },
+      {
+        "item": "minecraft:diamond"
+      }
+    ],
+    "result": {
+      "item": "fcx:mochila_diamante",
+      "count": 1
+    }
+  }
+}

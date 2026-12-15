@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""
+Generador DSP fisico + post-procesado ffmpeg de los 4 SFX custom OGG Vorbis
+para Survival+ Paso 1 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
+
+  1. backpack_open.ogg (~0.65s) — cremallera tactil + cuero abriendose
+  2. pet_whistle.ogg   (~0.85s) — silbido limpio ascendente de dos tonos
+  3. pet_revive.ogg    (~1.50s) — acorde magico calido ascendente con brillo cristalino
+  4. qol_chain.ogg     (~0.55s) — crujido seco organico + pop suave al completar tala/veta/cosecha
+
+Especificaciones obligatorias:
+  - Trim de silencio inicial
+  - Normalizacion de pico a -1.0 dBFS
+  - OGG Vorbis (libvorbis), mono (-ac 1), 22050 Hz (-ar 22050), -q:a 1.5
+  - Peso combinado < 55 KB, verificados con ffprobe
+  - sound_definitions.json (format_version 1.14.0)
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import shutil
+import struct
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RP = ROOT / "resource_packs" / "survival_plus_rp"
+OUT_DIR = RP / "sounds" / "fcx" / "sp"
+SND_DEF_PATH = RP / "sounds" / "sound_definitions.json"
+TMP_DIR = ROOT / ".tmp" / "sp_sfx_raw"
+
+SR = 44100
+TARGET_PEAK_DBFS = -1.0
+TARGET_PEAK_LIN = 10.0 ** (TARGET_PEAK_DBFS / 20.0)
+
+
+class Biquad:
+    __slots__ = ("b0", "b1", "b2", "a1", "a2", "z1", "z2")
+
+    def __init__(self, mode: str, freq: float, q: float = 0.707, sr: int = SR):
+        self.z1 = 0.0
+        self.z2 = 0.0
+        self.set_params(mode, freq, q, sr)
+
+    def set_params(self, mode: str, freq: float, q: float = 0.707, sr: int = SR) -> None:
+        fc = max(20.0, min(sr * 0.45, freq))
+        w0 = 2.0 * math.pi * fc / sr
+        cw = math.cos(w0)
+        sw = math.sin(w0)
+        alpha = sw / (2.0 * max(0.1, q))
+        if mode == "lp":
+            b0, b1, b2 = (1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5
+        elif mode == "hp":
+            b0, b1, b2 = (1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5
+        elif mode == "bp":
+            b0, b1, b2 = alpha, 0.0, -alpha
+        else:
+            raise ValueError(f"Unsupported filter mode: {mode}")
+        a0 = 1.0 + alpha
+        a1 = -2.0 * cw
+        a2 = 1.0 - alpha
+        inv = 1.0 / a0
+        self.b0, self.b1, self.b2 = b0 * inv, b1 * inv, b2 * inv
+        self.a1, self.a2 = a1 * inv, a2 * inv
+
+    def step(self, x: float) -> float:
+        y = self.b0 * x + self.z1
+        self.z1 = self.b1 * x - self.a1 * y + self.z2
+        self.z2 = self.b2 * x - self.a2 * y
+        return y
+
+
+def fade_edges(buf: list[float], fi_s: float = 0.002, fo_s: float = 0.04) -> list[float]:
+    n = len(buf)
+    fi = min(n, int(fi_s * SR))
+    fo = min(n, int(fo_s * SR))
+    out = list(buf)
+    for i in range(fi):
+        out[i] *= i / max(1, fi)
+    for i in range(fo):
+        out[n - 1 - i] *= i / max(1, fo)
+    return out
+
+
+def normalize_peak(buf: list[float], target: float = TARGET_PEAK_LIN) -> list[float]:
+    mx = max((abs(v) for v in buf), default=0.0)
+    if mx < 1e-9:
+        return buf
+    sc = target / mx
+    return [max(-0.999, min(0.999, v * sc)) for v in buf]
+
+
+def synth_backpack_open() -> list[float]:
+    """1. backpack_open (~0.65s): cremallera tactil de dientes rapidos + roce suave de cuero."""
+    rng = random.Random(301)
+    dur = 0.65
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_zip = Biquad("bp", 2800.0, 2.4)
+    lp_leather = Biquad("lp", 920.0, 0.8)
+
+    # Dientes de cremallera (~0.02s..0.38s) acelerando ligeramente
+    t_tooth = 0.015
+    idx = 0
+    while t_tooth < 0.38:
+        i0 = int(t_tooth * SR)
+        click_len = int(0.008 * SR)
+        freq = 2200.0 + idx * 65.0
+        for k in range(click_len):
+            if i0 + k >= n:
+                break
+            lt = k / SR
+            env = math.exp(-lt * 460.0)
+            tone = math.sin(2.0 * math.pi * freq * lt) * 0.55 + rng.uniform(-0.5, 0.5)
+            out[i0 + k] += bp_zip.step(tone) * env * 0.85
+        dt = max(0.011, 0.020 - idx * 0.00035)
+        t_tooth += dt
+        idx += 1
+
+    # Cuerpo de cuero abriendose + broche suave final (0.36s..0.60s)
+    for i in range(n):
+        t = i / SR
+        roce = lp_leather.step(rng.uniform(-1.0, 1.0))
+        roce_env = math.sin(math.pi * min(1.0, max(0.0, (t - 0.04) / 0.42))) ** 1.4 if 0.04 <= t <= 0.46 else 0.0
+        thud = 0.0
+        if t >= 0.36:
+            lt = t - 0.36
+            thud = math.sin(2.0 * math.pi * 165.0 * lt) * math.exp(-lt * 24.0) * 0.72
+        out[i] += roce * roce_env * 0.60 + thud
+
+    return normalize_peak(fade_edges(out, 0.002, 0.05))
+
+
+def synth_pet_whistle() -> list[float]:
+    """2. pet_whistle (~0.85s): silbido limpio ascendente de dos tonos con leve aire natural."""
+    rng = random.Random(302)
+    dur = 0.85
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_air = Biquad("bp", 2400.0, 1.6)
+    phase = 0.0
+
+    for i in range(n):
+        t = i / SR
+        # Primer silbo corto (0.02..0.24s) y segundo silbo ascendente expresivo (0.28..0.80s)
+        if 0.02 <= t <= 0.25:
+            lt = (t - 0.02) / 0.23
+            freq = 1760.0 + 340.0 * (lt ** 1.2)
+            env = math.sin(math.pi * lt) ** 0.75
+        elif 0.28 <= t <= 0.82:
+            lt = (t - 0.28) / 0.54
+            freq = 1980.0 + 660.0 * math.sin(lt * math.pi * 0.5)
+            # Vibrato leve hacia la cola
+            freq += 32.0 * math.sin(2.0 * math.pi * 7.5 * lt) * max(0.0, lt - 0.2)
+            env = (min(1.0, lt / 0.08)) * ((1.0 - lt) ** 0.65)
+        else:
+            freq = 1800.0
+            env = 0.0
+
+        phase += 2.0 * math.pi * freq / SR
+        # Armonico fundamental puro + toque minimo de octava + soplo filtrado
+        pure = math.sin(phase) * 0.85 + math.sin(phase * 2.0) * 0.12
+        air = bp_air.step(rng.uniform(-0.18, 0.18)) * 0.28
+        out[i] = (pure + air) * env
+
+    return normalize_peak(fade_edges(out, 0.004, 0.05))
+
+
+def synth_pet_revive() -> list[float]:
+    """3. pet_revive (~1.50s): acorde magico calido ascendente con brillo cristalino."""
+    dur = 1.50
+    n = int(dur * SR)
+    out = [0.0] * n
+    # Arpegio/acorde mayor calido: C5 -> E5 -> G5 -> B5 -> C6
+    notes = [
+        (0.00, 523.25, 0.55),
+        (0.11, 659.25, 0.55),
+        (0.22, 783.99, 0.60),
+        (0.34, 987.77, 0.52),
+        (0.46, 1046.50, 0.72),
+    ]
+    for start_s, freq, gain in notes:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            attack = min(1.0, lt / 0.018)
+            decay = math.exp(-lt * 2.45)
+            shimmer = 1.0 + 0.003 * math.sin(2.0 * math.pi * 5.2 * lt)
+            sig = (
+                math.sin(2.0 * math.pi * freq * shimmer * lt) * 0.68
+                + math.sin(2.0 * math.pi * freq * 2.0 * lt) * 0.24 * math.exp(-lt * 3.5)
+                + math.sin(2.0 * math.pi * freq * 3.0 * lt) * 0.08 * math.exp(-lt * 5.0)
+            )
+            out[i] += sig * attack * decay * gain
+
+    # Destellos cristalinos suaves arriba
+    rng = random.Random(303)
+    for k in range(6):
+        t0 = 0.42 + k * 0.12
+        f = 1568.0 + k * 210.0 + rng.uniform(-25.0, 25.0)
+        i0 = int(t0 * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.006) * math.exp(-lt * 6.5)
+            out[i] += math.sin(2.0 * math.pi * f * lt) * env * 0.22
+
+    return normalize_peak(fade_edges(out, 0.004, 0.12))
+
+
+def synth_qol_chain() -> list[float]:
+    """4. qol_chain (~0.55s): crujido seco organico + pop suave de recoleccion."""
+    rng = random.Random(304)
+    dur = 0.55
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_wood = Biquad("bp", 780.0, 1.5)
+    pop_phase = 0.0
+
+    # Tres micro-crujidos organicos rapidos (t=0.01, 0.06, 0.11)
+    for idx, t0 in enumerate((0.01, 0.055, 0.10)):
+        i0 = int(t0 * SR)
+        c_freq = 440.0 + idx * 120.0
+        for k in range(int(0.05 * SR)):
+            if i0 + k >= n:
+                break
+            lt = k / SR
+            env = math.exp(-lt * 85.0)
+            wood = math.sin(2.0 * math.pi * c_freq * lt) * 0.45 + bp_wood.step(rng.uniform(-0.8, 0.8)) * 0.75
+            out[i0 + k] += wood * env * 0.72
+
+    # Pop suave cristalino (t=0.15..0.52)
+    i_pop = int(0.15 * SR)
+    for i in range(i_pop, n):
+        lt = (i - i_pop) / SR
+        freq = 540.0 + 480.0 * min(1.0, lt / 0.08)
+        pop_phase += 2.0 * math.pi * freq / SR
+        env = min(1.0, lt / 0.008) * math.exp(-lt * 9.5)
+        out[i] += (math.sin(pop_phase) * 0.75 + math.sin(pop_phase * 2.0) * 0.18) * env * 0.78
+
+    return normalize_peak(fade_edges(out, 0.002, 0.05))
+
+
+SFX_SPECS = [
+    ("backpack_open", "fcx.sp.backpack_open", synth_backpack_open, 16, 0.90),
+    ("pet_whistle", "fcx.sp.pet_whistle", synth_pet_whistle, 32, 0.95),
+    ("pet_revive", "fcx.sp.pet_revive", synth_pet_revive, 36, 0.96),
+    ("qol_chain", "fcx.sp.qol_chain", synth_qol_chain, 24, 0.85),
+]
+
+
+def write_wav(path: Path, samples: list[float]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        frames = bytearray()
+        for s in samples:
+            v = int(max(-32767, min(32767, round(s * 32767.0))))
+            frames.extend(struct.pack("<h", v))
+        wf.writeframes(bytes(frames))
+
+
+def run_ffmpeg_and_probe(wav_path: Path, ogg_path: Path) -> dict:
+    ogg_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-v", "error",
+        "-i", str(wav_path),
+        "-af", "silenceremove=start_periods=1:start_threshold=-55dB",
+        "-c:a", "libvorbis", "-ac", "1", "-ar", "22050", "-q:a", "1.5",
+        str(ogg_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"ffmpeg fallo para {ogg_path.name}: {res.stderr}")
+
+    probe_cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "stream=codec_name,sample_rate,channels:format=duration,size",
+        "-of", "json", str(ogg_path),
+    ]
+    p = subprocess.run(probe_cmd, capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(f"ffprobe fallo para {ogg_path.name}: {p.stderr}")
+    data = json.loads(p.stdout)
+    stream = data["streams"][0]
+    fmt = data["format"]
+    if stream["codec_name"] != "vorbis" or int(stream["sample_rate"]) != 22050 or int(stream["channels"]) != 1:
+        raise RuntimeError(f"Stream invalido en {ogg_path.name}: {stream}")
+    return {
+        "name": ogg_path.name,
+        "bytes": int(fmt["size"]),
+        "duration": float(fmt["duration"]),
+    }
+
+
+def main() -> int:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        print("ERROR: ffmpeg y ffprobe son requeridos en PATH.", file=sys.stderr)
+        return 1
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    TMP_DIR.mkdir(parents=True, exist_ok=True)
+    sound_defs: dict[str, dict] = {}
+    total_bytes = 0
+
+    try:
+        for file_stem, sound_id, synth_fn, max_dist, vol in SFX_SPECS:
+            samples = synth_fn()
+            wav_path = TMP_DIR / f"{file_stem}.wav"
+            ogg_path = OUT_DIR / f"{file_stem}.ogg"
+            write_wav(wav_path, samples)
+            info = run_ffmpeg_and_probe(wav_path, ogg_path)
+            total_bytes += info["bytes"]
+            print(
+                f"OK {info['name']}: {info['bytes']} bytes "
+                f"({info['bytes'] / 1024:.2f} KB), {info['duration']:.2f}s, 22050 Hz mono Vorbis"
+            )
+            sound_defs[sound_id] = {
+                "category": "neutral",
+                "max_distance": max_dist,
+                "sounds": [
+                    {
+                        "name": f"sounds/fcx/sp/{file_stem}",
+                        "volume": vol,
+                        "load_on_low_memory": True,
+                    }
+                ],
+            }
+    finally:
+        shutil.rmtree(TMP_DIR, ignore_errors=True)
+        if (ROOT / ".tmp").is_dir() and not any((ROOT / ".tmp").iterdir()):
+            (ROOT / ".tmp").rmdir()
+
+    SND_DEF_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SND_DEF_PATH.write_text(
+        json.dumps({"format_version": "1.14.0", "sound_definitions": sound_defs}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    total_kb = total_bytes / 1024.0
+    print(f"TOTAL_SFX: {total_bytes} bytes ({total_kb:.2f} KB)")
+    if total_kb >= 55.0:
+        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 55 KB!", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

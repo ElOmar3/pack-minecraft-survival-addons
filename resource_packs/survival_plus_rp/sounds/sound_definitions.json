@@ -1,0 +1,49 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "fcx.sp.backpack_open": {
+      "category": "neutral",
+      "max_distance": 16,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/backpack_open",
+          "volume": 0.9,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.sp.pet_whistle": {
+      "category": "neutral",
+      "max_distance": 32,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/pet_whistle",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.sp.pet_revive": {
+      "category": "neutral",
+      "max_distance": 36,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/pet_revive",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.sp.qol_chain": {
+      "category": "neutral",
+      "max_distance": 24,
+      "sounds": [
+        {
+          "name": "sounds/fcx/sp/qol_chain",
+          "volume": 0.85,
+          "load_on_low_memory": true
+        }
+      ]
+    }
+  }
+}

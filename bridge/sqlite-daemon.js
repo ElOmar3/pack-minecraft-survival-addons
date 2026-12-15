@@ -49,7 +49,7 @@ const KNOWN_ADDONS = new Set([
   'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'jobs_addon',
   'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon', 'protection_addon',
   'pyro_combat_addon', 'quests_addon', 'ranks_addon', 'rewards_addon',
-  'server_boosters_addon', 'shop_addon', 'trade_addon', 'warps_addon'
+  'server_boosters_addon', 'shop_addon', 'survival_utility_addon', 'trade_addon', 'warps_addon'
 ]);
 
 // El slice debe dejar margen para el escapado JSON y la cabecera del comando:
@@ -69,7 +69,7 @@ const CRITICAL_LOG_KEYS = new Set([
 
 function isCriticalLogKey(key) {
   const k = String(key || '');
-  return CRITICAL_LOG_KEYS.has(k) || k.startsWith('spawn_') || k.startsWith('home_');
+  return CRITICAL_LOG_KEYS.has(k) || k.startsWith('spawn_') || k.startsWith('home_') || k.startsWith('bp_inv_') || k.startsWith('pets_db_');
 }
 
 // La instancia se recrea en cada arranque de BDS: con --auto-restart reutilizar

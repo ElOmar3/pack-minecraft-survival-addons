@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:mochila_netherita_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " G ",
+      "NMN",
+      " N "
+    ],
+    "key": {
+      "N": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "G": {
+        "item": "minecraft:gold_ingot"
+      },
+      "M": {
+        "item": "fcx:mochila_diamante"
+      }
+    },
+    "unlock": [
+      {
+        "item": "fcx:mochila_diamante"
+      },
+      {
+        "item": "minecraft:netherite_ingot"
+      }
+    ],
+    "result": {
+      "item": "fcx:mochila_netherita",
+      "count": 1
+    }
+  }
+}

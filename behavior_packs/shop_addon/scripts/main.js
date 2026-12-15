@@ -1532,6 +1532,14 @@ CATEGORIES.push({
   ]
 });
 
+CATEGORIES.push({
+  name: "Utilidades Survival+",
+  items: [
+    { name: "Mochila Táctica de Cuero", id: "fcx:mochila_cuero", buyPrice: 1200, sellPrice: 0, searchAliases: "mochila tactica cuero backpack almacenamiento survival+" },
+    { name: "Silbato de Mascotas", id: "fcx:silbato_mascotas", buyPrice: 900, sellPrice: 0, searchAliases: "silbato mascotas pet whistle guardar invocar revivir survival+" }
+  ]
+});
+
 // Rellenar automáticamente las reglas de venta basándose en los items definidos en CATEGORIES
 for (const category of CATEGORIES) {
   if (category.items) {

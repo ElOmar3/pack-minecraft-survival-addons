@@ -256,7 +256,7 @@ def build_release(version: str) -> Path:
             bds_entries.append((fpath, fname))
     write_archive(bds_zip, bds_entries)
 
-    # 2. All Addons (.mcaddon: 28 BP + 2 RP como carpetas de primer nivel)
+    # 2. All Addons (.mcaddon: 29 BP + 3 RP como carpetas de primer nivel)
     all_entries: list[tuple[Path, str]] = []
     bp_root = ROOT / "behavior_packs"
     rp_root = ROOT / "resource_packs"

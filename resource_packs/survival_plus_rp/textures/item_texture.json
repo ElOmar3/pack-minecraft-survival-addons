@@ -1,0 +1,31 @@
+{
+  "resource_pack_name": "survival_plus_rp",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "fcx_mochila_cuero": {
+      "textures": [
+        "textures/items/fcx_mochila_cuero"
+      ]
+    },
+    "fcx_mochila_hierro": {
+      "textures": [
+        "textures/items/fcx_mochila_hierro"
+      ]
+    },
+    "fcx_mochila_diamante": {
+      "textures": [
+        "textures/items/fcx_mochila_diamante"
+      ]
+    },
+    "fcx_mochila_netherita": {
+      "textures": [
+        "textures/items/fcx_mochila_netherita"
+      ]
+    },
+    "fcx_silbato_mascotas": {
+      "textures": [
+        "textures/items/fcx_silbato_mascotas"
+      ]
+    }
+  }
+}
