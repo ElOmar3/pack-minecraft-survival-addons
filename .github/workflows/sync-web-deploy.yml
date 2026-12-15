@@ -1,0 +1,72 @@
+name: Sync Web Deploy (Cloudflare Pages)
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "web-catalog/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-web-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync-web-deploy:
+    name: Validate web-catalog & trigger Cloudflare Pages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate web-catalog/catalog.json
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const catalogPath = "web-catalog/catalog.json";
+          let catalog;
+          try {
+            catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+          } catch (error) {
+            console.error(`ERROR: ${catalogPath} no es JSON válido: ${error.message}`);
+            process.exit(1);
+          }
+
+          const missingKeys = ["addons", "license"].filter(
+            (key) => !Object.prototype.hasOwnProperty.call(catalog, key)
+          );
+          if (missingKeys.length > 0) {
+            console.error(`ERROR: ${catalogPath} no contiene los campos requeridos: ${missingKeys.join(", ")}`);
+            process.exit(1);
+          }
+          if (!Array.isArray(catalog.addons) || catalog.addons.length === 0) {
+            console.error(`ERROR: ${catalogPath}.addons debe ser una lista no vacía.`);
+            process.exit(1);
+          }
+          if (!catalog.license || typeof catalog.license !== "object") {
+            console.error(`ERROR: ${catalogPath}.license debe ser un objeto válido.`);
+            process.exit(1);
+          }
+
+          console.log(`OK: catalog.json válido (${catalog.addons.length} addons, license presente).`);
+          NODE
+
+      - name: Trigger Cloudflare Pages deploy hook
+        env:
+          CF_PAGES_DEPLOY_HOOK_URL: ${{ secrets.CF_PAGES_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "${CF_PAGES_DEPLOY_HOOK_URL}" ]; then
+            echo "AVISO: el secret CF_PAGES_DEPLOY_HOOK_URL no está configurado. Configúralo en Settings > Secrets and variables > Actions con la URL del Deploy Hook de Cloudflare Pages del proyecto 'FCX Bedrock Addons'. Se omite el disparo sin marcar error."
+            echo "::warning title=Cloudflare Pages::Configura el secret CF_PAGES_DEPLOY_HOOK_URL con el Deploy Hook de Cloudflare Pages."
+            exit 0
+          fi
+
+          echo "Secret CF_PAGES_DEPLOY_HOOK_URL presente. Disparando build en Cloudflare Pages..."
+          curl -fsS -X POST "$CF_PAGES_DEPLOY_HOOK_URL"
+          echo ""
+          echo "Deploy hook de Cloudflare Pages ejecutado correctamente."
