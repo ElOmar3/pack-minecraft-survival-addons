@@ -44,8 +44,11 @@ export const world = {
 };
 export const system = {
   currentTick: 0,
+  _timeouts: [],
   run(fn) { try { fn(); } catch (e) {} return 0; },
-  runTimeout() { return 0; },
+  runTimeout(fn, delay) { this._timeouts.push({ fn, delay }); return this._timeouts.length; },
+  _clearTimeouts() { this._timeouts.length = 0; },
+  _flushTimeouts() { while (this._timeouts.length > 0) { const list = this._timeouts.splice(0); for (const t of list) t.fn(); } },
   runInterval() { return 0; }, clearRun() {},
   afterEvents: { scriptEventReceive: makeSignal() },
   beforeEvents: signals()
@@ -59,8 +62,20 @@ export const CustomCommandStatus = { Success: 0, Failure: 1 };
 export const CustomCommandParamType = { String: 0, Integer: 1, Float: 2, Boolean: 3, Entity: 4, Player: 5, Block: 6, Item: 7, Location: 8, Enum: 9 };
 `);
     fs.writeFileSync(path.join(uiDir, "index.js"), `
+export const __openedForms__ = [];
+export const __queuedResponses__ = [];
+export class ActionFormData {
+  constructor() { this._title = ""; this._body = ""; this._buttons = []; }
+  title(v) { this._title = String(v); return this; }
+  body(v) { this._body = String(v); return this; }
+  button(v) { this._buttons.push(String(v)); return this; }
+  show() {
+    __openedForms__.push({ title: this._title, body: this._body, buttons: [...this._buttons] });
+    const next = __queuedResponses__.length > 0 ? __queuedResponses__.shift() : { canceled: true, formValues: [] };
+    return Promise.resolve(next);
+  }
+}
 function formProxy() { const proxy = new Proxy({}, { get: (t, p) => p === "show" ? () => Promise.resolve({ canceled: true, formValues: [] }) : () => proxy }); return proxy; }
-export class ActionFormData { constructor() { return formProxy(); } }
 export class ModalFormData { constructor() { return formProxy(); } }
 export class MessageFormData { constructor() { return formProxy(); } }
 `);
@@ -68,6 +83,7 @@ export class MessageFormData { constructor() { return formProxy(); } }
     fs.writeFileSync(path.join(sandbox, "test.mjs"), `
 import assert from "node:assert";
 import { world, system } from "@minecraft/server";
+import { __openedForms__, __queuedResponses__ } from "@minecraft/server-ui";
 
 const store = new Map();
 const ownerKey = (o) => typeof o === "string" ? o : (!o ? "world" : (o.name ? String(o.name).toLowerCase() : (o.id !== undefined ? String(o.id) : "world")));
@@ -151,6 +167,39 @@ await okAsync("borrarcasa es alias funcional de delhome", async () => {
   cmd(p, "sethome", 1); await flush();
   cmd(p, "borrarcasa", 1); await flush();
   eq(prop(p, "home_x"), undefined, "el alias borrarcasa elimina el home");
+});
+
+await okAsync("guias y guia muestran las 16 secciones incluyendo Pirotecnia y Survival+ sin tecnicismos", async () => {
+  const p = mockPlayer("GuideReader"); world._players = [p];
+  assert.ok(typeof commands["s:guias"] === "function", "s:guias registrado");
+  assert.ok(typeof commands["s:guia"] === "function", "s:guia registrado");
+
+  for (const [idx, expectedSnippet] of [
+    [12, "/s:tienda"],
+    [13, "/s:qol"],
+    [14, "/s:mitienda"],
+    [15, "/s:arcana"]
+  ]) {
+    __openedForms__.length = 0;
+    __queuedResponses__.length = 0;
+    __queuedResponses__.push({ canceled: false, selection: idx }, { canceled: true });
+    system._clearTimeouts();
+    cmd(p, idx % 2 === 0 ? "guias" : "guia");
+    system._flushTimeouts();
+    await flush();
+    assert.ok(__openedForms__.length >= 2, "abre menú principal y detalle #" + idx);
+    const menu = __openedForms__[0];
+    assert.strictEqual(menu.buttons.length, 17, "16 secciones + Salir");
+    assert.ok(menu.buttons[12].includes("Pirotecnia Clandestina"), "botón Pirotecnia");
+    assert.ok(menu.buttons[13].includes("Utilidades Survival+"), "botón Utilidades Survival+");
+    assert.ok(menu.buttons[14].includes("Tiendas 3D y Waystones"), "botón Tiendas 3D y Waystones");
+    assert.ok(menu.buttons[15].includes("Encantamientos, Arcana y RPG"), "botón Arcana y RPG");
+    const detail = __openedForms__[1];
+    assert.ok(detail.body.includes(expectedSnippet), "detalle incluye comando " + expectedSnippet);
+    for (const jargon of ["sqlite", "json", "uuid", "ticks", "dynamicproperty"]) {
+      assert.ok(!detail.body.toLowerCase().includes(jargon), "sin tecnicismo interno: " + jargon);
+    }
+  }
 });
 
 console.log("\\n" + n + "/" + n + " escenarios de home_spawn en verde.");

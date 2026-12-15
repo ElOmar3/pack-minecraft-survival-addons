@@ -788,7 +788,7 @@ function registerCustomCommands() {
         "setspawn", "fijaraparicion", "estableceraparicion", "fijarorigen",
         "tpaccept", "tpaaceptar", "aceptartp",
         "tpdeny", "tparechazar", "rechazartp",
-        "guias", "reglas", "tumba", "tumbatp"
+        "guias", "guia", "reglas", "tumba", "tumbatp"
       ]) {
         register({
           name: `${COMMAND_NAMESPACE}:${name}`,
@@ -811,6 +811,7 @@ function registerCustomCommands() {
           if (["fijaraparicion", "fijarorigen", "estableceraparicion"].includes(name)) internalName = "setspawn";
           if (["tpaaceptar", "aceptartp"].includes(name)) internalName = "tpaccept";
           if (["tparechazar", "rechazartp"].includes(name)) internalName = "tpdeny";
+          if (name === "guia") internalName = "guias";
           system.run(async () => {
             const args = [internalName];
             if (numero !== undefined && numero !== null) args.push(String(numero));
@@ -2035,10 +2036,13 @@ async function handleCommand(player, command, args) {
     player.sendMessage("§e/s:duelo <jugador> §7- Desafía a un duelo 1v1 voluntario en coliseo.");
     player.sendMessage("§e/s:dueloaceptar / /s:duelorechazar §7- Acepta o rechaza el duelo.");
     player.sendMessage("§e/s:pvp [activar] §7- Consulta o cancela tu inmunidad de 30m de novato.");
-    player.sendMessage("§a6. Utilidades y Minijuegos");
+    player.sendMessage("§a6. Survival+, Utilidades y Minijuegos");
+    player.sendMessage("§e/s:qol / /s:mochila / /s:mascotas §7- Tala/veta rápida, mochilas mejorables y silbato.");
+    player.sendMessage("§e/s:mitienda / /s:waystones §7- Tiendas 3D offline 24/7 y red de obeliscos con peaje.");
+    player.sendMessage("§e/s:arcana / /s:habilidades §7(/s:rpg) §7- Mesa Arcana, encantamientos custom y 6 ramas RPG.");
     player.sendMessage("§e/s:casino §7- Minijuegos: Cara o Cruz, Blackjack 21, Ruleta y Tragamonedas.");
     player.sendMessage("§e/s:tumba / /s:tumbatp §7- Ubicación y teletransporte a tu tumba.");
-    player.sendMessage("§e/s:guias §7- Guías visuales detalladas de todos los sistemas.");
+    player.sendMessage("§e/s:guias §7(/s:guia) §7- Guías visuales detalladas de todos los sistemas.");
     player.sendMessage("§e/s:reglas §7- Reglamento y normas comunitarias.");
     
     const isOp = isPlayerOp(player);
@@ -2226,11 +2230,13 @@ async function handleCommand(player, command, args) {
 
 // Auxiliar robusto para abrir formularios evitando conflictos de pantallas (ej. Chat cerrándose)
 function safeShowForm(player, form, onSelect, onCancel = undefined, retryCount = 0) {
+  if (!player || !player.isValid) return;
   form.show(player).then((response) => {
+    if (!player.isValid) return;
     if (response.canceled) {
       if (response.cancelationReason === "UserBusy" && retryCount < 5) {
         system.runTimeout(() => {
-          safeShowForm(player, form, onSelect, onCancel, retryCount + 1);
+          if (player.isValid) safeShowForm(player, form, onSelect, onCancel, retryCount + 1);
         }, 5);
       } else if (onCancel) {
         onCancel(response);
@@ -2241,7 +2247,7 @@ function safeShowForm(player, form, onSelect, onCancel = undefined, retryCount =
   }).catch((err) => {
     if (retryCount < 5) {
       system.runTimeout(() => {
-        safeShowForm(player, form, onSelect, onCancel, retryCount + 1);
+        if (player.isValid) safeShowForm(player, form, onSelect, onCancel, retryCount + 1);
       }, 5);
     } else {
       console.warn("Error persistente al abrir formulario: " + err);
@@ -2265,6 +2271,10 @@ function openGuidesMenu(player) {
     .button("🧭 Viajes, TPA y Tumbas")
     .button("🏷️ Rangos, Hordas y Casino")
     .button("📜 Seguridad, Inmunidad y Reglas")
+    .button("🧨 Pirotecnia Clandestina")
+    .button("🎒 Utilidades Survival+")
+    .button("🏪 Tiendas 3D y Waystones")
+    .button("✨ Encantamientos, Arcana y RPG")
     .button("❌ Salir");
 
   safeShowForm(player, form, (response) => {
@@ -2450,6 +2460,69 @@ function openGuidesMenu(player) {
           "§7- Respeta a los miembros de la comunidad en el chat.\n\n" +
           "§e⚖️ Anticheat y Moderación\n" +
           "§7El servidor cuenta con detección automática de trampas. Sospechas mayores al 80% alertan al Staff y activan congelamiento estricto (/s:congelar)."
+        );
+        break;
+      case 12:
+        openGuideDetail(player, "Pirotecnia Clandestina",
+          "§6§l🧨 Pirotecnia Clandestina (50 Explosivos)\n" +
+          "§7Un arsenal completo de pólvora, trampas, lanzadores y armas exóticas para combate y espectáculo.\n\n" +
+          "§e🛒 ¿Cómo conseguirlos?\n" +
+          "§7- Craftéalos directamente en tu mesa de trabajo.\n" +
+          "§7- O cómpralos en §a/s:tienda §7→ §e🧨 Pirotecnia Clandestina§7.\n\n" +
+          "§e💥 ¿Qué incluye este arsenal?\n" +
+          "§7- §aClásicos y Trampas§7: Petardos, Minas Cebollón y C4 con Detonador Remoto.\n" +
+          "§7- §aLanzadores y Caos§7: Bazuca Cohete, Trabuco de Chispas, Morteros y Torito Infernal.\n" +
+          "§7- §aArmas Exóticas§7: Bomba Singularidad, Tormenta Tesla, Rayo Orbital, Bomba Crono, Dragón de Fuego, Dron Kamikaze, Torreta de Clan y Piñata Explosiva.\n" +
+          "§7- §aMega Espectáculos§7: Baterías automáticas de hasta §e500 tiros§7.\n\n" +
+          "§a🛡️ Regla de Oro (Protección Total):\n" +
+          "§7Tus §acasas protegidas, Spawn, mascotas domesticadas y jugadores nuevos están 100% a salvo§7. En zonas seguras los explosivos solo lanzan chispas de adorno sin romper bloques ni hacer daño."
+        );
+        break;
+      case 13:
+        openGuideDetail(player, "Utilidades Survival+",
+          "§6§l🎒 Utilidades Survival+ (QoL, Mochilas y Mascotas)\n\n" +
+          "§e🪓 Tala, Minería y Cosecha Rápida (/s:qol)\n" +
+          "§7- §aTala Inteligente§7: Agáchate al picar un tronco con hacha para talar el árbol entero y replantar su brote.\n" +
+          "§7- §aMinería en Veta§7: Agáchate al picar una mena con pico adecuado para extraer toda la veta junta.\n" +
+          "§7- §aCosecha Rápida§7: Haz clic derecho sobre cultivos maduros para cosechar y replantar al instante.\n" +
+          "§7- Activa o desactiva cada ayuda por separado usando §a/s:qol§7.\n\n" +
+          "§e🎒 Mochilas Mejorables (/s:mochila)\n" +
+          "§7- Empieza con la §aMochila de Cuero (9 espacios)§7 (crafteable o en §a/s:tienda §7→ §eUtilidades Survival+§7).\n" +
+          "§7- Mejórala a §aHierro (18)§7, §bDiamante (27)§7 y §dNetherita (36)§7 desde su menú o §a/s:mochila§7.\n" +
+          "§7- §eImportante§7: No guardes Shulkers ni otras mochilas dentro de tu mochila.\n\n" +
+          "§e🐾 Silbato de Mascotas (/s:mascotas)\n" +
+          "§7- Agáchate y usa el silbato cerca de tu lobo, gato, loro o caballo para §aguardarlo seguro§7.\n" +
+          "§7- Invócalo donde quieras desde §a/s:mascotas§7, llama a tus mascotas cercanas o §arevívelas§7 si llegan a morir."
+        );
+        break;
+      case 14:
+        openGuideDetail(player, "Tiendas 3D y Waystones",
+          "§6§l🏪 Tiendas Físicas 3D y Obeliscos Waystones\n\n" +
+          "§e🏪 Tiendas Físicas 3D (/s:mitienda)\n" +
+          "§7- Consigue un §aPuesto de Tienda 3D§7 (crafteable o en §a/s:tienda §7→ §eUtilidades Survival+§7).\n" +
+          "§7- Colócalo dentro de tu terreno protegido, asigna un producto, precio y stock.\n" +
+          "§7- §aVende 24/7 incluso desconectado§7: cuando vuelvas a entrar recibirás automáticamente todo el dinero ganado.\n" +
+          "§7- Administra tus puestos y consulta ventas desde §a/s:mitienda§7.\n\n" +
+          "§e🗿 Red de Obeliscos Waystones 3D (/s:waystones)\n" +
+          "§7- Coloca obeliscos en tus bases, granjas o biomas favoritos para viajar al instante.\n" +
+          "§7- Configura cada obelisco como §aPrivado§7, §bSolo Clan§7 o §ePúblico con peaje§7.\n" +
+          "§7- Si lo pones público con peaje, §aganarás monedas cada vez que otros jugadores viajen a tu obelisco§7.\n" +
+          "§7- Consulta tus destinos accesibles tocando cualquier obelisco o con §a/s:waystones§7."
+        );
+        break;
+      case 15:
+        openGuideDetail(player, "Encantamientos, Arcana y RPG",
+          "§6§l✨ Mesa Arcana, Encantamientos Custom y RPG\n\n" +
+          "§e🔮 Mesa Arcana & Desencantador 3D (/s:arcana)\n" +
+          "§7- Coloca una Mesa Arcana para aplicar hasta §a3 encantamientos especiales§7 por ítem:\n" +
+          "§7  • §dImán§7, §dAuto-Fundición§7, §dSabiduría§7, §dVampirismo§7, §dCazador de Hordas§7.\n" +
+          "§7  • §dPaso Veloz§7, §dPluma Real§7, §dReconstrucción§7, §dToque Vital§7 y §eBlindaje Anti-Pólvora§7 (para resistir mejor los explosivos).\n" +
+          "§7- También puedes §aextraer encantamientos§7 a libros o pergaminos arcanos para reciclar loot viejo.\n" +
+          "§7- Consigue la mesa, pergaminos y esencia arcana crafteándolos, usando §a/s:arcana §7o en §a/s:tienda§7.\n\n" +
+          "§e⚔️ Habilidades Pasivas RPG (/s:habilidades o /s:rpg)\n" +
+          "§7- Sube del §anivel 1 al 25§7 jugando de forma natural en 6 ramas:\n" +
+          "§7  • §fMinería§7, §fTala y Granja§7, §fCombate§7, §fDefensa§7, §fAgilidad§7 e §fIngeniería y Pólvora§7.\n" +
+          "§7- Desbloquea bonos pasivos permanentes y compite en el §eTop 10§7 usando §a/s:habilidades§7 o §a/s:rpg§7."
         );
         break;
       default:

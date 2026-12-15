@@ -515,12 +515,15 @@ function sendHelp(sender) {
   reply(sender, "§e/s:c <mensaje> §7- Chat privado con los miembros de tu clan.");
   reply(sender, "§e/s:duelo <jugador> §7- Desafío PvP voluntario en coliseo con salas seguras.");
   reply(sender, "§e/s:dueloaceptar / /s:duelorechazar §7- Acepta o rechaza un duelo.");
-  reply(sender, "§a6. Utilidades, Minijuegos y Seguridad");
+  reply(sender, "§a6. Survival+, Utilidades y Seguridad");
+  reply(sender, "§e/s:qol / /s:mochila / /s:mascotas §7- Tala/veta rápida, mochilas mejorables y silbato.");
+  reply(sender, "§e/s:mitienda / /s:waystones §7- Tiendas 3D offline 24/7 y obeliscos con peaje.");
+  reply(sender, "§e/s:arcana / /s:habilidades §7(/s:rpg) §7- Mesa Arcana, encantamientos custom y 6 ramas RPG.");
   reply(sender, "§e/s:pvp [activar] §7- Inmunidad de 30m de novato: consulta o renuncia.");
   reply(sender, "§e/s:casino §7- Minijuegos: Cara o Cruz, Blackjack 21, Ruleta y Tragamonedas.");
   reply(sender, "§e/s:tumba / /s:tumbatp §7- Localiza y viaja a tu tumba activa.");
   reply(sender, "§e/s:camara §7- Alterna la cámara de espectador automática.");
-  reply(sender, "§e/s:guias §7- Guías visuales interactivas.");
+  reply(sender, "§e/s:guias §7(/s:guia) §7- Guías visuales interactivas.");
   reply(sender, "§e/s:reglas §7- Normas comunitarias del servidor.");
   if (isPlayerOp(sender)) {
     reply(sender, "§a7. Administración");
@@ -827,7 +830,16 @@ const ALL_COMMANDS = [
   { name: "/s:tumbatp", desc: "Teletranspórtate a tu tumba activa", cmd: "s:tumbatp", cat: "Utilidades" },
   { name: "/s:camara", desc: "Activa o desactiva la cámara automática", cmd: "s:camara", cat: "Utilidades" },
   { name: "/s:reglas", desc: "Muestra las normas de convivencia", cmd: "s:reglas", cat: "Utilidades" },
-  { name: "/s:guias", desc: "Guías visuales del servidor", cmd: "s:guias", cat: "Utilidades" },
+  { name: "/s:guias", desc: "Guías visuales del servidor (incluye Survival+ y Pirotecnia)", cmd: "s:guias", cat: "Utilidades" },
+  { name: "/s:guia", desc: "Alias de /s:guias — Guías visuales del servidor", cmd: "s:guia", cat: "Utilidades" },
+  { name: "/s:qol", desc: "Configura Tala Inteligente, Minería en Veta y Cosecha Rápida", cmd: "s:qol", cat: "Survival+" },
+  { name: "/s:mochila", desc: "Abre y mejora tu Mochila Táctica (9 a 36 espacios)", cmd: "s:mochila", cat: "Survival+" },
+  { name: "/s:mascotas", desc: "Guarda, invoca, llama o revive tus mascotas", cmd: "s:mascotas", cat: "Survival+" },
+  { name: "/s:mitienda", desc: "Administra tus Tiendas Físicas 3D y ventas 24/7", cmd: "s:mitienda", cat: "Survival+" },
+  { name: "/s:waystones", desc: "Directorio de Obeliscos Waystones 3D (Privado, Clan o Peaje)", cmd: "s:waystones", cat: "Survival+" },
+  { name: "/s:arcana", desc: "Administra tus Mesas Arcanas 3D y encantamientos custom", cmd: "s:arcana", cat: "Survival+" },
+  { name: "/s:habilidades", desc: "Árbol de 6 Habilidades Pasivas RPG (Niv. 1-25) y Top 10", cmd: "s:habilidades", cat: "Survival+" },
+  { name: "/s:rpg", desc: "Alias de /s:habilidades — abre tu progreso RPG", cmd: "s:rpg", cat: "Survival+" },
   { name: "/s:tebex", desc: "Genera tu código de la tienda web", cmd: "s:tebex", cat: "Utilidades" }
 ];
 
