@@ -530,6 +530,11 @@ function openBoostersFromMenu(player) {
 function grantTemporaryTeleportExemption(player, durationTicks = TELEPORT_EXEMPT_TICKS) {
   if (!player) return;
   try {
+    const graceUntil = Date.now() + 3000;
+    const prevGrace = Number(player.getDynamicProperty?.("fcx_ac_move_grace_until") || 0);
+    if (graceUntil > prevGrace) player.setDynamicProperty?.("fcx_ac_move_grace_until", graceUntil);
+  } catch (e) {}
+  try {
     player.addTag(TELEPORT_EXEMPT_TAG);
   } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });}
 

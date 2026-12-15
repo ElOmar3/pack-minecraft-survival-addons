@@ -948,8 +948,18 @@ function isTamedPet(entity) {
   }
 }
 
+function grantAnticheatMoveGrace(entity, durationMs = 4500) {
+  if (!entity || entity.typeId !== "minecraft:player") return;
+  try {
+    const until = Date.now() + durationMs;
+    const prev = Number(entity.getDynamicProperty?.("fcx_ac_move_grace_until") || 0);
+    if (until > prev) entity.setDynamicProperty?.("fcx_ac_move_grace_until", until);
+  } catch (e) {}
+}
+
 function applySafeKnockback(entity, origin, horiz, vert) {
   if (!isValidEntity(entity)) return;
+  grantAnticheatMoveGrace(entity, 4500);
   try {
     let dx = entity.location.x - origin.x;
     let dz = entity.location.z - origin.z;
@@ -4360,6 +4370,7 @@ function launchBombaAntigravedad(player) {
             const g = canApplyExoticEffect(dim, pos, player, t, { excludeActor: false });
             if (!g.allowed) continue;
             try {
+              grantAnticheatMoveGrace(t, 4500);
               t.addEffect("levitation", 55, { amplifier: 4, showParticles: true });
             } catch (e) {}
           }
@@ -6589,6 +6600,7 @@ function launchBombaPortal(player) {
           if (!destPos) continue;
           const prevPos = { ...tgt.location };
           try {
+            grantAnticheatMoveGrace(tgt, 4500);
             spawnCombatParticle(dim, "fcx:pc_portal_rift", prevPos, [0.92, 0.35, 1.0]);
             tgt.teleport(destPos);
             spawnCombatParticle(dim, "fcx:pc_portal_rift", destPos, [0.45, 0.96, 1.0]);

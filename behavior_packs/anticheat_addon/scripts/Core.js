@@ -1,17 +1,18 @@
+// Core.js — Orquestador ligero Anticheat V2 (auto-pausa TPS, muestreo 5t, round-robin 20t y enforcement de bans)
 import { ErrorReporter } from "./ErrorReporter.js";
-import { world, system, PlayerPermissionLevel } from "@minecraft/server";
-import { Config } from "./Config.js";
-import { PlayerStateManager } from "./PlayerStateManager.js";
+import { world, system } from "@minecraft/server";
+import { AC_ADDON_ID, Config } from "./Config.js";
 import { ExemptionManager } from "./ExemptionManager.js";
+import { PerformanceMonitor } from "./PerformanceMonitor.js";
 import { ViolationManager } from "./ViolationManager.js";
 import { MovementAnalyzer } from "./MovementAnalyzer.js";
 import { CombatAnalyzer } from "./CombatAnalyzer.js";
+import { BlockAnalyzer } from "./BlockAnalyzer.js";
 import { InventoryAnalyzer } from "./InventoryAnalyzer.js";
-import { PerformanceMonitor } from "./PerformanceMonitor.js";
-import { TelemetryManager } from "./TelemetryManager.js";
-import { CombatSuspicion } from "./CombatSuspicion.js";
-import { Logger } from "./Logger.js";
-import { playerKey, rememberPlayer, sessionForPlayerId, keyForPlayerName, forgetPlayer } from "./Identity.js";
+import { XRayMonitor } from "./XRayMonitor.js";
+import { AntiFloodGuard } from "./AntiFloodGuard.js";
+import { rememberPlayer, sessionForPlayerId, keyForPlayerName, forgetPlayer } from "./Identity.js";
+
 const COMBAT_LOG_TEMP_BAN_MS = 10 * 60 * 1000;
 const BAN_SWEEP_INTERVAL_TICKS = 100;
 
@@ -19,29 +20,28 @@ function normalizePlayerName(name) {
   return String(name || "").trim().toLowerCase();
 }
 
-// Lectura fresca y tolerante: el demonio rehidrata objetos ya parseados y los
-// datos legacy son strings JSON. Sin caché permanente para no ocultar bans
-// escritos por otros addons o por el relay durante la sesión.
 function loadBans() {
   try {
-    const raw = globalThis.__sqlite_get_prop_v2__("anticheat_addon", "world", "bans_db");
-    const bans = globalThis.__sqlite_read_json_v3__(raw, []);
+    const raw = globalThis.__sqlite_get_prop_v2__?.(AC_ADDON_ID, "world", "bans_db");
+    const bans = typeof globalThis.__sqlite_read_json_v3__ === "function"
+      ? globalThis.__sqlite_read_json_v3__(raw, [])
+      : (typeof raw === "string" ? JSON.parse(raw) : raw);
     if (!Array.isArray(bans)) return [];
     const now = Date.now();
     return bans.filter((entry) => {
       const expiresAt = Number(entry?.expiresAt || 0);
       return expiresAt <= 0 || expiresAt > now;
     });
-  } catch (e) {
+  } catch {
     return [];
   }
 }
 
 function saveBans(bans) {
   try {
-    globalThis.__sqlite_set_prop_v2__("anticheat_addon", "world", "bans_db", bans);
-  } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "try-catch", category: "runtime" });
-    console.warn("[Server Integrity] Error guardando bans: " + e);
+    globalThis.__sqlite_set_prop_v2__?.(AC_ADDON_ID, "world", "bans_db", bans);
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "saveBans", category: "runtime" });
   }
 }
 
@@ -110,7 +110,7 @@ function kickBannedPlayer(player, banEntry) {
     player.dimension.runCommand(`kick "${escapedName}" §cHas sido baneado ${temporaryLabel} del servidor. §eMotivo: ${escapedReason}`);
     return true;
   } catch (e) {
-    ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "kickBannedPlayer", category: "runtime" });
+    ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "kickBannedPlayer", category: "runtime" });
     return false;
   }
 }
@@ -118,140 +118,107 @@ function kickBannedPlayer(player, banEntry) {
 function enforceBans() {
   for (const player of world.getAllPlayers()) {
     try {
-      if (!player.isValid) continue;
+      if (!Boolean(player?.isValid)) continue;
       const banEntry = findActiveBanForPlayer(player);
       if (banEntry) kickBannedPlayer(player, banEntry);
-    } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "enforceBans", category: "runtime" });}
-  }
-}
-
-function isPlayerOp(player) {
-  try {
-    if (player?.playerPermissionLevel === PlayerPermissionLevel.Operator) return true;
-  } catch (e) {}
-  try {
-    return !!(player && (
-      player.isOp === true ||
-      (typeof player.isOp === "function" && player.isOp()) ||
-      player.hasTag?.("op") ||
-      player.hasTag?.("admin")
-    ));
-  } catch (e) {
-    return false;
+    } catch (e) {
+      ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "enforceBans", category: "runtime" });
+    }
   }
 }
 
 export class Core {
+  static _initialized = false;
+
   static init() {
+    if (this._initialized) return;
+    this._initialized = true;
     if (!Config.enabled) return;
 
-    TelemetryManager.initialize({ schedule: false });
+    Config.initPersistence();
+    ViolationManager.initPersistence();
 
-      // Bucle de movimiento. La cadencia se configura para mantener el coste
-      // acotado en hosts pequeños sin desactivar las detecciones.
+    // 1. Sonda O(1) de TPS real entre ticks (solo Date.now(), cero bucles de jugadores)
     system.runInterval(() => {
-      if (system.currentTick % PerformanceMonitor.TICK_INTERVAL === 0) {
-        PerformanceMonitor.updateTps();
-      }
-      PerformanceMonitor.startMeasure();
+      PerformanceMonitor.onTick();
+    }, 1);
+
+    // 2. Muestreo de movimiento suavizado cada 5 ticks (nunca cada 1 tick)
+    system.runInterval(() => {
+      if (!Config.isModuleEnabled("movement")) return;
       const players = world.getAllPlayers();
-      TelemetryManager.tick(players);
-      if (players.length === 0) {
-        return;
-      }
-      
+      if (players.length === 0) return;
+
+      const paused = PerformanceMonitor.isPaused();
+      const now = Date.now();
       for (const player of players) {
         try {
-          if (isPlayerOp(player)) continue;
-
-          const key = rememberPlayer(player);
-
-          // Siempre actualizar estado del jugador, incluso con TPS bajo
-          PlayerStateManager.updateState(player);
-
-          // Detección de teletransporte basada en distancia (playerTeleport no existe en esta API)
-          const prevLoc = PlayerStateManager.getPreviousLoc(key);
-          if (prevLoc) {
-            const dx = player.location.x - prevLoc.x;
-            const dz = player.location.z - prevLoc.z;
-            const dy = player.location.y - prevLoc.y;
-            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-            if (dist > 10) {
-              ExemptionManager.addExemption(key, "teleport", 2000);
-            }
-          }
-
-          // Si el rendimiento del servidor está muy degradado, saltear chequeos pesados
-          if (PerformanceMonitor.shouldSkipSecondaryChecks()) {
-            continue;
-          }
-
-          MovementAnalyzer.analyze(player);
-        } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "try-catch", category: "runtime" });}
+          if (!Boolean(player?.isValid)) continue;
+          if (ExemptionManager.isPlayerExempt(player)) continue;
+          rememberPlayer(player);
+          MovementAnalyzer.analyze(player, now, paused);
+        } catch (e) {
+          ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "movementSample", category: "runtime" });
+        }
       }
-      // Vaciar la telemetría en lotes, no en cada tick del servidor.
-      if (system.currentTick % Config.performance.evidenceFlushIntervalTicks === 0) {
-        try {
-          Logger.sink.tryFlush(Logger.outbox);
-        } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "try-catch", category: "runtime" });}
-      }
-    }, Config.performance.movementCheckIntervalTicks);
+    }, Config.movement.sampleIntervalTicks);
 
-    // Bucle de Inventarios (Cada 5 segundos)
+    // 3. Escaneo round-robin de inventarios (1-2 jugadores cada 20 ticks)
     system.runInterval(() => {
-      const players = world.getAllPlayers();
-      if (players.length === 0) {
-        return;
+      if (!Config.isModuleEnabled("inventory")) return;
+      try {
+        InventoryAnalyzer.tickRoundRobin(world.getAllPlayers(), Date.now());
+      } catch (e) {
+        ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "inventoryRoundRobin", category: "runtime" });
       }
-      for (const player of players) {
-        try {
-          if (isPlayerOp(player)) continue;
-          InventoryAnalyzer.analyzeInventory(player);
-        } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "try-catch", category: "runtime" });}
-      }
-    }, Config.inventory.checkInterval);
+    }, Config.inventory.roundRobinIntervalTicks);
 
-    // Enforcement de bans_db: Bedrock no tiene ban nativo, se expulsa al entrar
-    // y un barrido periódico cubre bans aplicados con el jugador ya conectado.
+    // 4. Enforcement de bans_db (entrada + barrido cada 100 ticks)
     try {
       world.afterEvents.playerSpawn.subscribe((event) => {
         try {
           const player = event.player;
-          if (!player || !player.isValid) return;
+          if (!Boolean(player?.isValid)) return;
           rememberPlayer(player);
           const banEntry = findActiveBanForPlayer(player);
           if (!banEntry) return;
           system.run(() => {
-            if (player.isValid) kickBannedPlayer(player, banEntry);
+            if (Boolean(player?.isValid)) kickBannedPlayer(player, banEntry);
           });
-        } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "banSpawnEnforcement", category: "runtime" });}
+        } catch (e) {
+          ErrorReporter.report(e, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "banSpawnEnforcement", category: "runtime" });
+        }
       });
       system.runInterval(enforceBans, BAN_SWEEP_INTERVAL_TICKS);
-    } catch (err) { ErrorReporter.report(err, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "banEnforcementSetup", category: "runtime" });}
+    } catch (err) {
+      ErrorReporter.report(err, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "banEnforcementSetup", category: "runtime" });
+    }
 
-    // Limpieza de datos al desconectarse un jugador (previene memory leaks)
+    // 5. Anti-Combat Log y limpieza completa al desconectar (2.11.0 safe)
     try {
       world.afterEvents.playerLeave.subscribe((event) => {
         const name = event.playerName;
         const session = sessionForPlayerId(event.playerId);
         const key = session?.key || keyForPlayerName(name) || ("n:" + normalizePlayerName(name));
         const xuid = session?.xuid || (key.startsWith("x:") ? key.slice(2) : "");
-        // Anti-Combat Log: evaluar ANTES de limpiar el estado; si se desconecta
-        // estando marcado en combate, se aplica el ban temporal.
+
         if (CombatAnalyzer.isInCombat(key)) {
           applyCombatLogTempBan(name, "Combat Log detectado por Server Integrity. Ban temporal de 10 minutos.", xuid);
           world.sendMessage(`§c§l[Server Integrity]§r §e${name} §cfue baneado por 10 minutos por desconectarse en combate.`);
         }
 
-        PlayerStateManager.clearPlayer(key);
+        MovementAnalyzer.clearPlayer(key);
+        BlockAnalyzer.clearPlayer(key);
         ExemptionManager.clearPlayer(key);
         ViolationManager.clearPlayer(key);
         CombatAnalyzer.clearPlayer(key);
         InventoryAnalyzer.clearPlayer(key);
+        XRayMonitor.clearPlayer(key);
+        AntiFloodGuard.clearPlayer(key);
         forgetPlayer(event.playerId, name);
       });
-    } catch (err) { ErrorReporter.report(err, { addonId: "anticheat_addon", moduleId: "Core.js", operation: "try-catch", category: "runtime" });
-      console.warn("Error al registrar playerLeave: " + err);
+    } catch (err) {
+      ErrorReporter.report(err, { addonId: AC_ADDON_ID, moduleId: "Core.js", operation: "playerLeave", category: "runtime" });
     }
   }
 }

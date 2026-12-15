@@ -1,373 +1,294 @@
-import { ErrorReporter } from "./ErrorReporter.js";
-import { system, EquipmentSlot } from "@minecraft/server";
+// MovementAnalyzer.js — Módulo B: Movimiento suavizado (muestreo cada 5 ticks, cero 1-tick)
+import { EquipmentSlot } from "@minecraft/server";
 import { Config } from "./Config.js";
 import { ExemptionManager } from "./ExemptionManager.js";
-import { PlayerStateManager } from "./PlayerStateManager.js";
-import { FlyFeatureExtractor } from "./features/fly/FlyFeatureExtractor.js";
-import { SpeedFeatureExtractor } from "./features/speed/SpeedFeatureExtractor.js";
-import { BunnyHopFeatureExtractor } from "./features/speed/BunnyHopFeatureExtractor.js";
-import { MovementAuthorizationRegistry } from "./features/speed/MovementAuthorizationRegistry.js";
-import { MovementSessionWindow } from "./features/speed/MovementSessionWindow.js";
-import { PhaseStateMachine } from "./features/phase/PhaseStateMachine.js";
-import { SafeWorldCollisionProvider } from "./features/phase/SafeWorldCollisionProvider.js";
-import { PhaseAuthorizationRegistry } from "./features/phase/PhaseAuthorizationRegistry.js";
-import { WorldChangeRegistry } from "./features/phase/WorldChangeRegistry.js";
-import { EvidencePacketBuilder } from "./EvidencePacketBuilder.js";
-import { FallEpisodeStateMachine } from "./features/nofall/FallEpisodeStateMachine.js";
-import { NoFallFeatureExtractor } from "./features/nofall/NoFallFeatureExtractor.js";
-import { ExpectedFallDamageProvider } from "./features/nofall/ExpectedFallDamageProvider.js";
+import { PerformanceMonitor } from "./PerformanceMonitor.js";
 import { ViolationManager } from "./ViolationManager.js";
 import { playerKey } from "./Identity.js";
+
 function safeGetBlock(dim, loc) {
   try {
     return dim.getBlock(loc);
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
+function getEffectSafe(player, id) {
+  try {
+    return player.getEffect?.(id) || player.getEffect?.(`minecraft:${id}`) || null;
+  } catch {
+    return null;
+  }
+}
+
+function isPlayerGlidingSafe(player) {
+  if (player.isGliding) return true;
+  try {
+    const eq = player.getComponent?.("minecraft:equippable");
+    if (eq) {
+      const chest = eq.getEquipment(EquipmentSlot?.Chest ?? "Chest");
+      if (chest && chest.typeId === "minecraft:elytra" && !player.isOnGround) return true;
+    }
+  } catch {}
+  return false;
+}
+
+function isPlayerRidingSafe(player) {
+  try {
+    return Boolean(player.getComponent?.("minecraft:riding")?.entityRidingOn);
+  } catch {
+    return false;
+  }
+}
+
+function rubberbandToSafe(player, safePos, reason) {
+  if (!safePos || !Boolean(player?.isValid)) return false;
+  try {
+    if (player.dimension?.id !== safePos.dimensionId) return false;
+    player.teleport({ x: safePos.x, y: safePos.y, z: safePos.z }, { dimension: player.dimension });
+    try {
+      player.onScreenDisplay?.setActionBar(`§c[AC] ${reason}`);
+    } catch {}
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class MovementAnalyzer {
-  static speedAuthRegistry = new MovementAuthorizationRegistry();
-  static speedWindowManager = new MovementSessionWindow();
-  static speedExtractor = new SpeedFeatureExtractor(MovementAnalyzer.speedAuthRegistry, MovementAnalyzer.speedWindowManager);
-  static bhopExtractor = new BunnyHopFeatureExtractor(MovementAnalyzer.speedWindowManager);
-  
-  static phaseWorldProvider = new SafeWorldCollisionProvider();
-  static phaseAuthRegistry = new PhaseAuthorizationRegistry();
-  static phaseWorldChanges = new WorldChangeRegistry();
-  static phaseStateMachine = new PhaseStateMachine(MovementAnalyzer.phaseWorldProvider, MovementAnalyzer.phaseAuthRegistry, MovementAnalyzer.phaseWorldChanges);
-  
-  static fallStateMachine = new FallEpisodeStateMachine();
-  static expectedDamageProvider = new ExpectedFallDamageProvider();
+  static states = new Map(); // key -> { lastPos, lastTs, dimId, safeGroundPos, speedStreak, flyStreak, airStartMs, airJumpCount, lastDy, lastSpeedBps }
 
-  static analyze(player) {
-    if (!Config.movement.enabled) return;
+  static getCachedSpeed(key) {
+    return this.states.get(key)?.lastSpeedBps || 0;
+  }
 
-    const gameMode = player.getGameMode ? player.getGameMode() : "survival";
-    if (gameMode === "creative" || gameMode === "spectator") return;
+  static analyze(player, now = Date.now(), isLagPaused = PerformanceMonitor.isPaused()) {
+    if (!Config.isModuleEnabled("movement")) return null;
+    if (!player || player.isValid === false) return null;
 
-    const name = playerKey(player);
-    const currentLoc = player.location;
-    const onGround = player.isOnGround;
-    // Estas propiedades pueden no existir en @minecraft/server 2.0.0; usar fallback seguro
-    let isGliding = player.isGliding ?? false;
-    if (!isGliding) {
-      try {
-        const eq = player.getComponent("minecraft:equippable");
-        if (eq) {
-          const chest = eq.getEquipment(EquipmentSlot?.Chest ?? "Chest");
-          if (chest && chest.typeId === "minecraft:elytra" && !player.isOnGround) {
-            isGliding = true;
-          }
-        }
-      } catch(e) {}
+    const key = playerKey(player);
+    if (!key) return null;
+
+    if (ExemptionManager.isPlayerExempt(player)) {
+      this.states.delete(key);
+      return null;
     }
-    const isSwimming = player.isSwimming ?? false;
-    const isClimbing = player.isClimbing ?? false;
-    const isRiding = !!(player.getComponent?.("minecraft:riding")?.entityRidingOn) || false;
 
-    if (ExemptionManager.isPlayerSoftExempt(player)) return;
+    const loc = player.location;
+    const dimId = player.dimension?.id || "minecraft:overworld";
+    const onGround = Boolean(player.isOnGround);
+    const inWater = Boolean(player.isInWater || player.isSwimming);
+    const climbing = Boolean(player.isClimbing);
+    const gliding = isPlayerGlidingSafe(player);
+    const riding = isPlayerRidingSafe(player);
 
-    // Verificar exenciones activas (tp, kb, portals)
-    if (ExemptionManager.isExempt(name, "knockback") || ExemptionManager.isExempt(name, "teleport")) {
-      return;
+    let st = this.states.get(key);
+    if (!st) {
+      st = {
+        lastPos: { x: loc.x, y: loc.y, z: loc.z },
+        lastTs: now,
+        dimId,
+        safeGroundPos: onGround ? { x: loc.x, y: loc.y, z: loc.z, dimensionId: dimId } : null,
+        speedStreak: 0,
+        flyStreak: 0,
+        airStartMs: 0,
+        airJumpCount: 0,
+        lastDy: 0,
+        lastSpeedBps: 0,
+      };
+      this.states.set(key, st);
+      return null;
     }
-    if (isGliding || isSwimming || isClimbing || isRiding) return;
 
-    if (player.getEffect?.("levitation") || player.getEffect?.("minecraft:levitation") || player.getEffect?.("slow_falling") || player.getEffect?.("minecraft:slow_falling")) return;
+    const syncBaseline = (resetAir = true) => {
+      st.lastPos = { x: loc.x, y: loc.y, z: loc.z };
+      st.lastTs = now;
+      st.dimId = dimId;
+      st.lastDy = 0;
+      st.lastSpeedBps = 0;
+      if (onGround && !inWater) {
+        st.safeGroundPos = { x: loc.x, y: loc.y, z: loc.z, dimensionId: dimId };
+      }
+      if (resetAir) {
+        st.airStartMs = 0;
+        st.flyStreak = 0;
+        st.airJumpCount = 0;
+        st.speedStreak = 0;
+      }
+    };
 
-    const prevLoc = PlayerStateManager.getPreviousLoc(name);
-    if (!prevLoc) return;
-
-    if (Config.experimental.shadowExtractors) {
-      // --- FLY / AIRWALK FEATURE EXTRACTOR (Shadow Mode) ---
-      try {
-      const pState = PlayerStateManager.getState(name);
-      if (pState && pState.history && pState.history.length > 2) {
-        const flySnapshots = pState.history.map(h => ({
-          tick: h.tick || h.timestamp, 
-          position: { x: h.x, y: h.y, z: h.z }, 
-          isOnGround: h.onGround, 
-          isGliding, 
-          isSwimming, 
-          isClimbing 
-        }));
-        
-        const flyFeatures = FlyFeatureExtractor.extractFeatures({
-          movementSnapshots: flySnapshots,
-          worldContext: { dimension: player.dimension.id }
-        });
-        
-        if (flyFeatures && flyFeatures.evidences && flyFeatures.evidences.length > 0) {
-          const formattedPacket = EvidencePacketBuilder.build({
-            player: player,
-            evidenceList: flyFeatures.evidences.map(e => ({ type: e, score: 1.0 })),
-            movementFeatures: flyFeatures.evidences
-          });
-          console.warn("[AC_EVIDENCE_V1]" + JSON.stringify(formattedPacket));
-        }
-      }
-      } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });
-        console.warn("FlyFeatureExtractor Integration Error: " + e);
-      }
-      // --- SPEED / BUNNYHOP FEATURE EXTRACTOR (Shadow Mode) ---
-      try {
-      const dt = 50; // ms approximation for a tick
-      let blockUnderneath = null;
-      try {
-        blockUnderneath = safeGetBlock(player.dimension, { 
-          x: Math.floor(currentLoc.x), 
-          y: Math.floor(currentLoc.y - 1), 
-          z: Math.floor(currentLoc.z) 
-        });
-      } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });
-        // Block might not be loaded
-      }
-
-      const speedResult = MovementAnalyzer.speedExtractor.analyze(
-        name,
-        { x: prevLoc.x, y: prevLoc.y, z: prevLoc.z },
-        { x: currentLoc.x, y: currentLoc.y, z: currentLoc.z },
-        dt,
-        player,
-        blockUnderneath,
-        { epoch: 1 } // input context simplified for now
-      );
-      
-      const bhopResult = MovementAnalyzer.bhopExtractor.analyze(name, player);
-      
-      let evidences = [];
-      if (speedResult && speedResult.speed && speedResult.speed.evidence) {
-        evidences = evidences.concat(speedResult.speed.evidence);
-      }
-      if (bhopResult && bhopResult.bunnyHop && bhopResult.bunnyHop.evidence) {
-        evidences = evidences.concat(bhopResult.bunnyHop.evidence);
-      }
-      
-      if (evidences.length > 0) {
-        const formattedPacket = EvidencePacketBuilder.build({
-          player: player,
-          evidenceList: evidences.map(e => ({ type: e, score: 1.0 })),
-          speedFeatures: evidences
-        });
-        console.warn("[AC_EVIDENCE_V1]" + JSON.stringify(formattedPacket));
-      }
-      } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });
-        console.warn("Speed/Bhop FeatureExtractor Integration Error: " + e);
-      }
+    // Auto-pausa por TPS o cambio de dimensión
+    if (isLagPaused || st.dimId !== dimId) {
+      syncBaseline(true);
+      return null;
     }
-    
-    // --- EXPERIMENTAL EXTRACTORS DISABLED FOR PERFORMANCE ---
-    // The shared FallStateMachine was mixing player states causing endless NOFALL logs
-    // The Phase extractor's getBlock calls are too heavy for runInterval(1)
 
-    // 1. Detección de Speed
-    const dx = currentLoc.x - prevLoc.x;
-    const dz = currentLoc.z - prevLoc.z;
-    const distH = Math.sqrt(dx * dx + dz * dz);
+    // Ventana de gracia de movimiento (pyro_combat_addon / home_spawn_addon / etc.)
+    if (ExemptionManager.hasMoveGrace(player, now)) {
+      syncBaseline(true);
+      return null;
+    }
 
-    const rawTickDelta = typeof prevLoc.tick === "number"
-      ? (system.currentTick - prevLoc.tick)
-      : Config.performance.movementCheckIntervalTicks;
-    const tickDelta = Math.max(1, Number.isFinite(rawTickDelta) && rawTickDelta > 0
-      ? rawTickDelta
-      : Config.performance.movementCheckIntervalTicks);
-    let maxSpeed = Config.movement.speedBaseMax * tickDelta;
-    const speedEffect = player.getEffect?.("speed") || player.getEffect?.("minecraft:speed");
+    // Estados legítimos de movimiento especial
+    if (gliding || inWater || climbing || riding) {
+      syncBaseline(true);
+      return null;
+    }
+
+    const levitation = getEffectSafe(player, "levitation");
+    const slowFalling = getEffectSafe(player, "slow_falling");
+    if (levitation || slowFalling) {
+      syncBaseline(true);
+      return null;
+    }
+
+    const dx = loc.x - st.lastPos.x;
+    const dy = loc.y - st.lastPos.y;
+    const dz = loc.z - st.lastPos.z;
+    const distH = Math.hypot(dx, dz);
+    const dtSec = Math.max(0.05, (now - st.lastTs) / 1000);
+    const speedBps = distH / dtSec;
+    st.lastSpeedBps = speedBps;
+
+    // Teleporte implícito de otro addon (> 35 bloques en un intervalo)
+    if (distH > Config.movement.implicitTeleportDist) {
+      syncBaseline(true);
+      return null;
+    }
+
+    if (onGround && !inWater && st.speedStreak === 0 && st.flyStreak === 0) {
+      st.safeGroundPos = { x: loc.x, y: loc.y, z: loc.z, dimensionId: dimId };
+    }
+
+    const speedEffect = getEffectSafe(player, "speed");
+    const jumpEffect = getEffectSafe(player, "jump_boost");
+
+    let flagged = null;
+
+    // 1. Speed Check
+    let maxAllowedBps = Config.movement.baseMaxSpeedBps;
     if (speedEffect) {
-      maxSpeed += Config.movement.speedAmplifierMultiplier * (speedEffect.amplifier + 1);
+      maxAllowedBps += (speedEffect.amplifier + 1) * Config.movement.speedEffectBonusBps;
+    }
+    if (jumpEffect) {
+      maxAllowedBps += (jumpEffect.amplifier + 1) * Config.movement.jumpEffectHorizontalBps;
+    }
+    if (dy < -0.5) {
+      maxAllowedBps += 2.5;
     }
 
-    if (distH > maxSpeed && distH < 50.0) {
-      const state = PlayerStateManager.getState(name);
-      if (state) {
-        state.speedFlags = (state.speedFlags || 0) + 1;
+    // Comprobación perezosa de hielo: SOLO cuando supera el máximo base (0 getBlock en uso normal)
+    if (speedBps > maxAllowedBps && player.dimension) {
+      const below = safeGetBlock(player.dimension, {
+        x: Math.floor(loc.x),
+        y: Math.floor(loc.y - 0.5),
+        z: Math.floor(loc.z),
+      });
+      if (below && String(below.typeId || "").includes("ice")) {
+        maxAllowedBps *= Config.movement.iceSpeedMultiplier;
       }
+    }
 
-      if ((state?.speedFlags || 0) >= Config.movement.speedBufferThreshold) {
+    if (speedBps > maxAllowedBps) {
+      st.speedStreak++;
+      if (st.speedStreak >= Config.movement.speedStreakThreshold) {
         const action = ViolationManager.addViolation(
           player,
           "movement.speed",
-          distH,
-          maxSpeed,
-          15,
-          { deltaX: dx, deltaZ: dz }
+          speedBps,
+          maxAllowedBps,
+          2,
+          { speedBps: Number(speedBps.toFixed(2)), maxAllowedBps: Number(maxAllowedBps.toFixed(2)), summary: `${speedBps.toFixed(1)} b/s > ${maxAllowedBps.toFixed(1)} b/s` },
+          { now }
         );
-        if (action === "rollback" || action === "punish") {
-          player.teleport({ x: prevLoc.x, y: prevLoc.y, z: prevLoc.z }, { dimension: player.dimension });
+        if (Config.isPunitiveMode() && action !== "log" && st.safeGroundPos) {
+          rubberbandToSafe(player, st.safeGroundPos, "Velocidad anómala detectada");
+          syncBaseline(true);
+          return { flagged: "speed" };
         }
-        if (state) {
-          state.speedFlags = 0;
-        }
+        st.speedStreak = 0;
+        flagged = "speed";
       }
     } else {
-      const state = PlayerStateManager.getState(name);
-      if (state) {
-        state.speedFlags = Math.max(0, (state.speedFlags || 0) - 1);
-      }
+      st.speedStreak = Math.max(0, st.speedStreak - 1);
     }
 
-    // 2. Detección de Fly / AirJump
-    const dy = currentLoc.y - prevLoc.y;
-    const state = PlayerStateManager.getState(name);
-    if (state) {
-      let verticalGrace = -0.05;
-      const jumpBoost = player.getEffect?.("jump_boost") || player.getEffect?.("minecraft:jump_boost");
-      if (jumpBoost) {
-        verticalGrace += Config.movement.jumpAmplifierMultiplier * (jumpBoost.amplifier + 1);
+    // 2. Fly / AirJump Check
+    if (!onGround) {
+      if (st.airStartMs === 0) {
+        st.airStartMs = now;
+        st.airJumpCount = 0;
+      }
+      if (st.lastDy < -0.25 && dy > 0.25) {
+        st.airJumpCount++;
       }
 
-      if (!onGround && dy >= verticalGrace) {
-        state.airTicks = (state.airTicks || 0) + 1;
-        if (state.airTicks > Config.movement.airTicksThreshold) {
-          // Chequear si hay un bloque directamente abajo para evitar lag
-          let hasBlockBelow = false;
-          try {
-            for (const yOffset of [1, 2]) {
-              const blockBelow = safeGetBlock(player.dimension, {
-                x: Math.floor(currentLoc.x),
-                y: Math.floor(currentLoc.y) - yOffset,
-                z: Math.floor(currentLoc.z)
-              });
-              if (blockBelow && !blockBelow.isAir) {
-                hasBlockBelow = true;
-                break;
-              }
-            }
-          } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });}
+      const airDurationMs = now - st.airStartMs;
+      const maxAirMs = Config.movement.baseMaxAirMs + (jumpEffect ? (jumpEffect.amplifier + 1) * Config.movement.jumpAirBonusMs : 0);
+      const isHoverOrAscend = airDurationMs > maxAirMs && dy >= -0.08;
+      const isAirJump = st.airJumpCount >= 2;
 
-          if (!hasBlockBelow) {
-            const action = ViolationManager.addViolation(
-              player,
-              "movement.fly",
-              state.airTicks,
-              Config.movement.airTicksThreshold,
-              20
-            );
-            if (action === "rollback" || action === "punish") {
-              player.teleport({ x: prevLoc.x, y: prevLoc.y - 1, z: prevLoc.z }, { dimension: player.dimension });
-              state.airTicks = 0;
-            }
-          }
-        }
-      } else {
-        state.airTicks = 0;
-      }
-    }
-
-    // 3. Detección de Phase / NoClip (Estar dentro de bloques sólidos)
-    if (Config.movement.phaseChecks && system.currentTick % Config.movement.phaseCheckIntervalTicks === 0) {
-      try {
-        const blocksToCheck = [
-          safeGetBlock(player.dimension, { x: Math.floor(currentLoc.x), y: Math.floor(currentLoc.y + 1.5), z: Math.floor(currentLoc.z) }), // Head
-          safeGetBlock(player.dimension, { x: Math.floor(currentLoc.x), y: Math.floor(currentLoc.y + 0.8), z: Math.floor(currentLoc.z) }), // Body
-          safeGetBlock(player.dimension, { x: Math.floor(currentLoc.x), y: Math.floor(currentLoc.y), z: Math.floor(currentLoc.z) }) // Feet
-        ];
-
-        let phaseDetected = false;
-        let phasedBlockId = "";
-        
-        for (const block of blocksToCheck) {
-          if (block && block.isSolid) {
-            const bId = block.typeId;
-            const isLegit = bId.includes("door") || bId.includes("gate") || bId.includes("slab") || bId.includes("stair") || bId.includes("scaffolding") || bId.includes("piston") || bId.includes("leaves") || bId.includes("snow") || bId.includes("trapdoor") || bId.includes("fence") || bId.includes("wall") || bId.includes("chest") || bId.includes("bed") || bId.includes("lantern") || bId.includes("web") || bId.includes("sign");
-            
-            if (!isLegit) {
-              phaseDetected = true;
-              phasedBlockId = bId;
+      if (isHoverOrAscend || isAirJump) {
+        // Comprobación perezosa de soporte bajo pies SOLO cuando es sospechoso
+        let hasSupport = false;
+        if (player.dimension) {
+          for (const yOff of [0.8, 1.5]) {
+            const b = safeGetBlock(player.dimension, {
+              x: Math.floor(loc.x),
+              y: Math.floor(loc.y - yOff),
+              z: Math.floor(loc.z),
+            });
+            if (b && !b.isAir) {
+              hasSupport = true;
               break;
             }
           }
         }
 
-        if (phaseDetected) {
-          const pState = PlayerStateManager.getState(name);
-          pState.phaseFlags = (pState.phaseFlags || 0) + 1;
-
-          if (pState.phaseFlags >= Config.movement.phaseBufferThreshold) {
+        if (hasSupport) {
+          st.airStartMs = 0;
+          st.flyStreak = 0;
+          st.airJumpCount = 0;
+        } else {
+          st.flyStreak++;
+          if (st.flyStreak >= Config.movement.flyStreakThreshold) {
+            const detector = isAirJump ? "movement.airjump" : "movement.fly";
             const action = ViolationManager.addViolation(
               player,
-              "movement.phase",
-              1,
-              0,
-              25,
-              { block: phasedBlockId }
+              detector,
+              isAirJump ? st.airJumpCount : airDurationMs,
+              isAirJump ? 1 : maxAirMs,
+              3,
+              { airDurationMs, dy: Number(dy.toFixed(2)), summary: isAirJump ? `airjump x${st.airJumpCount}` : `${airDurationMs}ms en aire` },
+              { now }
             );
-            if (action === "rollback" || action === "punish") {
-              player.teleport({ x: prevLoc.x, y: prevLoc.y, z: prevLoc.z }, { dimension: player.dimension });
+            if (Config.isPunitiveMode() && action !== "log" && st.safeGroundPos) {
+              rubberbandToSafe(player, st.safeGroundPos, "Movimiento aéreo no permitido");
+              syncBaseline(true);
+              return { flagged: detector };
             }
-            pState.phaseFlags = 0;
-          }
-        } else {
-          const pState = PlayerStateManager.getState(name);
-          if (pState) {
-            pState.phaseFlags = Math.max(0, (pState.phaseFlags || 0) - 0.2);
-          }
-        }
-      } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });}
-    }
-
-    // 4. Detección de Step / HighJump
-    if (dy > 0.6) {
-      const jumpBoost = player.getEffect?.("jump_boost") || player.getEffect?.("minecraft:jump_boost");
-      const expectedJump = 0.42 + (jumpBoost ? (jumpBoost.amplifier + 1) * 0.15 : 0);
-      
-      if (dy > expectedJump + 0.1) {
-        const pState = PlayerStateManager.getState(name);
-        if (pState) {
-          pState.stepFlags = (pState.stepFlags || 0) + 1;
-          
-          if (pState.stepFlags >= 3) {
-            const action = ViolationManager.addViolation(
-              player, 
-              "movement.step_or_highjump", 
-              dy, 
-              expectedJump, 
-              20, 
-              { expected: expectedJump }
-            );
-            if (action === "rollback" || action === "punish") {
-              player.teleport({ x: prevLoc.x, y: prevLoc.y, z: prevLoc.z }, { dimension: player.dimension });
-            }
-            pState.stepFlags = 0;
+            st.flyStreak = 0;
+            st.airStartMs = 0;
+            st.airJumpCount = 0;
+            flagged = detector;
           }
         }
       }
     } else {
-      const pState = PlayerStateManager.getState(name);
-      if (pState) {
-        pState.stepFlags = Math.max(0, (pState.stepFlags || 0) - 1);
-      }
+      st.airStartMs = 0;
+      st.flyStreak = 0;
+      st.airJumpCount = 0;
     }
 
-    // 5. Detección de Jesus (Caminar sobre líquidos)
-    /*
-    try {
-      const blockBelow = safeGetBlock(player.dimension, { x: Math.floor(currentLoc.x), y: Math.floor(currentLoc.y - 0.2), z: Math.floor(currentLoc.z) });
-      if (blockBelow && (blockBelow.typeId === "minecraft:water" || blockBelow.typeId === "minecraft:flowing_water" || blockBelow.typeId === "minecraft:lava" || blockBelow.typeId === "minecraft:flowing_lava")) {
-        const blockAtFeet = safeGetBlock(player.dimension, { x: Math.floor(currentLoc.x), y: Math.floor(currentLoc.y), z: Math.floor(currentLoc.z) });
-        if (!blockAtFeet || blockAtFeet.isAir || blockAtFeet.typeId === "minecraft:air") {
-          if (!isSwimming && !isRiding && !player.hasTag("frost_walker")) {
-            const pState = PlayerStateManager.getState(name);
-            if (pState) {
-              pState.jesusFlags = (pState.jesusFlags || 0) + 1;
-              if (pState.jesusFlags >= 8) {
-                const action = ViolationManager.addViolation(player, "movement.jesus", 1, 0, 15, { liquid: blockBelow.typeId });
-                if (action === "rollback" || action === "punish") {
-                  player.teleport({ x: prevLoc.x, y: prevLoc.y, z: prevLoc.z }, { dimension: player.dimension });
-                }
-                pState.jesusFlags = 0;
-              }
-            }
-          }
-        }
-      } else {
-        const pState = PlayerStateManager.getState(name);
-        if (pState) {
-          pState.jesusFlags = Math.max(0, (pState.jesusFlags || 0) - 1);
-        }
-      }
-    } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "MovementAnalyzer.js", operation: "try-catch", category: "runtime" });}
-    */
+    st.lastPos = { x: loc.x, y: loc.y, z: loc.z };
+    st.lastTs = now;
+    st.lastDy = dy;
+    st.dimId = dimId;
+    return { speedBps, flagged };
+  }
+
+  static clearPlayer(key) {
+    this.states.delete(key);
   }
 }

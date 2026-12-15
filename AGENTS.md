@@ -41,7 +41,7 @@ Este documento define la arquitectura, contratos críticos, reglas obligatorias 
 - **Generadores y validador:** `tools/generate-pyro-combat-assets.py`, `tools/generate-pyro-combat-sfx.py`, `tools/validate-pyro-combat-pack.mjs`.
 
 ### Módulos de seguridad core
-- `behavior_packs/anticheat_addon/`
+- `behavior_packs/anticheat_addon/` (**Anticheat V2 `v1.1.0`**): arquitectura *event-driven* + muestreo escalonado (`5 ticks` movimiento, `20 ticks` round-robin inventario de 1–2 jugadores, sonda TPS O(1) con auto-pausa `20t` si `dt > 90ms`), 6 módulos toggleables en SQLite V3 (`/s:anticheat`, `/s:acdebug`), modos `MONITOR`/`BALANCEADO`/`ESTRICTO`, decaimiento `-1 VL / 30s` y API cross-addon de ventanas de gracia (`player.setDynamicProperty("fcx_ac_move_grace_until", ts)` y `"fcx_ac_break_grace_until"`). Verificado con `tools/test-anticheat-v2.js` y `tools/test-anticheat-phase2.js`.
 - `behavior_packs/antidupe_addon/`
 - `behavior_packs/fcx_limited_admin/`
 - `behavior_packs/protection_addon/`

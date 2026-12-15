@@ -1,26 +1,11 @@
-import { ErrorReporter } from "./ErrorReporter.js";
-import { EquipmentSlot, system } from "@minecraft/server";
+// InventoryAnalyzer.js — Módulo D: Muestreo round-robin (1-2 jugadores/20t), ítems prohibidos, 32k y stacks
+import { world } from "@minecraft/server";
 import { Config } from "./Config.js";
 import { ExemptionManager } from "./ExemptionManager.js";
 import { ViolationManager } from "./ViolationManager.js";
 import { playerKey } from "./Identity.js";
 
-const kickCounts = new Map();
-function kickPlayer(player, reason) {
-  const key = playerKey(player);
-  const count = (kickCounts.get(key) || 0) + 1;
-  kickCounts.set(key, count);
-  system.run(() => {
-    if (!player?.isValid) return;
-    // SHADOW MODE: Kicks are disabled. Gemma will analyze and report instead.
-    if (count % 10 === 1) {
-      console.warn(`[Shadow Mode] Se detectó comportamiento kickeable para ${player.name}: ${reason} (Alerta ${count}/10)`);
-    }
-  });
-}
-
-// Ítems prohibidos
-const FORBIDDEN_ITEMS = [
+export const FORBIDDEN_ITEMS = new Set([
   "minecraft:command_block",
   "minecraft:chain_command_block",
   "minecraft:repeating_command_block",
@@ -31,395 +16,198 @@ const FORBIDDEN_ITEMS = [
   "minecraft:bedrock",
   "minecraft:allow",
   "minecraft:deny",
-  "minecraft:border_block"
-];
+  "minecraft:border_block",
+  "minecraft:jigsaw",
+  "minecraft:light_block",
+]);
 
-// Niveles máximos de encantamiento
-const MAX_ENCHANTS = {
-  "sharpness": 5,
-  "efficiency": 5,
-  "protection": 4,
-  "unbreaking": 3,
-  "fortune": 3,
-  "looting": 3,
-  "mending": 1,
-  "knockback": 2,
-  "fire_aspect": 2,
-  "power": 5,
-  "punch": 2,
-  "flame": 1,
-  "infinity": 1,
-  "feather_falling": 4,
-  "thorns": 3,
-  "respiration": 3,
-  "aqua_affinity": 1,
-  "depth_strider": 3,
-  "fire_protection": 4,
-  "blast_protection": 4,
-  "projectile_protection": 4,
-  "soul_speed": 3,
-  "swift_sneak": 3,
-  "frost_walker": 2,
-  "silk_touch": 1,
-  "smite": 5,
-  "bane_of_arthropods": 5,
-  "lure": 3,
-  "luck_of_the_sea": 3,
-  "channeling": 1,
-  "loyalty": 3,
-  "riptide": 3,
-  "impaling": 5,
-  "multishot": 1,
-  "piercing": 4,
-  "quick_charge": 3,
-  "density": 5,
-  "breach": 4,
-  "wind_burst": 3
-};
+export const MAX_ENCHANTS = Object.freeze({
+  sharpness: 5,
+  efficiency: 5,
+  protection: 4,
+  unbreaking: 3,
+  fortune: 3,
+  looting: 3,
+  mending: 1,
+  knockback: 2,
+  fire_aspect: 2,
+  power: 5,
+  punch: 2,
+  flame: 1,
+  infinity: 1,
+  feather_falling: 4,
+  thorns: 3,
+  respiration: 3,
+  aqua_affinity: 1,
+  depth_strider: 3,
+  fire_protection: 4,
+  blast_protection: 4,
+  projectile_protection: 4,
+  soul_speed: 3,
+  swift_sneak: 3,
+  frost_walker: 2,
+  silk_touch: 1,
+  smite: 5,
+  bane_of_arthropods: 5,
+  lure: 3,
+  luck_of_the_sea: 3,
+  channeling: 1,
+  loyalty: 3,
+  riptide: 3,
+  impaling: 5,
+  multishot: 1,
+  piercing: 4,
+  quick_charge: 3,
+  density: 5,
+  breach: 4,
+  wind_burst: 3,
+  binding: 1,
+  vanishing: 1,
+  lunge: 3,
+});
+
+function isForbiddenItem(item) {
+  const id = String(item?.typeId || "");
+  if (!id) return false;
+  // Respetar explícitamente los ítems legítimos del ecosistema fcx:*
+  if (id.startsWith("fcx:")) return false;
+  if (FORBIDDEN_ITEMS.has(id)) return true;
+  if (id === "minecraft:spawn_egg") return true;
+  if (id.startsWith("minecraft:") && id.endsWith("_spawn_egg")) {
+    const lore = item.getLore?.();
+    if (!Array.isArray(lore) || lore.length === 0) return true;
+  }
+  return false;
+}
 
 export class InventoryAnalyzer {
-  static breakRecords = new Map();
-  static placeRecords = new Map();
-  static inventorySnapshots = new Map();
-  static containerOpenRecords = new Map();
+  static rrCursor = 0;
 
-  static HARD_BLOCKS = new Set([
-    "minecraft:obsidian",
-    "minecraft:crying_obsidian",
-    "minecraft:ancient_debris",
-    "minecraft:diamond_ore",
-    "minecraft:deepslate_diamond_ore",
-    "minecraft:emerald_ore",
-    "minecraft:deepslate_emerald_ore",
-    "minecraft:gold_ore",
-    "minecraft:deepslate_gold_ore",
-    "minecraft:iron_ore",
-    "minecraft:deepslate_iron_ore",
-    "minecraft:redstone_ore",
-    "minecraft:deepslate_redstone_ore"
-  ]);
+  static tickRoundRobin(players = world.getAllPlayers(), now = Date.now()) {
+    if (!Config.isModuleEnabled("inventory")) return 0;
+    if (!Array.isArray(players) || players.length === 0) return 0;
 
-  static CONTAINER_BLOCK_FRAGMENTS = [
-    "chest",
-    "barrel",
-    "shulker_box",
-    "hopper",
-    "dispenser",
-    "dropper"
-  ];
+    const batchSize = Math.min(players.length, Config.inventory.playersPerBatch);
+    let scanned = 0;
 
-  static getInventorySummary(player) {
-    const container = player.getComponent("minecraft:inventory")?.container;
-    if (!container) return { occupiedSlots: 0, totalItems: 0, distinctTypes: 0 };
-
-    let occupiedSlots = 0;
-    let totalItems = 0;
-    const distinct = new Set();
-
-    for (let i = 0; i < container.size; i++) {
-      const item = container.getItem(i);
-      if (!item) continue;
-      occupiedSlots++;
-      totalItems += Number(item.amount || 0);
-      distinct.add(item.typeId);
+    for (let step = 0; step < batchSize; step++) {
+      const idx = (this.rrCursor + step) % players.length;
+      const player = players[idx];
+      if (!player || player.isValid === false) continue;
+      this.analyzeInventory(player, now);
+      scanned++;
     }
 
-    return { occupiedSlots, totalItems, distinctTypes: distinct.size };
+    this.rrCursor = (this.rrCursor + batchSize) % players.length;
+    return scanned;
   }
 
-  static markContainerInteraction(player, block) {
-    if (!player || !block) return;
-    const typeId = String(block.typeId || "").toLowerCase();
-    if (!this.CONTAINER_BLOCK_FRAGMENTS.some((fragment) => typeId.includes(fragment))) return;
+  static analyzeInventory(player, now = Date.now()) {
+    if (!Config.isModuleEnabled("inventory")) return [];
+    if (ExemptionManager.isPlayerExempt(player)) return [];
 
-    this.containerOpenRecords.set(playerKey(player), {
-      ts: Date.now(),
-      block: typeId,
-      snapshot: this.getInventorySummary(player)
-    });
-  }
+    const container = player.getComponent?.("minecraft:inventory")?.container;
+    if (!container) return [];
 
-  static isLikelyMiningTool(itemTypeId) {
-    const typeId = String(itemTypeId || "").toLowerCase();
-    return typeId.includes("pickaxe") || typeId.includes("netherite_pickaxe") || typeId.includes("diamond_pickaxe") || typeId.includes("iron_pickaxe") || typeId.includes("stone_pickaxe") || typeId.includes("wooden_pickaxe") || typeId.includes("golden_pickaxe");
-  }
-
-  static analyzeContainerLooting(player) {
-    const key = playerKey(player);
-    const record = this.containerOpenRecords.get(key);
-    if (!record) return;
-
-    const age = Date.now() - record.ts;
-    if (age > Config.inventory.chestStealerWindowMs) {
-      this.containerOpenRecords.delete(key);
-      return;
-    }
-
-    const current = this.getInventorySummary(player);
-    const occupiedDelta = current.occupiedSlots - record.snapshot.occupiedSlots;
-    const distinctDelta = current.distinctTypes - record.snapshot.distinctTypes;
-
-    if (occupiedDelta >= Config.inventory.chestStealerBurstThreshold || distinctDelta >= Math.max(4, Math.floor(Config.inventory.chestStealerBurstThreshold / 2))) {
-      ViolationManager.addViolation(
-        player,
-        "inventory.chest_stealer",
-        Math.max(occupiedDelta, distinctDelta),
-        Config.inventory.chestStealerBurstThreshold,
-        18,
-        { block: record.block, occupiedDelta, distinctDelta, windowMs: age }
-      );
-      this.containerOpenRecords.delete(key);
-      return;
-    }
-
-    this.containerOpenRecords.set(key, { ...record, snapshot: current });
-  }
-
-  static analyzeInventory(player) {
-    if (!Config.inventory.enabled) return;
-
-    const gameMode = player.getGameMode ? player.getGameMode() : "survival";
-    if (gameMode === "creative") return;
-    if (ExemptionManager.isPlayerSoftExempt(player)) return;
-
-    const container = player.getComponent("minecraft:inventory")?.container;
-    if (!container) return;
-
-    this.analyzeContainerLooting(player);
+    const findings = [];
+    const punitive = Config.isPunitiveMode();
 
     for (let i = 0; i < container.size; i++) {
       const item = container.getItem(i);
       if (!item) continue;
 
-      // 1. Detección de Ítems Prohibidos
-      if (Config.inventory.cleanForbidden && FORBIDDEN_ITEMS.includes(item.typeId)) {
-        container.setItem(i, undefined);
+      // 1. Ítems prohibidos (respeta fcx:*)
+      if (Config.inventory.cleanForbidden && isForbiddenItem(item)) {
+        if (punitive) container.setItem(i, undefined);
         ViolationManager.addViolation(
           player,
           "inventory.forbidden_item",
           1,
           0,
-          30,
-          { item: item.typeId }
+          4,
+          { item: item.typeId, summary: `ítem prohibido ${item.typeId}` },
+          { now }
         );
+        findings.push({ slot: i, type: "forbidden", item: item.typeId });
         continue;
       }
 
-      // 1.5. Validación de stacks imposibles / corruptos
+      // 2. Stacks imposibles
       if (Config.inventory.sanitizeInvalidStacks) {
-        const maxAmount = Math.max(1, item.maxAmount || 64);
+        const maxAmount = Math.max(1, Number(item.maxAmount || 64));
         if (item.amount <= 0 || item.amount > maxAmount) {
           ViolationManager.addViolation(
             player,
             "inventory.invalid_stack",
             item.amount,
             maxAmount,
-            20,
-            { item: item.typeId }
+            4,
+            { item: item.typeId, summary: `stack ${item.amount}/${maxAmount} de ${item.typeId}` },
+            { now }
           );
-
-          if (item.amount <= 0) {
-            container.setItem(i, undefined);
-          } else {
-            const repaired = item.clone ? item.clone() : item;
-            repaired.amount = maxAmount;
-            container.setItem(i, repaired);
+          if (punitive) {
+            if (item.amount <= 0) {
+              container.setItem(i, undefined);
+            } else {
+              const repaired = item.clone ? item.clone() : item;
+              repaired.amount = maxAmount;
+              container.setItem(i, repaired);
+            }
           }
-          continue;
+          findings.push({ slot: i, type: "invalid_stack", item: item.typeId, amount: item.amount });
         }
       }
 
-      // 2. Control de Encantamientos (32k / Hacked)
+      // 3. Encantamientos 32k / fuera de límite vanilla
       if (Config.inventory.correctEnchants) {
-        const enchantable = item.getComponent("minecraft:enchantable");
+        const enchantable = item.getComponent?.("minecraft:enchantable");
         if (enchantable) {
-          const activeEnchants = enchantable.getEnchantments();
+          const activeEnchants = enchantable.getEnchantments?.() || [];
           let modified = false;
 
           for (const enchant of activeEnchants) {
-            const encId = enchant.type.id;
+            const rawId = String(enchant.type?.id || "");
+            const encId = rawId.replace(/^minecraft:/, "").toLowerCase();
             const maxAllowed = MAX_ENCHANTS[encId];
+            const lvl = Number(enchant.level || 0);
+            const illegal = (maxAllowed !== undefined && lvl > maxAllowed) || lvl > 10 || lvl < 1;
 
-            if (maxAllowed !== undefined && enchant.level > maxAllowed) {
+            if (illegal) {
+              const cap = maxAllowed !== undefined ? maxAllowed : 5;
               ViolationManager.addViolation(
                 player,
                 "inventory.illegal_enchant",
-                enchant.level,
-                maxAllowed,
-                25,
-                { item: item.typeId, enchant: encId }
+                lvl,
+                cap,
+                4,
+                { item: item.typeId, enchant: encId, summary: `${encId} nv.${lvl} > ${cap}` },
+                { now }
               );
-              enchantable.removeEnchantment(enchant.type);
-              enchantable.addEnchantment({ type: enchant.type, level: maxAllowed });
-              modified = true;
+              if (punitive) {
+                try {
+                  enchantable.removeEnchantment(enchant.type);
+                  if (lvl > 0 && cap >= 1) {
+                    enchantable.addEnchantment({ type: enchant.type, level: cap });
+                  }
+                  modified = true;
+                } catch {}
+              }
+              findings.push({ slot: i, type: "illegal_enchant", item: item.typeId, enchant: encId, level: lvl });
             }
           }
 
-          if (modified) {
-            container.setItem(i, item);
+          if (modified && punitive) {
+            try { container.setItem(i, item); } catch {}
           }
         }
       }
     }
-  }
 
-  static analyzeBlockBreak(event) {
-    if (!Config.inventory.enabled) return;
-
-    const player = event.player;
-    const block = event.block;
-    if (!player) return;
-
-    const gameMode = player.getGameMode ? player.getGameMode() : "survival";
-    if (gameMode === "creative") return;
-    if (ExemptionManager.isPlayerSoftExempt(player)) return;
-
-    // Bloquear de inmediato la ruptura de Bedrock / Barreras
-    if (block.typeId === "minecraft:bedrock" || block.typeId === "minecraft:barrier") {
-      event.cancel = true;
-      ViolationManager.addViolation(
-        player,
-        "world.bedrock_break",
-        1,
-        0,
-        100,
-        { block: block.typeId }
-      );
-      kickPlayer(player, `§c[Server Integrity] Expulsado por romper bloque indestructible`);
-      return;
-    }
-
-    const name = playerKey(player);
-    const now = Date.now();
-    const heldItem = (() => {
-      try {
-        const eq = player.getComponent("minecraft:equippable");
-        if (!eq) return null;
-        return eq.getEquipment(EquipmentSlot?.Mainhand ?? "Mainhand") || null;
-      } catch (e) {
-        ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "InventoryAnalyzer.js", operation: "getEquipment", category: "runtime" });
-        return null;
-      }
-    })();
-    const heldItemTypeId = heldItem?.typeId || "";
-
-    let breaks = this.breakRecords.get(name) || [];
-    breaks = breaks.filter(entry => now - entry.ts < 1000);
-    breaks.push({ ts: now, blockId: block.typeId, tool: heldItemTypeId });
-    this.breakRecords.set(name, breaks);
-
-    const sameTick = breaks.filter(entry => now - entry.ts < 50);
-    if (sameTick.length > Config.inventory.maxBreaksPerTick) {
-      event.cancel = true;
-      ViolationManager.addViolation(
-        player,
-        "world.fast_break",
-        sameTick.length,
-        Config.inventory.maxBreaksPerTick,
-        15
-      );
-    }
-
-    if (breaks.length > Config.inventory.maxBreaksPerSecond) {
-      event.cancel = true;
-      const action = ViolationManager.addViolation(
-        player,
-        "world.nuker",
-        breaks.length,
-        Config.inventory.maxBreaksPerSecond,
-        35
-      );
-      if (action === "punish") {
-        kickPlayer(player, "§c[Server Integrity] Expulsado por Auto-Mine / Nuker Hack");
-      }
-    }
-
-    if (this.HARD_BLOCKS.has(block.typeId)) {
-      const hardBreaks = breaks.filter((entry) => now - entry.ts < 1000 && this.HARD_BLOCKS.has(entry.blockId));
-      if (!this.isLikelyMiningTool(heldItemTypeId) && hardBreaks.length >= Config.inventory.autoToolHardBreakThreshold) {
-        event.cancel = true;
-        const action = ViolationManager.addViolation(
-          player,
-          "world.autotool_or_instantbreak",
-          hardBreaks.length,
-          Config.inventory.autoToolHardBreakThreshold,
-          22,
-          { block: block.typeId, tool: heldItemTypeId || "empty_hand" }
-        );
-        if (action === "punish") {
-          kickPlayer(player, "§c[Server Integrity] Expulsado por ruptura imposible de bloques duros");
-        }
-      }
-    }
-  }
-
-  static analyzeBlockPlace(event) {
-    if (!Config.inventory.enabled) return;
-
-    const player = event.player;
-    const block = event.block;
-    if (!player || !block) return;
-
-    const gameMode = player.getGameMode ? player.getGameMode() : "survival";
-    if (gameMode === "creative") return;
-    if (ExemptionManager.isPlayerSoftExempt(player)) return;
-
-    const name = playerKey(player);
-    const now = Date.now();
-    const loc = player.location;
-    const blockLoc = block.location;
-
-    let places = this.placeRecords.get(name) || [];
-    places = places.filter((entry) => now - entry.ts < 1000);
-    places.push({ ts: now, x: blockLoc.x, y: blockLoc.y, z: blockLoc.z });
-    this.placeRecords.set(name, places);
-
-    const dx = Math.abs((blockLoc.x + 0.5) - loc.x);
-    const dy = blockLoc.y - loc.y;
-    const dz = Math.abs((blockLoc.z + 0.5) - loc.z);
-    const horizontalDist = Math.hypot(dx, dz);
-
-    let suspicious = false;
-    let reason = "";
-
-    if (!player.isOnGround && dy <= -1 && horizontalDist > 5.5) {
-      suspicious = true;
-      reason = "air_bridge";
-    }
-
-    if (horizontalDist > 7.0) {
-      suspicious = true;
-      reason = "far_place";
-    }
-
-    const sameTickPlaces = places.filter((entry) => now - entry.ts < 100);
-    if (sameTickPlaces.length > 6) {
-      suspicious = true;
-      reason = "fast_place";
-    }
-
-    if (!suspicious) return;
-
-    const action = ViolationManager.addViolation(
-      player,
-      "world.scaffold",
-      horizontalDist,
-      5.2,
-      reason === "far_place" ? 20 : 12,
-      { reason, horizontalDist, dy, sameTickPlaces: sameTickPlaces.length }
-    );
-
-    if (action === "rollback" || action === "punish") {
-      try {
-        block.setType("minecraft:air");
-      } catch (e) { ErrorReporter.report(e, { addonId: "anticheat_addon", moduleId: "InventoryAnalyzer.js", operation: "try-catch", category: "runtime" });}
-    }
+    return findings;
   }
 
   static clearPlayer(key) {
-    this.breakRecords.delete(key);
-    this.placeRecords.delete(key);
-    this.inventorySnapshots.delete(key);
-    this.containerOpenRecords.delete(key);
+    // Sin estado por jugador permanente requerido
+    void key;
   }
 }

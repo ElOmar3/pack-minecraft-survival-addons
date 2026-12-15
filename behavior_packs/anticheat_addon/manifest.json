@@ -2,11 +2,11 @@
   "format_version": 2,
   "header": {
     "name": "Anti-Cheat Addon",
-    "description": "Deteccion y bloqueo automatizado de hacks en tiempo real.",
+    "description": "Anticheat V2 modular, event-driven y ultra-ligero con ventanas de gracia y panel admin.",
     "uuid": "b78e1215-fb8b-4a57-b248-cb580ee4f1ab",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -22,7 +22,7 @@
       "uuid": "c18f3a38-c68e-4a69-8255-a982181512db",
       "version": [
         1,
-        0,
+        1,
         0
       ],
       "entry": "scripts/main.js"
@@ -32,6 +32,10 @@
     {
       "module_name": "@minecraft/server",
       "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
     }
   ]
 }
