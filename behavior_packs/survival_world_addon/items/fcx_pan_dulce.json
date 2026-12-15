@@ -1,0 +1,29 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:pan_dulce",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_pan_dulce",
+      "minecraft:display_name": {
+        "value": "Pan Dulce de Canela"
+      },
+      "minecraft:max_stack_size": 32,
+      "minecraft:hand_equipped": false,
+      "minecraft:use_modifiers": {
+        "use_duration": 1.2,
+        "movement_modifier": 0.35
+      },
+      "minecraft:use_animation": "eat",
+      "minecraft:food": {
+        "nutrition": 5,
+        "saturation_modifier": 0.7,
+        "can_always_eat": true
+      }
+    }
+  }
+}

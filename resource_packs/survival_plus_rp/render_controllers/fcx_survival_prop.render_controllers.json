@@ -9,7 +9,8 @@
             "Geometry.shop_gold",
             "Geometry.waystone_stone",
             "Geometry.waystone_obsidian",
-            "Geometry.arcane_table"
+            "Geometry.arcane_table",
+            "Geometry.kitchen_station"
           ]
         }
       },

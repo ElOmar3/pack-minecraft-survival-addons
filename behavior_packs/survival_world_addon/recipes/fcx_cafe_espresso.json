@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:cafe_espresso_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " C ",
+      "CSC",
+      " G "
+    ],
+    "key": {
+      "C": {
+        "item": "minecraft:cocoa_beans"
+      },
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "G": {
+        "item": "minecraft:glass_bottle"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:cocoa_beans"
+      }
+    ],
+    "result": {
+      "item": "fcx:cafe_espresso",
+      "count": 2
+    }
+  }
+}

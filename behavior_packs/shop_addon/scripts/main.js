@@ -1546,7 +1546,8 @@ CATEGORIES.push({
     { name: "Obelisco Waystone 3D", id: "fcx:obelisco_waystone", buyPrice: 3500, sellPrice: 0, searchAliases: "obelisco waystone 3d teletransporte clan peaje survival+" },
     { name: "Mesa Arcana 3D", id: "fcx:mesa_arcana", buyPrice: 4500, sellPrice: 0, searchAliases: "mesa arcana desencantador 3d encantamientos custom survival+" },
     { name: "Pergamino Arcano", id: "fcx:pergamino_arcano", buyPrice: 650, sellPrice: 0, searchAliases: "pergamino arcano encantamiento extraer transferir survival+" },
-    { name: "Esencia Arcana", id: "fcx:esencia_arcana", buyPrice: 250, sellPrice: 0, searchAliases: "esencia arcana descuento encantamiento xp survival+" }
+    { name: "Esencia Arcana", id: "fcx:esencia_arcana", buyPrice: 250, sellPrice: 0, searchAliases: "esencia arcana descuento encantamiento xp survival+" },
+    { name: "Estación de Cocina 3D", id: "fcx:estacion_cocina", buyPrice: 1600, sellPrice: 0, searchAliases: "estacion cocina gourmet 3d platillos comida buffs survival+" }
   ]
 });
 

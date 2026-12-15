@@ -644,6 +644,13 @@ ATLAS_TILES = {
     "arcane_amethyst": (48, 32),
     "arcane_book_cover": (64, 32),
     "arcane_book_page": (80, 32),
+    # Paso 4: Estacion de Cocina Gourmet 3D (fila y=48, conservando filas y=0..47 intactas)
+    "kitchen_brick": (0, 48),
+    "kitchen_wood": (16, 48),
+    "kitchen_hearth": (32, 48),
+    "kitchen_board": (48, 48),
+    "kitchen_copper_pot": (64, 48),
+    "kitchen_stew_top": (80, 48),
 }
 
 
@@ -871,6 +878,76 @@ def build_survival_plus_atlas() -> Image.Image:
             return (46, 214, 234, 255) if (x + y) % 3 == 0 else (98, 72, 54, 255)
         return (246, 234, 206, 255)
 
+    def kitchen_brick(x: int, y: int):
+        # Ladrillo refractario calido con juntas de mortero
+        if y in (0, 7, 15):
+            return (196, 184, 166, 255)
+        row_off = 4 if (y // 8) % 2 == 1 else 0
+        if (x + row_off) % 8 == 0:
+            return (196, 184, 166, 255)
+        grain = ((x * 5 + y * 7) % 5) - 2
+        if y in (1, 8):
+            return (clamp_u8(192 + grain * 4), clamp_u8(94 + grain * 3), clamp_u8(62 + grain * 2), 255)
+        return (clamp_u8(162 + grain * 5), clamp_u8(74 + grain * 4), clamp_u8(50 + grain * 3), 255)
+
+    def kitchen_wood(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (68, 38, 18, 255)
+        if y in (1, 14):
+            return (162, 102, 52, 255)
+        grain = ((x * 3 + y * 5) % 6) - 2
+        return (clamp_u8(136 + grain * 5), clamp_u8(84 + grain * 4), clamp_u8(42 + grain * 3), 255)
+
+    def kitchen_hearth(x: int, y: int):
+        # Brasero oscuro de hierro con brasas naranja/amarillas
+        if x in (0, 1, 14, 15) or y in (0, 1, 14, 15):
+            return (44, 42, 48, 255)
+        if x in (5, 10) and 2 <= y <= 13:
+            return (54, 52, 60, 255)  # barrotes de hierro
+        dist = math.hypot(x - 7.5, y - 9.0)
+        if dist < 2.8:
+            return (255, 232, 102, 255)
+        if dist < 4.8:
+            return (252, 134, 32, 255)
+        if (x + y) % 2 == 0:
+            return (176, 46, 20, 255)
+        return (62, 34, 28, 255)
+
+    def kitchen_board(x: int, y: int):
+        # Tabla de cortar madera clara con tomate rojo, zanahoria y hierbas
+        if x in (0, 15) or y in (0, 15):
+            return (118, 78, 38, 255)
+        if 3 <= x <= 6 and 4 <= y <= 7:
+            return (232, 54, 44, 255) if (x + y) % 2 == 0 else (255, 118, 86, 255)  # tomate
+        if 9 <= x <= 13 and 5 <= y <= 8:
+            return (248, 138, 28, 255)  # zanahoria
+        if 5 <= x <= 11 and 10 <= y <= 12:
+            return (54, 174, 62, 255) if x % 2 == 0 else (92, 212, 86, 255)  # cilantro/cebollin
+        grain = (x + y * 2) % 3
+        return (222 - grain * 6, 184 - grain * 5, 128 - grain * 4, 255)
+
+    def kitchen_copper_pot(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (78, 36, 18, 255)
+        if y in (2, 3):
+            return (242, 184, 92, 255) if x % 2 == 0 else (188, 118, 48, 255)
+        if 3 <= x <= 5:
+            return (238, 154, 92, 255)  # brillo especular izquierdo
+        if x >= 11:
+            return (142, 66, 32, 255)  # sombra derecha
+        return (196, 102, 52, 255)
+
+    def kitchen_stew_top(x: int, y: int):
+        # Tapa cobriza calida con reflejos y perilla dorada central
+        if x in (0, 15) or y in (0, 15):
+            return (112, 54, 24, 255)
+        dist = math.hypot(x - 7.5, y - 7.5)
+        if dist < 2.4:
+            return (255, 224, 96, 255)
+        if dist < 4.8:
+            return (224, 138, 66, 255)
+        return (176, 86, 40, 255)
+
     fillers = {
         "oak_plank": oak_plank,
         "oak_beam": oak_beam,
@@ -894,6 +971,12 @@ def build_survival_plus_atlas() -> Image.Image:
         "arcane_amethyst": arcane_amethyst,
         "arcane_book_cover": arcane_book_cover,
         "arcane_book_page": arcane_book_page,
+        "kitchen_brick": kitchen_brick,
+        "kitchen_wood": kitchen_wood,
+        "kitchen_hearth": kitchen_hearth,
+        "kitchen_board": kitchen_board,
+        "kitchen_copper_pot": kitchen_copper_pot,
+        "kitchen_stew_top": kitchen_stew_top,
     }
     for name, fn in fillers.items():
         _fill_tile(atlas, name, fn)
@@ -1172,7 +1255,59 @@ def build_survival_prop_geometries() -> list[dict]:
         ],
     }
 
-    geos = [shop_classic, shop_gold, waystone_stone, waystone_obsidian, arcane_table]
+    # v5: Estacion de Cocina Gourmet 3D (Ladrillo + Madera + Brasero + Tabla verduras + Olla cobre con tapa vibrando)
+    kitchen_station = {
+        "description": {
+            "identifier": "geometry.fcx_sp_kitchen_station",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.4,
+            "visible_bounds_height": 2.6,
+            "visible_bounds_offset": [0.0, 0.9, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    # Cuerpo inferior de ladrillo refractario + brasero frontal
+                    _cube([-11, 0, -7], [22, 11, 14], {"north": "kitchen_hearth", "default": "kitchen_brick"}),
+                    # Pilares de madera en esquinas
+                    _cube([-11.5, 0, -7.5], [2.2, 11, 2.2], "kitchen_wood"),
+                    _cube([9.3, 0, -7.5], [2.2, 11, 2.2], "kitchen_wood"),
+                    _cube([-11.5, 0, 5.3], [2.2, 11, 2.2], "kitchen_wood"),
+                    _cube([9.3, 0, 5.3], [2.2, 11, 2.2], "kitchen_wood"),
+                    # Cubierta rustica de cocina
+                    _cube([-12, 11, -8], [24, 2, 16], {"up": "kitchen_wood", "default": "kitchen_brick"}),
+                    # Tabla de cortar con verduras frescas en el lado izquierdo
+                    _cube([-10.2, 13, -5.6], [8.0, 1.3, 7.6], {"up": "kitchen_board", "default": "kitchen_wood"}),
+                    _cube([-9.2, 14.3, -4.4], [2.2, 1.6, 2.2], "kitchen_copper_pot"),
+                    _cube([-5.8, 14.3, -3.0], [2.0, 1.5, 2.4], "kitchen_hearth"),
+                    # Especiero trasero
+                    _cube([-10.2, 13, 3.6], [19.4, 3.6, 3.4], "kitchen_wood"),
+                    _cube([-8.8, 16.6, 4.0], [2.4, 2.6, 2.4], "kitchen_copper_pot"),
+                    _cube([-4.8, 16.6, 4.0], [2.4, 2.8, 2.4], "kitchen_stew_top"),
+                    # Hornilla derecha + olla de cobre humeante
+                    _cube([0.6, 13, -5.2], [9.6, 0.9, 9.6], "kitchen_hearth"),
+                    _cube([1.3, 13.9, -4.5], [8.2, 5.2, 8.2], {"up": "kitchen_stew_top", "default": "kitchen_copper_pot"}),
+                    # Asas de olla cobre
+                    _cube([0.1, 16.6, -1.4], [1.2, 1.4, 2.8], "kitchen_stew_top"),
+                    _cube([9.5, 16.6, -1.4], [1.2, 1.4, 2.8], "kitchen_stew_top"),
+                ],
+            },
+            {
+                "name": "pot_lid",
+                "parent": "root",
+                "pivot": [5.4, 19.1, -0.4],
+                "cubes": [
+                    _cube([1.6, 19.1, -4.2], [7.6, 1.2, 7.6], {"up": "kitchen_stew_top", "default": "kitchen_copper_pot"}),
+                    _cube([4.4, 20.3, -1.4], [2.0, 1.4, 2.0], "kitchen_stew_top"),
+                ],
+            },
+        ],
+    }
+
+    geos = [shop_classic, shop_gold, waystone_stone, waystone_obsidian, arcane_table, kitchen_station]
     geo_doc = {
         "format_version": "1.12.0",
         "minecraft:geometry": geos,
@@ -1198,17 +1333,20 @@ def write_survival_prop_defs() -> None:
                     "waystone_stone": "geometry.fcx_sp_waystone_stone",
                     "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian",
                     "arcane_table": "geometry.fcx_sp_arcane_table",
+                    "kitchen_station": "geometry.fcx_sp_kitchen_station",
                 },
                 "animations": {
                     "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
                     "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float",
                     "arcane_book_float": "animation.fcx_survival_prop.arcane_book_float",
+                    "kitchen_pot_simmer": "animation.fcx_survival_prop.kitchen_pot_simmer",
                 },
                 "scripts": {
                     "animate": [
                         {"shop_awning_idle": "query.variant == 0 || query.variant == 1"},
                         {"waystone_crystal_float": "query.variant == 2 || query.variant == 3"},
                         {"arcane_book_float": "query.variant == 4"},
+                        {"kitchen_pot_simmer": "query.variant == 5"},
                     ]
                 },
                 "render_controllers": ["controller.render.fcx_survival_prop"],
@@ -1231,6 +1369,7 @@ def write_survival_prop_defs() -> None:
                             "Geometry.waystone_stone",
                             "Geometry.waystone_obsidian",
                             "Geometry.arcane_table",
+                            "Geometry.kitchen_station",
                         ]
                     }
                 },
@@ -1274,19 +1413,29 @@ def write_survival_prop_defs() -> None:
                     }
                 },
             },
+            "animation.fcx_survival_prop.kitchen_pot_simmer": {
+                "loop": True,
+                "bones": {
+                    "pot_lid": {
+                        "position": [0.0, "math.max(0.0, math.sin(query.life_time * 420.0)) * 0.45", 0.0],
+                        "rotation": ["math.sin(query.life_time * 360.0) * 2.5", 0.0, "math.cos(query.life_time * 310.0) * 2.5"],
+                    }
+                },
+            },
         },
     }
     (RP / "animations" / "fcx_survival_prop.animation.json").write_text(
         json.dumps(anims, indent=2) + "\n", encoding="utf-8"
     )
 
-    # Behavior Pack Entity (1.21.0): persistente, invulnerable, no empujable, 5 variantes (v0..v4)
+    # Behavior Pack Entity (1.21.0): persistente, invulnerable, no empujable, 6 variantes (v0..v5)
     var_cboxes = [
         (1.35, 1.70),
         (1.40, 1.75),
         (0.95, 2.25),
         (1.00, 2.35),
         (1.15, 1.25),
+        (1.40, 1.45),
     ]
     comp_groups = {}
     events = {}
@@ -2043,6 +2192,747 @@ def write_phase3_items_recipes_and_langs(p12_tex_data: dict, p12_es: list[str], 
     (BP_RPG / "texts" / "es_MX.lang").write_text("\n".join(p3_es) + "\n", encoding="utf-8")
     (BP_RPG / "texts" / "es_ES.lang").write_text("\n".join(p3_es) + "\n", encoding="utf-8")
     (BP_RPG / "texts" / "en_US.lang").write_text("\n".join(p3_en) + "\n", encoding="utf-8")
+    return merged_tex, rp_es, rp_en
+
+
+# =============================================================================
+# PASO 4: COCINA GOURMET 3D (v5), 13 ICONOS 16x16, 1 PARTICULA Y RECETAS
+# =============================================================================
+
+def build_phase4_icons() -> list[tuple[str, str, Image.Image, float]]:
+    results: list[tuple[str, str, Image.Image, float]] = []
+
+    # 11. fcx:estacion_cocina (barra ladrillo/madera con brasero naranja y olla cobre con vapor)
+    station_grid = [
+        "........oo..oo..",
+        ".......oWWooWwo.",
+        "........oo..oo..",
+        ".....oooooooo...",
+        "....oGGGGGGGGoo.",
+        "....oCCCCCCCcCo.",
+        "....oCCLLLLCcCo.",
+        ".ooooCCCCCCcCoo.",
+        "oBBBBWWWWWWWWBBo",
+        "oBRRRBBBBBBBBRRo",
+        "oBRRROOOOOOOORRo",
+        "oBRROOFFYYFFOORo",
+        "oBRROOFYYYYFOORo",
+        "oBRROOOOOOOOOORo",
+        ".oooooooooooooo.",
+        "................",
+    ]
+    station_pal = {
+        "o": (26, 16, 14, 255),
+        "W": (236, 242, 248, 255),
+        "w": (182, 198, 212, 255),
+        "G": (244, 196, 68, 255),
+        "C": (214, 114, 54, 255),
+        "L": (246, 174, 102, 255),
+        "c": (146, 64, 28, 255),
+        "B": (162, 100, 52, 255),
+        "R": (176, 76, 52, 255),
+        "O": (52, 44, 48, 255),
+        "F": (248, 126, 28, 255),
+        "Y": (255, 228, 86, 255),
+    }
+    img = save_icon_from_grid(station_grid, station_pal, RP / "textures/items/fcx_estacion_cocina.png", "estacion_cocina")
+    results.append(("fcx_estacion_cocina", "Estacion Cocina 3D", img, compute_rgba_std(img)))
+
+    # 12. fcx:cafe_espresso (taza ceramica oscura sobre plato con crema y vapor)
+    coffee_grid = [
+        ".....o....oo....",
+        "....oW...oWwo...",
+        ".....W....oo....",
+        "....ooooooo.....",
+        "...oCCMMMMCo....",
+        "..oCLLLLLLCCooo.",
+        "..oDDDDDDDDDoDDo",
+        "..oDDDDLDDDDoDo.",
+        "..oDDDddDDDDoDo.",
+        "..oDDDDDDDDDooo.",
+        "...oDDDDDDDo....",
+        ".ooDDDDDDDDDoo..",
+        "oPPPPPPPPPPPPPo.",
+        ".ooooooooooooo..",
+        "................",
+        "................",
+    ]
+    coffee_pal = {
+        "o": (22, 14, 12, 255),
+        "W": (244, 244, 248, 255),
+        "w": (196, 206, 218, 255),
+        "L": (226, 172, 104, 255),
+        "M": (174, 106, 52, 255),
+        "C": (92, 46, 22, 255),
+        "D": (68, 56, 66, 255),
+        "d": (44, 34, 44, 255),
+        "P": (212, 204, 194, 255),
+    }
+    img = save_icon_from_grid(coffee_grid, coffee_pal, RP / "textures/items/fcx_cafe_espresso.png", "cafe_espresso")
+    results.append(("fcx_cafe_espresso", "Cafe Espresso", img, compute_rgba_std(img)))
+
+    # 13. fcx:estofado_minero (tazon piedra con caldo dorado, hongo y carne)
+    stew_grid = [
+        "................",
+        "................",
+        "....oooooooo....",
+        "..ooGGGGGGGGoo..",
+        ".oGGMMBBBBBBGGo.",
+        ".oGMMRRKKCCBGGo.",
+        ".oGGKBBCCKKBGGo.",
+        ".oGGGGGGGGGGGGo.",
+        ".ooSSSSSSSSSSoo.",
+        "..oSSSSSSSSSSo..",
+        "..oSSDDDDDDSSo..",
+        "...oSDDDDDDSo...",
+        "....oDDDDDDo....",
+        ".....oooooo.....",
+        "................",
+        "................",
+    ]
+    stew_pal = {
+        "o": (22, 22, 28, 255),
+        "G": (242, 184, 58, 255),
+        "M": (166, 98, 52, 255),
+        "B": (208, 134, 42, 255),
+        "R": (172, 48, 36, 255),
+        "K": (244, 228, 184, 255),
+        "C": (118, 62, 30, 255),
+        "S": (146, 154, 166, 255),
+        "D": (88, 96, 108, 255),
+    }
+    img = save_icon_from_grid(stew_grid, stew_pal, RP / "textures/items/fcx_estofado_minero.png", "estofado_minero")
+    results.append(("fcx_estofado_minero", "Estofado Minero", img, compute_rgba_std(img)))
+
+    # 14. fcx:ceviche_buzo (plato turquesa con pescado fresco naranja y limon)
+    ceviche_grid = [
+        "................",
+        "....oooooooo....",
+        "..ooTTTTTTTToo..",
+        ".oTTCCCCCCCCTo..",
+        ".oTCSSSOOSSLLTo.",
+        ".oTCSOSSSSLLGTo.",
+        ".oTCSSSSLLLLGTo.",
+        ".oTCGGGGGGGGGTo.",
+        ".oTCCCCCCCCCCCTo",
+        "..oTTTTTTTTTTTo.",
+        "...oTTTTTTTTTo..",
+        "....oTTTTTTTo...",
+        ".....ooooooo....",
+        "................",
+        "................",
+        "................",
+    ]
+    ceviche_pal = {
+        "o": (14, 34, 44, 255),
+        "T": (58, 206, 202, 255),
+        "C": (214, 250, 248, 255),
+        "S": (250, 126, 76, 255),
+        "O": (255, 198, 164, 255),
+        "L": (142, 232, 62, 255),
+        "G": (52, 168, 68, 255),
+    }
+    img = save_icon_from_grid(ceviche_grid, ceviche_pal, RP / "textures/items/fcx_ceviche_buzo.png", "ceviche_buzo")
+    results.append(("fcx_ceviche_buzo", "Ceviche del Buzo", img, compute_rgba_std(img)))
+
+    # 15. fcx:tacos_pastor (orden de 2 tacos dorados con carne pastor, pina y cilantro)
+    tacos_grid = [
+        "................",
+        "......oooo......",
+        "....ooGGRRoo....",
+        "...oGGRRRRYYo...",
+        "..oTTRRYYGGRTo..",
+        "..oTTTRRRRTTTo..",
+        ".oTTTTToooTTTTo.",
+        ".oTTTToGGGRTTTo.",
+        "oTTTTToRRYYTTTTo",
+        "oTTTDDToTTTTDTTo",
+        "oTTDDDDooTTDDDTo",
+        ".oDDDDDo.oDDDDo.",
+        "..ooooo...oooo..",
+        "................",
+        "................",
+        "................",
+    ]
+    tacos_pal = {
+        "o": (34, 18, 10, 255),
+        "T": (244, 206, 98, 255),
+        "D": (196, 146, 46, 255),
+        "R": (208, 48, 34, 255),
+        "G": (62, 188, 64, 255),
+        "Y": (255, 224, 68, 255),
+    }
+    img = save_icon_from_grid(tacos_grid, tacos_pal, RP / "textures/items/fcx_tacos_pastor.png", "tacos_pastor")
+    results.append(("fcx_tacos_pastor", "Tacos al Pastor", img, compute_rgba_std(img)))
+
+    # 16. fcx:pozole_volcanico (cazuela roja intensa con maiz blanco y vapor)
+    pozole_grid = [
+        ".....o....oo....",
+        "....oW...oWwo...",
+        ".....o....oo....",
+        "...oooooooooo...",
+        "..oRRRRRRRRRRo..",
+        ".oRRWWRRWWRRRRo.",
+        ".oRWRRRRRWWRGRo.",
+        ".oRRRRWWRRRRRRo.",
+        ".ooCCCCCCCCCCoo.",
+        "..oCCCCCCCCCCo..",
+        "..oCCddddddCCo..",
+        "...oCddddddCo...",
+        "....oCCCCCCo....",
+        ".....oooooo.....",
+        "................",
+        "................",
+    ]
+    pozole_pal = {
+        "o": (30, 12, 10, 255),
+        "W": (250, 246, 232, 255),
+        "w": (206, 212, 222, 255),
+        "R": (212, 36, 28, 255),
+        "G": (62, 184, 66, 255),
+        "C": (164, 78, 38, 255),
+        "d": (108, 44, 20, 255),
+    }
+    img = save_icon_from_grid(pozole_grid, pozole_pal, RP / "textures/items/fcx_pozole_volcanico.png", "pozole_volcanico")
+    results.append(("fcx_pozole_volcanico", "Pozole Volcanico", img, compute_rgba_std(img)))
+
+    # 17. fcx:carne_asada (corte jugoso sellado con lineas de parrilla y chile verde)
+    steak_grid = [
+        "................",
+        "......ooooooo...",
+        "....ooRRRRRRRo..",
+        "...oRRDLLDRRRRo.",
+        "..oRRDLLDRRDLRo.",
+        ".oRRDLLDRRDLDRRo",
+        ".oRDDDDDDDDDDRRo",
+        ".oMMMMMMMMMMMMo.",
+        "..oMMooooMMMMo..",
+        "...ooGGGGGoMo...",
+        "...oGGGGGGoo....",
+        "..oGGggggo......",
+        "..ooo..oo.......",
+        "................",
+        "................",
+        "................",
+    ]
+    steak_pal = {
+        "o": (26, 12, 10, 255),
+        "R": (174, 52, 44, 255),
+        "L": (236, 134, 118, 255),
+        "D": (66, 28, 22, 255),
+        "M": (124, 38, 32, 255),
+        "G": (56, 186, 62, 255),
+        "g": (32, 118, 38, 255),
+    }
+    img = save_icon_from_grid(steak_grid, steak_pal, RP / "textures/items/fcx_carne_asada.png", "carne_asada")
+    results.append(("fcx_carne_asada", "Carne Asada Nortena", img, compute_rgba_std(img)))
+
+    # 18. fcx:elixir_demoledor (frasco ambar/carmesi brillante con tapa cobre, glint)
+    elixir_grid = [
+        "......oooo......",
+        ".....oCCCCo.....",
+        ".....oYCCYo.....",
+        "......oooo......",
+        ".....oWWWWo.....",
+        "....oWCCCCWo....",
+        "...oWCAAAAACo...",
+        "..oWCAKKKKACWo..",
+        "..oWCAYYYYACWo..",
+        "..oWCARRRRRCWo..",
+        "..oWCARRRRRCWo..",
+        "...oWCRRRRCWo...",
+        "....oCCCCCCo....",
+        ".....oooooo.....",
+        "................",
+        "................",
+    ]
+    elixir_pal = {
+        "o": (24, 14, 14, 255),
+        "C": (204, 110, 48, 255),
+        "Y": (255, 222, 92, 255),
+        "W": (236, 248, 255, 255),
+        "A": (250, 144, 32, 255),
+        "K": (255, 246, 178, 255),
+        "R": (202, 34, 46, 255),
+    }
+    img = save_icon_from_grid(elixir_grid, elixir_pal, RP / "textures/items/fcx_elixir_demoledor.png", "elixir_demoledor")
+    results.append(("fcx_elixir_demoledor", "Elixir Demoledor", img, compute_rgba_std(img)))
+
+    # 19. fcx:caldo_pollo (plato hondo calido amarillo con pollo, zanahoria y hierbas)
+    caldo_grid = [
+        "................",
+        "......oo...o....",
+        ".....oWwo..W....",
+        "....oooooooo....",
+        "..ooYYYYYYYYoo..",
+        ".oYYKKKKKKKKYYo.",
+        ".oYKOOYYYYGGKYo.",
+        ".oYYKKOOYYYYYYo.",
+        ".ooPPPPPPPPPPoo.",
+        "..oPPPPPPPPPPo..",
+        "..oPPDDDDDDPPo..",
+        "...oPDDDDDDPo...",
+        "....oPPPPPPo....",
+        ".....oooooo.....",
+        "................",
+        "................",
+    ]
+    caldo_pal = {
+        "o": (26, 20, 14, 255),
+        "W": (248, 248, 252, 255),
+        "w": (198, 210, 222, 255),
+        "Y": (248, 206, 68, 255),
+        "K": (246, 228, 178, 255),
+        "O": (244, 128, 32, 255),
+        "G": (62, 178, 62, 255),
+        "P": (236, 234, 226, 255),
+        "D": (166, 168, 176, 255),
+    }
+    img = save_icon_from_grid(caldo_grid, caldo_pal, RP / "textures/items/fcx_caldo_pollo.png", "caldo_pollo")
+    results.append(("fcx_caldo_pollo", "Caldo de Pollo", img, compute_rgba_std(img)))
+
+    # 20. fcx:pan_dulce (concha dorada glaseada con patron de azucar)
+    pan_grid = [
+        "................",
+        "................",
+        "....oooooooo....",
+        "..ooSSSSSSSSoo..",
+        ".oSSWWWWWWWWSSo.",
+        ".oSWSSSSSSSSWSo.",
+        "oSSWSWWSSWWSSWSo",
+        "oSSSWSSSSSSWSSSo",
+        "oBBBBWWWWWWBBBBo",
+        "oBBBBBBBBBBBBBBo",
+        ".oBDDDDDDDDDDBo.",
+        "..oDDDDDDDDDDo..",
+        "...oooooooooo...",
+        "................",
+        "................",
+        "................",
+    ]
+    pan_pal = {
+        "o": (36, 20, 10, 255),
+        "W": (254, 244, 222, 255),
+        "S": (244, 204, 142, 255),
+        "B": (212, 134, 56, 255),
+        "D": (152, 82, 28, 255),
+    }
+    img = save_icon_from_grid(pan_grid, pan_pal, RP / "textures/items/fcx_pan_dulce.png", "pan_dulce")
+    results.append(("fcx_pan_dulce", "Pan Dulce Canela", img, compute_rgba_std(img)))
+
+    # 21. fcx:chocolate_caliente (taza barro con cacao espumoso, crema/canela y vapor)
+    choco_grid = [
+        ".....o....oo....",
+        "....oW...oWwo...",
+        ".....o....oo....",
+        "...ooooooooo....",
+        "..oCCWWWWCCCo...",
+        "..oCWWCCWWCCooo.",
+        "..oTTTTTTTTToTTo",
+        "..oTTLLTTTTToTo.",
+        "..oTTLLTTTTToTo.",
+        "..oTTTTDDTTTooo.",
+        "..oTTTDDDDTTo...",
+        "...oTTTTTTTo....",
+        "....ooooooo.....",
+        "................",
+        "................",
+        "................",
+    ]
+    choco_pal = {
+        "o": (28, 14, 10, 255),
+        "W": (252, 238, 214, 255),
+        "w": (204, 214, 226, 255),
+        "C": (112, 54, 26, 255),
+        "T": (196, 98, 48, 255),
+        "L": (236, 142, 84, 255),
+        "D": (132, 56, 24, 255),
+    }
+    img = save_icon_from_grid(choco_grid, choco_pal, RP / "textures/items/fcx_chocolate_caliente.png", "chocolate_caliente")
+    results.append(("fcx_chocolate_caliente", "Chocolate Caliente", img, compute_rgba_std(img)))
+
+    # 22. fcx:jugo_energetico (vaso tropical verde-lima/naranja brillante con popote)
+    juice_grid = [
+        ".........ooo....",
+        "........oPPPo...",
+        ".......oPo......",
+        "...oooooPo......",
+        "..oWWWWPWWooo...",
+        "..oWGGLPGGGYo...",
+        "..oWGGLPGGYYo...",
+        "..oWGGGGGGYYo...",
+        "..oWGGGGGOOOo...",
+        "..oWGGGGGOOOo...",
+        "..oWOOOGOOOOo...",
+        "...oOOOOOOOOo...",
+        "...oWWWWWWWWo...",
+        "....oooooooo....",
+        "................",
+        "................",
+    ]
+    juice_pal = {
+        "o": (16, 28, 20, 255),
+        "P": (244, 66, 94, 255),
+        "W": (218, 248, 255, 255),
+        "G": (92, 236, 54, 255),
+        "L": (198, 255, 134, 255),
+        "Y": (255, 216, 52, 255),
+        "O": (250, 138, 26, 255),
+    }
+    img = save_icon_from_grid(juice_grid, juice_pal, RP / "textures/items/fcx_jugo_energetico.png", "jugo_energetico")
+    results.append(("fcx_jugo_energetico", "Jugo Energetico", img, compute_rgba_std(img)))
+
+    # 23. fcx:banquete_real (bandeja dorada festiva con asado, manzana dorada y uvas, glint)
+    banquet_grid = [
+        "................",
+        "......oooo......",
+        ".....oGGGGoo....",
+        "...ooGRRRRGPo...",
+        "..oYYRLLLLPPPo..",
+        ".oYYGRRRRRYGYYo.",
+        ".oYGGGGGGGGGGYo.",
+        "oYYYYYYYYYYYYYYo",
+        "oYYDDDDDDDDDDYYo",
+        ".ooDDDDDDDDDDoo.",
+        "...oooooooooo...",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]
+    banquet_pal = {
+        "o": (30, 18, 8, 255),
+        "G": (255, 224, 72, 255),
+        "Y": (224, 166, 32, 255),
+        "D": (154, 102, 16, 255),
+        "R": (182, 52, 42, 255),
+        "L": (242, 152, 128, 255),
+        "P": (182, 72, 224, 255),
+    }
+    img = save_icon_from_grid(banquet_grid, banquet_pal, RP / "textures/items/fcx_banquete_real.png", "banquete_real")
+    results.append(("fcx_banquete_real", "Banquete Real", img, compute_rgba_std(img)))
+
+    return results
+
+
+def write_phase4_particle() -> None:
+    """Genera 1 particula 1.10.0 segura (fcx:sp_kitchen_steam) — 6 particulas acumuladas en survival_plus_rp."""
+    steam = {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:sp_kitchen_steam",
+                "basic_render_parameters": {
+                    "material": "particles_add",
+                    "texture": "textures/particle/fcx_sp_spark",
+                },
+            },
+            "components": {
+                "minecraft:emitter_initialization": {
+                    "creation_expression": (
+                        "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;"
+                        "variable.cr = variable.has_rgb ? variable.r : 1.0;"
+                        "variable.cg = variable.has_rgb ? variable.g : 0.90;"
+                        "variable.cb = variable.has_rgb ? variable.b : 0.68;"
+                    )
+                },
+                "minecraft:emitter_rate_instant": {"num_particles": 24},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.12},
+                "minecraft:emitter_shape_disc": {
+                    "offset": [0.0, 0.95, 0.0],
+                    "radius": 0.45,
+                    "plane_normal": "y",
+                    "surface_only": False,
+                    "direction": [
+                        "math.cos(v.particle_random_1 * 6.283) * 0.25",
+                        1.8,
+                        "math.sin(v.particle_random_1 * 6.283) * 0.25",
+                    ],
+                },
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.85, 1.45)"},
+                "minecraft:particle_initial_speed": "math.random(0.9, 2.0)",
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": [
+                        "math.sin(v.particle_age * 320.0 + v.particle_random_2 * 6.28) * 0.6",
+                        1.4,
+                        "math.cos(v.particle_age * 320.0 + v.particle_random_2 * 6.28) * 0.6",
+                    ],
+                    "linear_drag_coefficient": 1.6,
+                },
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "0.16 + math.abs(math.sin(v.particle_age * 280.0)) * 0.08",
+                        "0.16 + math.abs(math.sin(v.particle_age * 280.0)) * 0.08",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.clamp(variable.cr * (0.88 + 0.12 * math.sin(v.particle_random_1 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cg * (0.84 + 0.16 * math.cos(v.particle_random_2 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cb * (0.76 + 0.24 * math.sin(v.particle_random_3 * 6.28)), 0.05, 1.0)",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.4)",
+                    ]
+                },
+            },
+        },
+    }
+    (RP / "particles" / "fcx_sp_kitchen_steam.particle.json").write_text(
+        json.dumps(steam, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def write_phase4_items_recipes_and_langs(p123_tex_data: dict, p123_es: list[str], p123_en: list[str]) -> None:
+    p4_specs = [
+        {
+            "key": "estacion_cocina",
+            "name_es": "Estación de Cocina 3D",
+            "name_en": "3D Gourmet Kitchen Station",
+            "max_stack": 4,
+            "glint": False,
+            "food": None,
+        },
+        {
+            "key": "cafe_espresso",
+            "name_es": "Café Espresso",
+            "name_en": "Espresso Coffee",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 3, "saturation": 0.5, "dur": 1.2, "anim": "drink"},
+        },
+        {
+            "key": "estofado_minero",
+            "name_es": "Estofado Minero",
+            "name_en": "Miner's Stew",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 8, "saturation": 0.85, "dur": 1.5, "anim": "eat"},
+        },
+        {
+            "key": "ceviche_buzo",
+            "name_es": "Ceviche del Buzo",
+            "name_en": "Diver's Ceviche",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 7, "saturation": 0.8, "dur": 1.4, "anim": "eat"},
+        },
+        {
+            "key": "tacos_pastor",
+            "name_es": "Tacos al Pastor",
+            "name_en": "Al Pastor Tacos",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 8, "saturation": 0.85, "dur": 1.4, "anim": "eat"},
+        },
+        {
+            "key": "pozole_volcanico",
+            "name_es": "Pozole Volcánico",
+            "name_en": "Volcanic Pozole",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 9, "saturation": 0.9, "dur": 1.6, "anim": "eat"},
+        },
+        {
+            "key": "carne_asada",
+            "name_es": "Carne Asada Norteña",
+            "name_en": "Grilled Northern Steak",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 9, "saturation": 0.95, "dur": 1.5, "anim": "eat"},
+        },
+        {
+            "key": "elixir_demoledor",
+            "name_es": "Elixir del Demoledor",
+            "name_en": "Demolisher Elixir",
+            "max_stack": 8,
+            "glint": True,
+            "food": {"nutrition": 4, "saturation": 0.6, "dur": 1.3, "anim": "drink"},
+        },
+        {
+            "key": "caldo_pollo",
+            "name_es": "Caldo de Pollo Casero",
+            "name_en": "Homemade Chicken Broth",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 7, "saturation": 0.8, "dur": 1.4, "anim": "eat"},
+        },
+        {
+            "key": "pan_dulce",
+            "name_es": "Pan Dulce de Canela",
+            "name_en": "Cinnamon Sweet Roll",
+            "max_stack": 32,
+            "glint": False,
+            "food": {"nutrition": 5, "saturation": 0.7, "dur": 1.2, "anim": "eat"},
+        },
+        {
+            "key": "chocolate_caliente",
+            "name_es": "Chocolate Caliente",
+            "name_en": "Hot Chocolate",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 4, "saturation": 0.6, "dur": 1.3, "anim": "drink"},
+        },
+        {
+            "key": "jugo_energetico",
+            "name_es": "Jugo Tropical Energético",
+            "name_en": "Tropical Energy Juice",
+            "max_stack": 16,
+            "glint": False,
+            "food": {"nutrition": 4, "saturation": 0.65, "dur": 1.2, "anim": "drink"},
+        },
+        {
+            "key": "banquete_real",
+            "name_es": "Banquete Real Survival",
+            "name_en": "Royal Survival Banquet",
+            "max_stack": 8,
+            "glint": True,
+            "food": {"nutrition": 12, "saturation": 1.2, "dur": 1.6, "anim": "eat"},
+        },
+    ]
+
+    merged_tex = dict(p123_tex_data)
+    p4_es = []
+    p4_en = []
+    for s in p4_specs:
+        tex_key = f"fcx_{s['key']}"
+        merged_tex[tex_key] = {"textures": [f"textures/items/{tex_key}"]}
+
+        comps = {
+            "minecraft:icon": tex_key,
+            "minecraft:display_name": {"value": s["name_es"]},
+            "minecraft:max_stack_size": s["max_stack"],
+            "minecraft:hand_equipped": False,
+        }
+        if s["glint"]:
+            comps["minecraft:glint"] = True
+        if s["food"]:
+            f = s["food"]
+            comps["minecraft:use_modifiers"] = {
+                "use_duration": f["dur"],
+                "movement_modifier": 0.35,
+            }
+            comps["minecraft:use_animation"] = f["anim"]
+            comps["minecraft:food"] = {
+                "nutrition": f["nutrition"],
+                "saturation_modifier": f["saturation"],
+                "can_always_eat": True,
+            }
+
+        item_doc = {
+            "format_version": "1.21.50",
+            "minecraft:item": {
+                "description": {
+                    "identifier": f"fcx:{s['key']}",
+                    "menu_category": {"category": "items"},
+                },
+                "components": comps,
+            },
+        }
+        (BP_WORLD / "items" / f"{tex_key}.json").write_text(
+            json.dumps(item_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        full = f"fcx:{s['key']}"
+        p4_es.append(f"item.{full}={s['name_es']}")
+        p4_es.append(f"item.{full}.name={s['name_es']}")
+        p4_en.append(f"item.{full}={s['name_en']}")
+        p4_en.append(f"item.{full}.name={s['name_en']}")
+
+    item_tex_doc = {
+        "resource_pack_name": "survival_plus_rp",
+        "texture_name": "atlas.items",
+        "texture_data": merged_tex,
+    }
+    (RP / "textures" / "item_texture.json").write_text(
+        json.dumps(item_tex_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    # Recetas crafting table: Estacion de Cocina 3D + 3 platillos simples (cafe_espresso, pan_dulce, jugo_energetico)
+    p4_recipes = [
+        {
+            "file": "fcx_estacion_cocina.json",
+            "id": "fcx:estacion_cocina_recipe",
+            "pattern": [" S ", "BFB", "PCP"],
+            "key": {
+                "S": {"item": "minecraft:smoker"},
+                "B": {"item": "minecraft:brick_block"},
+                "F": {"item": "minecraft:furnace"},
+                "P": {"item": "minecraft:oak_planks"},
+                "C": {"item": "minecraft:campfire"},
+            },
+            "unlock": [{"item": "minecraft:furnace"}, {"item": "minecraft:smoker"}],
+            "result": {"item": "fcx:estacion_cocina", "count": 1},
+        },
+        {
+            "file": "fcx_cafe_espresso.json",
+            "id": "fcx:cafe_espresso_recipe",
+            "pattern": [" C ", "CSC", " G "],
+            "key": {
+                "C": {"item": "minecraft:cocoa_beans"},
+                "S": {"item": "minecraft:sugar"},
+                "G": {"item": "minecraft:glass_bottle"},
+            },
+            "unlock": [{"item": "minecraft:cocoa_beans"}],
+            "result": {"item": "fcx:cafe_espresso", "count": 2},
+        },
+        {
+            "file": "fcx_pan_dulce.json",
+            "id": "fcx:pan_dulce_recipe",
+            "pattern": [" S ", "WEW", " S "],
+            "key": {
+                "W": {"item": "minecraft:wheat"},
+                "S": {"item": "minecraft:sugar"},
+                "E": {"item": "minecraft:egg"},
+            },
+            "unlock": [{"item": "minecraft:wheat"}],
+            "result": {"item": "fcx:pan_dulce", "count": 3},
+        },
+        {
+            "file": "fcx_jugo_energetico.json",
+            "id": "fcx:jugo_energetico_recipe",
+            "pattern": [" M ", "SAS", " G "],
+            "key": {
+                "M": {"item": "minecraft:melon_slice"},
+                "A": {"item": "minecraft:apple"},
+                "S": {"item": "minecraft:sugar"},
+                "G": {"item": "minecraft:glass_bottle"},
+            },
+            "unlock": [{"item": "minecraft:melon_slice"}],
+            "result": {"item": "fcx:jugo_energetico", "count": 2},
+        },
+    ]
+    for r in p4_recipes:
+        doc = {
+            "format_version": "1.20.10",
+            "minecraft:recipe_shaped": {
+                "description": {"identifier": r["id"]},
+                "tags": ["crafting_table"],
+                "pattern": r["pattern"],
+                "key": r["key"],
+                "unlock": r["unlock"],
+                "result": r["result"],
+            },
+        }
+        (BP_WORLD / "recipes" / r["file"]).write_text(
+            json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    langs_json = json.dumps(["es_MX", "es_ES", "en_US"], indent=2) + "\n"
+    rp_es = p123_es + p4_es
+    rp_en = p123_en + p4_en
+    (RP / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (RP / "texts" / "es_MX.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "es_ES.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "en_US.lang").write_text("\n".join(rp_en) + "\n", encoding="utf-8")
+
+    # BP_WORLD combina textos de Paso 2 + Paso 4
+    bp_world_es_prev = [line for line in (BP_WORLD / "texts" / "es_MX.lang").read_text(encoding="utf-8").splitlines() if line.strip() and not any(f"fcx:{s['key']}" in line for s in p4_specs)]
+    bp_world_en_prev = [line for line in (BP_WORLD / "texts" / "en_US.lang").read_text(encoding="utf-8").splitlines() if line.strip() and not any(f"fcx:{s['key']}" in line for s in p4_specs)]
+    (BP_WORLD / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (BP_WORLD / "texts" / "es_MX.lang").write_text("\n".join(bp_world_es_prev + p4_es) + "\n", encoding="utf-8")
+    (BP_WORLD / "texts" / "es_ES.lang").write_text("\n".join(bp_world_es_prev + p4_es) + "\n", encoding="utf-8")
+    (BP_WORLD / "texts" / "en_US.lang").write_text("\n".join(bp_world_en_prev + p4_en) + "\n", encoding="utf-8")
 
 
 # =============================================================================
@@ -2310,6 +3200,70 @@ def render_phase3_qa_sheet(
     return out_path
 
 
+def render_phase4_qa_sheet(
+    kitchen_geo: dict,
+    atlas_img: Image.Image,
+    p4_icons: list[tuple[str, str, Image.Image, float]],
+) -> Path:
+    pad = 12
+    tile_w = 240
+    tile_h = 225
+    icon_cols = 5
+    icon_cell_w = 188
+    icon_cell_h = 152
+    icon_rows = math.ceil(len(p4_icons) / icon_cols)
+    top_w = tile_w * 2 + pad * 4 + 320
+    bot_w = pad * 2 + icon_cols * icon_cell_w
+    w = max(top_w, bot_w)
+    h = 46 + (tile_h + 28) + 18 + icon_rows * icon_cell_h + pad
+
+    sheet = Image.new("RGBA", (w, h), (11, 14, 22, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, 14), "Survival+ Paso 4 QA - v5 Estacion de Cocina 3D (Frontal/Trasera 3/4) + Atlas 128x128 + 13 Iconos 16x16", fill=(255, 198, 96, 255))
+
+    y0 = 44
+    front = render_geo_tile(kitchen_geo, atlas_img, tile_w, tile_h, yaw_deg=26.0, pitch_deg=-22.0, fixed_scale=4.5, ground_y_px=190)
+    back = render_geo_tile(kitchen_geo, atlas_img, tile_w, tile_h, yaw_deg=206.0, pitch_deg=-22.0, fixed_scale=4.5, ground_y_px=190)
+    ImageDraw.Draw(front).line([(6, 190), (tile_w - 6, 190)], fill=(68, 86, 118, 255), width=1)
+    ImageDraw.Draw(back).line([(6, 190), (tile_w - 6, 190)], fill=(68, 86, 118, 255), width=1)
+    ImageDraw.Draw(front).text((6, 6), "Frontal 3/4", fill=(255, 214, 148, 255))
+    ImageDraw.Draw(back).text((6, 6), "Trasera 3/4", fill=(255, 214, 148, 255))
+    sheet.paste(front, (pad, y0))
+    sheet.paste(back, (pad + tile_w + 6, y0))
+    draw.rectangle([pad, y0 + tile_h, pad + tile_w * 2 + 6, y0 + tile_h + 26], fill=(24, 30, 44, 255))
+    draw.text((pad + 8, y0 + tile_h + 7), "v5: Estacion de Cocina Gourmet 3D (fcx:survival_prop)", fill=(246, 248, 255, 255))
+
+    ax = pad + tile_w * 2 + 18
+    draw.rectangle([ax, y0, ax + 320, y0 + tile_h + 26], fill=(20, 25, 38, 255), outline=(60, 76, 102, 255))
+    atlas_scaled = atlas_img.resize((216, 216), Image.NEAREST)
+    sheet.paste(atlas_scaled, (ax + 52, y0 + 8), atlas_scaled)
+    draw.text((ax + 34, y0 + 232), f"Atlas 128x128 ({len(ATLAS_TILES)} tiles, filas y=0..63)", fill=(242, 246, 255, 255))
+
+    y_bot = y0 + tile_h + 38
+    for idx, (key, title, ic_img, std) in enumerate(p4_icons):
+        col = idx % icon_cols
+        row = idx // icon_cols
+        cx = pad + col * icon_cell_w
+        cy = y_bot + row * icon_cell_h
+        draw.rectangle([cx, cy, cx + icon_cell_w - 10, cy + icon_cell_h - 10], fill=(22, 28, 42, 255), outline=(60, 76, 102, 255))
+        draw.text((cx + 8, cy + 8), f"{title}", fill=(246, 214, 110, 255))
+        draw.text((cx + 8, cy + 22), f"std={std:.1f}", fill=(166, 198, 222, 255))
+        clean_x, clean_y = cx + 10, cy + 40
+        draw.rectangle([clean_x - 2, clean_y - 2, clean_x + 66, clean_y + 66], fill=(44, 52, 68, 255))
+        sc4 = ic_img.resize((64, 64), Image.NEAREST)
+        sheet.paste(sc4, (clean_x, clean_y), sc4)
+        draw.text((clean_x + 10, clean_y + 70), "Clean 4x", fill=(160, 178, 200, 255))
+
+        real_x, real_y = cx + 96, cy + 56
+        draw.rectangle([real_x - 2, real_y - 2, real_x + 18, real_y + 18], fill=(60, 68, 86, 255), outline=(120, 136, 160, 255))
+        sheet.paste(ic_img, (real_x, real_y), ic_img)
+        draw.text((real_x + 22, real_y + 2), "1:1", fill=(160, 178, 200, 255))
+
+    out_path = QA_DIR / "survival_plus_phase4_qa.png"
+    sheet.save(out_path, "PNG")
+    return out_path
+
+
 def main() -> None:
     ensure_dirs()
     icons = build_all_icons()
@@ -2335,16 +3289,23 @@ def main() -> None:
     # Paso 3
     p3_icons = build_phase3_icons()
     write_phase3_particles()
-    write_phase3_items_recipes_and_langs(p12_tex_data, p12_es, p12_en)
+    p123_tex_data, p123_es, p123_en = write_phase3_items_recipes_and_langs(p12_tex_data, p12_es, p12_en)
     qa3_path = render_phase3_qa_sheet(geos[4], atlas_img, p3_icons)
 
-    for key, _, _, std in icons + p2_icons + p3_icons:
+    # Paso 4
+    p4_icons = build_phase4_icons()
+    write_phase4_particle()
+    write_phase4_items_recipes_and_langs(p123_tex_data, p123_es, p123_en)
+    qa4_path = render_phase4_qa_sheet(geos[5], atlas_img, p4_icons)
+
+    for key, _, _, std in icons + p2_icons + p3_icons + p4_icons:
         print(f"OK icon {key}: 16x16 RGBA std={std:.2f}")
     print(f"OK particle fcx_sp_spark: 16x16 RGBA std={compute_rgba_std(spark_img):.2f}")
     print(f"OK atlas survival_plus_atlas.png: {atlas_img.size[0]}x{atlas_img.size[1]} ({len(ATLAS_TILES)} tiles)")
     print(f"OK QA render p1: {qa_path.relative_to(ROOT).as_posix()}")
     print(f"OK QA render p2: {qa2_path.relative_to(ROOT).as_posix()}")
     print(f"OK QA render p3: {qa3_path.relative_to(ROOT).as_posix()}")
+    print(f"OK QA render p4: {qa4_path.relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

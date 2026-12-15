@@ -1,0 +1,39 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:jugo_energetico_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " M ",
+      "SAS",
+      " G "
+    ],
+    "key": {
+      "M": {
+        "item": "minecraft:melon_slice"
+      },
+      "A": {
+        "item": "minecraft:apple"
+      },
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "G": {
+        "item": "minecraft:glass_bottle"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:melon_slice"
+      }
+    ],
+    "result": {
+      "item": "fcx:jugo_energetico",
+      "count": 2
+    }
+  }
+}

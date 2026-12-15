@@ -51,6 +51,71 @@
       "textures": [
         "textures/items/fcx_esencia_arcana"
       ]
+    },
+    "fcx_estacion_cocina": {
+      "textures": [
+        "textures/items/fcx_estacion_cocina"
+      ]
+    },
+    "fcx_cafe_espresso": {
+      "textures": [
+        "textures/items/fcx_cafe_espresso"
+      ]
+    },
+    "fcx_estofado_minero": {
+      "textures": [
+        "textures/items/fcx_estofado_minero"
+      ]
+    },
+    "fcx_ceviche_buzo": {
+      "textures": [
+        "textures/items/fcx_ceviche_buzo"
+      ]
+    },
+    "fcx_tacos_pastor": {
+      "textures": [
+        "textures/items/fcx_tacos_pastor"
+      ]
+    },
+    "fcx_pozole_volcanico": {
+      "textures": [
+        "textures/items/fcx_pozole_volcanico"
+      ]
+    },
+    "fcx_carne_asada": {
+      "textures": [
+        "textures/items/fcx_carne_asada"
+      ]
+    },
+    "fcx_elixir_demoledor": {
+      "textures": [
+        "textures/items/fcx_elixir_demoledor"
+      ]
+    },
+    "fcx_caldo_pollo": {
+      "textures": [
+        "textures/items/fcx_caldo_pollo"
+      ]
+    },
+    "fcx_pan_dulce": {
+      "textures": [
+        "textures/items/fcx_pan_dulce"
+      ]
+    },
+    "fcx_chocolate_caliente": {
+      "textures": [
+        "textures/items/fcx_chocolate_caliente"
+      ]
+    },
+    "fcx_jugo_energetico": {
+      "textures": [
+        "textures/items/fcx_jugo_energetico"
+      ]
+    },
+    "fcx_banquete_real": {
+      "textures": [
+        "textures/items/fcx_banquete_real"
+      ]
     }
   }
 }

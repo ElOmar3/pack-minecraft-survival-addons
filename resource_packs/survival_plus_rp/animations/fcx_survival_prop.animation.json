@@ -51,6 +51,23 @@
           ]
         }
       }
+    },
+    "animation.fcx_survival_prop.kitchen_pot_simmer": {
+      "loop": true,
+      "bones": {
+        "pot_lid": {
+          "position": [
+            0.0,
+            "math.max(0.0, math.sin(query.life_time * 420.0)) * 0.45",
+            0.0
+          ],
+          "rotation": [
+            "math.sin(query.life_time * 360.0) * 2.5",
+            0.0,
+            "math.cos(query.life_time * 310.0) * 2.5"
+          ]
+        }
+      }
     }
   }
 }

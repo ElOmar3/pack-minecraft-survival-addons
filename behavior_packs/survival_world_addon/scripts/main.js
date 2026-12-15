@@ -59,6 +59,29 @@ import {
   sanitizeWaystoneName,
   serializeShopItem,
 } from "./SurvivalWorldLogic.js";
+import {
+  GOURMET_CATEGORIES,
+  GOURMET_CATEGORY_ORDER,
+  GOURMET_DISHES,
+  GOURMET_PORTION_OPTIONS,
+  KITCHEN_COOK_STATS_DB_KEY,
+  KITCHEN_STATIONS_DB_KEY,
+  KITCHEN_STATION_ITEM_ID,
+  MAX_KITCHENS_PER_PLAYER,
+  PROP_VARIANT_KITCHEN,
+  applyGourmetBuffsToPlayer,
+  checkAndMarkGourmetEatCooldown,
+  consumeIngredientsAtomic,
+  countContainerItemsMap,
+  countPlayerKitchens,
+  evaluateDishIngredients,
+  formatKitchenNameTag,
+  friendlyIngredientName,
+  getDishesByCategory,
+  getGourmetDish,
+  normalizeKitchenStationsDb,
+  planCookBatchPure,
+} from "./CookingGourmetLogic.js";
 
 // === PERSISTENCIA SQLITE PUENTE V3 (SEGURO PARA /reload) ===
 if (!globalThis.__sqlite_store_v2__) globalThis.__sqlite_store_v2__ = new Map();
@@ -438,7 +461,7 @@ system.runTimeout(() => {
 }, 400);
 // === FIN PERSISTENCIA SQLITE PUENTE V3 ===
 
-console.warn("[Survival+] Addon survival_world_addon v1.0.0 cargado.");
+console.warn("[Survival+] Addon survival_world_addon v1.1.0 cargado.");
 
 const COMMAND_NAMESPACE = "s";
 const SYNCING_MSG = "§eSincronizando datos de Survival+, intenta en 2 segundos...";
@@ -446,10 +469,12 @@ const PVP_COMBAT_WINDOW_MS = 10000;
 
 const activeShopLocks = new Set();
 const activeWaystoneLocks = new Set();
+const activeKitchenOps = new Set();
 const activePlacementPlayers = new Set();
 const activePayoutSettlements = new Set();
 const interactCooldowns = new Map();
 const waystoneTravelCooldowns = new Map();
+const gourmetEatCooldowns = new Map();
 const pvpCombatUntil = new Map();
 
 // === HELPERS DE HIDRATACION, UI SEGURA, PARTICULAS Y GRACIA ANTICHEAT ===
@@ -831,6 +856,39 @@ function saveWaystonesDb(db, intentionalEmpty = false) {
   });
 }
 
+function loadKitchenStationsDb() {
+  const raw = globalThis.__sqlite_get_prop_v2__?.(ADDON_ID, "world", KITCHEN_STATIONS_DB_KEY);
+  return normalizeKitchenStationsDb(raw);
+}
+
+function saveKitchenStationsDb(db, intentionalEmpty = false) {
+  const clean = normalizeKitchenStationsDb(db);
+  const empty = Object.keys(clean).length === 0;
+  globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, "world", KITCHEN_STATIONS_DB_KEY, clean, {
+    immediate: true,
+    intentional: Boolean(intentionalEmpty && empty),
+  });
+}
+
+function loadPlayerCookStats(player) {
+  const raw = globalThis.__sqlite_get_prop_v2__?.(ADDON_ID, player, KITCHEN_COOK_STATS_DB_KEY);
+  const parsed = globalThis.__sqlite_read_json_v3__?.(raw, {}) || {};
+  return {
+    cookedDishes: Math.max(0, Math.floor(Number(parsed.cookedDishes) || 0)),
+    cookXp: Math.max(0, Math.floor(Number(parsed.cookXp) || 0)),
+  };
+}
+
+function savePlayerCookStats(player, stats) {
+  const clean = {
+    cookedDishes: Math.max(0, Math.floor(Number(stats?.cookedDishes) || 0)),
+    cookXp: Math.max(0, Math.floor(Number(stats?.cookXp) || 0)),
+  };
+  globalThis.__sqlite_set_prop_v2__?.(ADDON_ID, player, KITCHEN_COOK_STATS_DB_KEY, clean, {
+    immediate: false,
+  });
+}
+
 function loadOfflinePayoutsDb() {
   const raw = globalThis.__sqlite_get_prop_v2__?.(ADDON_ID, "world", OFFLINE_PAYOUTS_DB_KEY);
   return normalizeOfflinePayoutsDb(raw);
@@ -1093,6 +1151,38 @@ function findWaystoneByEntity(waysDb, entity) {
     if (Math.hypot(w.x - loc.x, w.z - loc.z) <= 1.25 && Math.abs(w.y - loc.y) <= 1.8) return w;
   }
   return null;
+}
+
+function findKitchenByEntity(kitchenDb, entity) {
+  const eid = String(entity?.id || "");
+  for (const k of Object.values(kitchenDb)) {
+    if (eid && k.entityId === eid) return k;
+  }
+  const loc = entity?.location;
+  const dimId = entity?.dimension?.id;
+  if (!loc || !dimId) return null;
+  for (const k of Object.values(kitchenDb)) {
+    if (!matchDimensionId(k.dimension, dimId)) continue;
+    if (Math.hypot(k.x - loc.x, k.z - loc.z) <= 1.25 && Math.abs(k.y - loc.y) <= 1.8) return k;
+  }
+  return null;
+}
+
+function findNearestKitchenForPlayer(kitchenDb, player, maxDist = 6.0) {
+  if (!player?.location || !player?.dimension?.id) return null;
+  const pPos = player.location;
+  const pDim = player.dimension.id;
+  let best = null;
+  let bestDist = maxDist;
+  for (const k of Object.values(kitchenDb)) {
+    if (!matchDimensionId(k.dimension, pDim)) continue;
+    const d = Math.hypot(k.x - pPos.x, k.z - pPos.z);
+    if (d <= bestDist && Math.abs(k.y - pPos.y) <= 3.5) {
+      bestDist = d;
+      best = k;
+    }
+  }
+  return best;
 }
 
 function isPlacementSpaceClear(dim, basePos) {
@@ -2247,6 +2337,378 @@ function openOwnedWaystonesMenu(player) {
   });
 }
 
+// === MODULO 3: ESTACION DE COCINA GOURMET 3D ===
+
+function placeKitchenStation(player, dim, placePos, yaw) {
+  if (!requireHydratedOrWarn(player)) return;
+  if (activePlacementPlayers.has(player.id)) return;
+  activePlacementPlayers.add(player.id);
+  try {
+    const kitchenDb = loadKitchenStationsDb();
+    const isOp = isPlayerOpSafe(player, PlayerPermissionLevel.Operator);
+    if (!isOp && countPlayerKitchens(kitchenDb, player.name) >= MAX_KITCHENS_PER_PLAYER) {
+      player.sendMessage(`§c[Cocina 3D] §7Alcanzaste el límite de §e${MAX_KITCHENS_PER_PLAYER} §7Estaciones de Cocina activas.`);
+      return;
+    }
+    const protCtx = getProtectionContext(player);
+    const perm = evaluateWaystonePlacementPermission(player, placePos, dim.id, protCtx);
+    if (!perm.allowed) {
+      player.sendMessage(formatPermissionDenyReason(perm.reason, false));
+      return;
+    }
+    if (!isPlacementSpaceClear(dim, placePos)) {
+      player.sendMessage("§c[Cocina 3D] §7Necesitas 2 bloques libres de aire arriba y sin otra estructura cerca.");
+      return;
+    }
+    if (!consumeOneItemFromPlayer(player, KITCHEN_STATION_ITEM_ID)) {
+      player.sendMessage("§c[Cocina 3D] §7Ya no llevas la Estación de Cocina 3D en tu inventario.");
+      return;
+    }
+
+    const stationId = `kit_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const rec = {
+      id: stationId,
+      owner: normalizePlayerName(player.name),
+      ownerDisplay: cleanDisplayName(player.name),
+      variant: PROP_VARIANT_KITCHEN,
+      dimension: dim.id,
+      x: placePos.x,
+      y: placePos.y,
+      z: placePos.z,
+      yaw,
+      entityId: "",
+      dishesCooked: 0,
+      createdAt: Date.now(),
+    };
+    const ent = spawnSurvivalPropEntity(dim, placePos, yaw, PROP_VARIANT_KITCHEN, formatKitchenNameTag(rec));
+    if (!ent) {
+      try { getContainer(player)?.addItem(new ItemStack(KITCHEN_STATION_ITEM_ID, 1)); } catch (e) {}
+      player.sendMessage("§c[Cocina 3D] §7No se pudo invocar la Estación de Cocina aquí.");
+      return;
+    }
+    rec.entityId = String(ent.id || "");
+    kitchenDb[stationId] = rec;
+    saveKitchenStationsDb(kitchenDb, false);
+
+    spawnSurvivalParticle(dim, "fcx:sp_kitchen_steam", placePos, [1.0, 0.88, 0.62]);
+    try { player.playSound("fcx.sp.kitchen_cook", { volume: 0.85, pitch: 1.0 }); } catch (e) {}
+    player.sendMessage("§6§l[Cocina 3D] §r§f¡Estación de Cocina Gourmet colocada! Tócala para cocinar los §e12 platillos con buffs§f.");
+  } finally {
+    activePlacementPlayers.delete(player.id);
+  }
+}
+
+function openKitchenMenu(player, stationId = "") {
+  if (!requireHydratedOrWarn(player)) return;
+  const kitchenDb = loadKitchenStationsDb();
+  let station = stationId ? kitchenDb[stationId] : null;
+  if (stationId && !station) {
+    player.sendMessage("§c[Cocina 3D] §7Esta Estación de Cocina ya fue recogida.");
+    return;
+  }
+  if (!station) {
+    station = findNearestKitchenForPlayer(kitchenDb, player, 6.0);
+  }
+  if (station) {
+    const dim = getDimensionSafe(station.dimension);
+    const syncedEnt = updatePropVisual(dim, station, station.entityId, station.yaw, PROP_VARIANT_KITCHEN, formatKitchenNameTag(station));
+    if (syncedEnt && syncedEnt !== station.entityId) {
+      station.entityId = syncedEnt;
+      saveKitchenStationsDb(kitchenDb, false);
+    }
+  }
+
+  const pStats = loadPlayerCookStats(player);
+  const pKey = normalizePlayerName(player.name);
+  const isOwner = station && normalizePlayerName(station.owner) === pKey;
+  const isOp = isPlayerOpSafe(player, PlayerPermissionLevel.Operator);
+  const canCollect = Boolean(station && (isOwner || isOp));
+
+  const form = new ActionFormData()
+    .title("§6§l🍲 Cocina Gourmet 3D")
+    .body(
+      (station
+        ? `§7Estación de: §f${station.ownerDisplay} §8| §aLista para cocinar\n`
+        : "§7Modo Recetario: §eConsulta ingredientes y buffs §8(toca o acércate a una Estación 3D para cocinar)\n") +
+      `§7Platillos preparados: §e${pStats.cookedDishes} §8| §7Experiencia culinaria: §b${pStats.cookXp} XP\n\n` +
+      "§7Elige una categoría gourmet:"
+    );
+
+  const actions = [];
+  for (const catKey of GOURMET_CATEGORY_ORDER) {
+    const cat = GOURMET_CATEGORIES[catKey];
+    form.button(`${cat.title}\n§8${cat.subtitle}`);
+    actions.push({ type: "category", catKey });
+  }
+  if (!stationId) {
+    const ownedCount = countPlayerKitchens(kitchenDb, player.name);
+    form.button(`🔧 Mis Estaciones / Reparar Prop 3D\n§8${ownedCount} / ${MAX_KITCHENS_PER_PLAYER} colocadas`);
+    actions.push({ type: "myStations" });
+  }
+  if (canCollect) {
+    form.button("🗑️ Recoger Estación de Cocina 3D\n§cDevuelve 1 Estación de Cocina 3D");
+    actions.push({ type: "collect" });
+  }
+  form.button("Cerrar");
+
+  safeOpenForm(player, form, (res) => {
+    const act = actions[res.selection];
+    if (!act) return;
+    if (act.type === "category") {
+      openKitchenCategoryMenu(player, act.catKey, station ? station.id : "");
+    } else if (act.type === "myStations") {
+      openOwnedKitchensMenu(player);
+    } else if (act.type === "collect" && station) {
+      collectKitchenStation(player, station.id);
+    }
+  });
+}
+
+function openKitchenCategoryMenu(player, categoryId, stationId = "") {
+  if (!requireHydratedOrWarn(player)) return;
+  const cat = GOURMET_CATEGORIES[categoryId];
+  if (!cat) return;
+  const dishes = getDishesByCategory(categoryId);
+  const container = getContainer(player);
+  const invMap = countContainerItemsMap(container);
+
+  const form = new ActionFormData()
+    .title(cat.title)
+    .body(
+      stationId
+        ? "§7Selecciona un platillo para ver su receta y cocinarlo:"
+        : "§7Libro de recetas (coloca o toca una §eEstación de Cocina 3D§7 para cocinar):"
+    );
+
+  for (const dish of dishes) {
+    const eval1 = evaluateDishIngredients(dish, invMap, 1);
+    const statusBadge = eval1.ok ? "§a✔ Listo" : "§c✘ Faltan ingredientes";
+    form.button(`§f${dish.name} ${statusBadge}\n§8${dish.actionBarSummary}`);
+  }
+  form.button("⬅ Volver");
+
+  safeOpenForm(player, form, (res) => {
+    if (res.selection >= dishes.length) {
+      openKitchenMenu(player, stationId);
+      return;
+    }
+    const chosen = dishes[res.selection];
+    if (chosen) {
+      openKitchenDishDetailMenu(player, chosen.id, categoryId, stationId);
+    }
+  });
+}
+
+function openKitchenDishDetailMenu(player, dishId, categoryId, stationId = "") {
+  if (!requireHydratedOrWarn(player)) return;
+  const dish = getGourmetDish(dishId);
+  if (!dish) return;
+  const container = getContainer(player);
+  const invMap = countContainerItemsMap(container);
+  const eval1 = evaluateDishIngredients(dish, invMap, 1);
+
+  const ingLines = eval1.lines.map((l) => {
+    const color = l.ok ? "§a" : "§c";
+    return `§7  • ${l.label}: ${color}${l.have}/${l.need}`;
+  }).join("\n");
+
+  const form = new ActionFormData()
+    .title(`§6🍲 ${dish.name}`)
+    .body(
+      `§f${dish.description}\n\n` +
+      `§eEfectos al consumir:\n§b  • ${dish.actionBarSummary}\n\n` +
+      `§eIngredientes (por 1 porción):\n${ingLines}\n\n` +
+      (stationId
+        ? "§7Elige cuántas porciones preparar:"
+        : "§ePara cocinarlo, coloca o toca una Estación de Cocina 3D (§a/s:tienda§e o mesa de crafteo).")
+    );
+
+  const actions = [];
+  if (stationId) {
+    for (const qty of GOURMET_PORTION_OPTIONS) {
+      const check = evaluateDishIngredients(dish, invMap, qty);
+      const badge = check.ok ? "§a✔ Cocinar" : "§c✘ Faltan";
+      form.button(`🍳 Cocinar ${qty} porción${qty > 1 ? "es" : ""}\n${badge}`);
+      actions.push(qty);
+    }
+  }
+  form.button("⬅ Volver a Categoría");
+
+  safeOpenForm(player, form, (res) => {
+    if (!stationId || res.selection >= actions.length) {
+      openKitchenCategoryMenu(player, categoryId, stationId);
+      return;
+    }
+    const portions = actions[res.selection];
+    executeCookDish(player, dish.id, portions, stationId, categoryId);
+  });
+}
+
+function executeCookDish(player, dishId, portions, stationId, categoryId) {
+  if (!requireHydratedOrWarn(player)) return;
+  const dish = getGourmetDish(dishId);
+  if (!dish) return;
+  if (activeKitchenOps.has(player.id)) return;
+  activeKitchenOps.add(player.id);
+  try {
+    const kitchenDb = loadKitchenStationsDb();
+    const station = kitchenDb[stationId];
+    if (!station) {
+      player.sendMessage("§c[Cocina 3D] §7La Estación de Cocina ya no existe.");
+      return;
+    }
+    const container = getContainer(player);
+    if (!container) return;
+
+    const invMap = countContainerItemsMap(container);
+    const outStacks = buildItemStacksFromTemplate(
+      { typeId: dish.id, maxAmount: dish.maxStack || 16 },
+      portions,
+      ItemStack,
+      EnchantmentTypes
+    );
+    const plan = planCookBatchPure({
+      dish,
+      countsMap: invMap,
+      portions,
+      canFitOutput: () => outStacks.length > 0 && canContainerFitStacks(container, outStacks),
+    });
+
+    if (!plan.ok) {
+      if (plan.reason === "missing_ingredients") {
+        const missText = (plan.missing || [])
+          .map((m) => `${friendlyIngredientName(m.item)} (${m.have}/${m.need})`)
+          .join(", ");
+        player.sendMessage(`§c[Cocina 3D] §7Te faltan ingredientes para ${portions}x ${dish.name}: §e${missText}§7.`);
+      } else if (plan.reason === "inventory_full") {
+        player.sendMessage("§c[Cocina 3D] §7No tienes suficiente espacio libre en tu inventario.");
+      } else {
+        player.sendMessage("§c[Cocina 3D] §7No se pudo preparar la receta.");
+      }
+      return;
+    }
+
+    if (!consumeIngredientsAtomic(container, dish.ingredients, portions)) {
+      player.sendMessage("§c[Cocina 3D] §7No se pudieron descontar los ingredientes; operación cancelada.");
+      return;
+    }
+    for (const st of outStacks) {
+      const left = container.addItem(st);
+      if (left && left.amount > 0) {
+        ErrorReporter.report(new Error("addItem overflow after fit check"), {
+          addonId: ADDON_ID,
+          moduleId: "main.js",
+          operation: "executeCookDish",
+          category: "inventory",
+        });
+      }
+    }
+
+    station.dishesCooked = Math.max(0, Number(station.dishesCooked || 0)) + portions;
+    saveKitchenStationsDb(kitchenDb, false);
+
+    const prevStats = loadPlayerCookStats(player);
+    const nextCooked = prevStats.cookedDishes + portions;
+    const nextXp = prevStats.cookXp + plan.cookXp;
+    savePlayerCookStats(player, { cookedDishes: nextCooked, cookXp: nextXp });
+
+    const dim = getDimensionSafe(station.dimension);
+    spawnSurvivalParticle(dim, "fcx:sp_kitchen_steam", station, [1.0, 0.90, 0.65]);
+    try { player.playSound("fcx.sp.kitchen_cook", { volume: 0.9, pitch: 1.0 }); } catch (e) {}
+
+    player.sendMessage(`§6§l🍲 [Cocina 3D] §r§fPreparaste §e${dish.name} x${portions}§f! §7(${dish.actionBarSummary})`);
+    const milestones = [5, 10, 25, 50, 100, 250];
+    const hitMilestone = milestones.find((m) => prevStats.cookedDishes < m && nextCooked >= m);
+    if (hitMilestone) {
+      player.onScreenDisplay?.setActionBar(`§6§l★ Hito Culinario: §e${hitMilestone} platillos preparados! §7(${nextXp} XP)`);
+    } else {
+      player.onScreenDisplay?.setActionBar(`§6🍲 ${dish.name} x${portions} §a✔`);
+    }
+
+    openKitchenDishDetailMenu(player, dish.id, categoryId, stationId);
+  } finally {
+    activeKitchenOps.delete(player.id);
+  }
+}
+
+function collectKitchenStation(player, stationId) {
+  if (!requireHydratedOrWarn(player) || activeKitchenOps.has(player.id)) return;
+  activeKitchenOps.add(player.id);
+  try {
+    const kitchenDb = loadKitchenStationsDb();
+    const k = kitchenDb[stationId];
+    if (!k) return;
+    const pKey = normalizePlayerName(player.name);
+    if (normalizePlayerName(k.owner) !== pKey && !isPlayerOpSafe(player, PlayerPermissionLevel.Operator)) {
+      player.sendMessage("§c[Cocina 3D] §7Solo el dueño puede recoger esta Estación de Cocina.");
+      return;
+    }
+    const container = getContainer(player);
+    const refundStack = new ItemStack(KITCHEN_STATION_ITEM_ID, 1);
+    if (!container || !canContainerFitStacks(container, [refundStack])) {
+      player.sendMessage("§c[Cocina 3D] §7Libera al menos 1 ranura en tu inventario para recoger la Estación de Cocina.");
+      return;
+    }
+    const dim = getDimensionSafe(k.dimension);
+    const prop = findNearbySurvivalProp(dim, k, k.entityId);
+    delete kitchenDb[stationId];
+    saveKitchenStationsDb(kitchenDb, Object.keys(kitchenDb).length === 0);
+    if (prop) {
+      try { prop.remove(); } catch (e) {}
+    }
+    container.addItem(refundStack);
+    player.playSound("random.pop", { pitch: 0.9, volume: 0.8 });
+    player.sendMessage("§a[Cocina 3D] §fEstación de Cocina Gourmet recogida.");
+  } finally {
+    activeKitchenOps.delete(player.id);
+  }
+}
+
+function openOwnedKitchensMenu(player) {
+  if (!requireHydratedOrWarn(player)) return;
+  const pKey = normalizePlayerName(player.name);
+  const kitchenDb = loadKitchenStationsDb();
+  const mine = Object.values(kitchenDb).filter((k) => normalizePlayerName(k.owner) === pKey);
+  if (mine.length === 0) {
+    player.sendMessage("§e[Cocina 3D] §7No tienes Estaciones de Cocina colocadas todavía.");
+    return;
+  }
+  const form = new ActionFormData()
+    .title("🔧 Mis Estaciones de Cocina 3D")
+    .body("§7Selecciona una estación para reparar su modelo 3D (<= 48b) o abrirla:");
+  for (const k of mine) {
+    form.button(`§6🍲 Cocina #${k.id.slice(-4)} §7(${formatDimShort(k.dimension)} ${Math.floor(k.x)},${Math.floor(k.y)},${Math.floor(k.z)})\n§8Platillos cocinados: ${k.dishesCooked}`);
+  }
+  form.button("⬅ Volver");
+  safeOpenForm(player, form, (res) => {
+    if (res.selection >= mine.length) {
+      openKitchenMenu(player, "");
+      return;
+    }
+    const chosen = mine[res.selection];
+    if (!matchDimensionId(player.dimension.id, chosen.dimension) ||
+        Math.hypot(player.location.x - chosen.x, player.location.z - chosen.z) > 48) {
+      player.sendMessage("§e[Cocina 3D] §7Acércate a menos de 48 bloques para reparar su entidad 3D.");
+      return;
+    }
+    const dim = getDimensionSafe(chosen.dimension);
+    let ent = findNearbySurvivalProp(dim, chosen, chosen.entityId);
+    if (!ent) {
+      ent = spawnSurvivalPropEntity(dim, { x: chosen.x, y: chosen.y, z: chosen.z }, chosen.yaw, PROP_VARIANT_KITCHEN, formatKitchenNameTag(chosen));
+    } else {
+      updatePropVisual(dim, chosen, chosen.entityId, chosen.yaw, PROP_VARIANT_KITCHEN, formatKitchenNameTag(chosen));
+    }
+    if (ent) {
+      const fresh = loadKitchenStationsDb();
+      if (fresh[chosen.id]) {
+        fresh[chosen.id].entityId = String(ent.id || "");
+        saveKitchenStationsDb(fresh, false);
+      }
+      player.sendMessage("§a[Cocina 3D] §fModelo 3D verificado/reinvocado correctamente.");
+    }
+  });
+}
+
 // === LISTENERS DE EVENTOS ===
 
 world.afterEvents.itemUse.subscribe((event) => {
@@ -2254,7 +2716,9 @@ world.afterEvents.itemUse.subscribe((event) => {
     const player = event.source;
     const item = event.itemStack;
     if (!Boolean(player?.isValid) || !item?.typeId) return;
-    if (item.typeId !== "fcx:tienda_jugador" && item.typeId !== "fcx:obelisco_waystone") return;
+    if (item.typeId !== "fcx:tienda_jugador" &&
+        item.typeId !== "fcx:obelisco_waystone" &&
+        item.typeId !== KITCHEN_STATION_ITEM_ID) return;
     if (!requireHydratedOrWarn(player)) return;
 
     const hit = player.getBlockFromViewDirection?.({ maxDistance: 5.5 });
@@ -2298,6 +2762,11 @@ world.afterEvents.itemUse.subscribe((event) => {
         return;
       }
       openCreateWaystoneForm(player, dim, placePos, yaw);
+      return;
+    }
+
+    if (item.typeId === KITCHEN_STATION_ITEM_ID) {
+      placeKitchenStation(player, dim, placePos, yaw);
     }
   } catch (err) {
     ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "itemUse", category: "runtime" });
@@ -2312,7 +2781,8 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
     if (target.typeId !== PROP_ENTITY_ID) return;
 
     // Variante 4 (Mesa Arcana & Desencantador 3D) pertenece a survival_rpg_addon: ignorar limpiamente
-    if (target.getComponent?.("minecraft:variant")?.value === PROP_VARIANTS.ARCANE_TABLE) return;
+    const variantVal = target.getComponent?.("minecraft:variant")?.value;
+    if (variantVal === PROP_VARIANTS.ARCANE_TABLE) return;
 
     const now = Date.now();
     const prev = interactCooldowns.get(player.id) || 0;
@@ -2321,6 +2791,17 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
     while (interactCooldowns.size > 128) interactCooldowns.delete(interactCooldowns.keys().next().value);
 
     if (!requireHydratedOrWarn(player)) return;
+
+    if (variantVal === PROP_VARIANT_KITCHEN) {
+      const kitchenDb = loadKitchenStationsDb();
+      const station = findKitchenByEntity(kitchenDb, target);
+      if (station) {
+        openKitchenMenu(player, station.id);
+      } else {
+        openKitchenMenu(player, "");
+      }
+      return;
+    }
 
     const shopsDb = loadShopsDb();
     const shop = findShopByEntity(shopsDb, target);
@@ -2336,9 +2817,43 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
       return;
     }
 
+    const kitchenDb = loadKitchenStationsDb();
+    const station = findKitchenByEntity(kitchenDb, target);
+    if (station) {
+      openKitchenMenu(player, station.id);
+      return;
+    }
+
     player.sendMessage("§e[Survival+] §7Esta estructura ya no está registrada en la base de datos.");
   } catch (err) {
     ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "playerInteractWithEntity", category: "runtime" });
+  }
+});
+
+// Consumo de los 12 platillos y bebidas gourmet con cooldown breve anti-spam
+world.afterEvents.itemCompleteUse.subscribe((event) => {
+  try {
+    const player = event?.source;
+    const item = event?.itemStack;
+    if (!Boolean(player?.isValid) || !item?.typeId) return;
+    const dish = getGourmetDish(item.typeId);
+    if (!dish) return;
+
+    const cd = checkAndMarkGourmetEatCooldown(gourmetEatCooldowns, player.id, Date.now());
+    if (!cd.allowed) {
+      try {
+        player.onScreenDisplay?.setActionBar("§e[Cocina] §7Espera un momento antes de activar otro buff gourmet.");
+      } catch (e) {}
+      return;
+    }
+
+    applyGourmetBuffsToPlayer(player, dish);
+    try { player.playSound("fcx.sp.gourmet_eat", { volume: 0.88, pitch: 1.0 }); } catch (e) {}
+    try {
+      player.onScreenDisplay?.setActionBar(`§6§l🍲 ${dish.name}: §a${dish.actionBarSummary}`);
+    } catch (e) {}
+  } catch (err) {
+    ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "itemCompleteUse", category: "runtime" });
   }
 });
 
@@ -2372,10 +2887,12 @@ world.afterEvents.playerLeave.subscribe((event) => {
   pvpCombatUntil.delete(pid);
   interactCooldowns.delete(pid);
   waystoneTravelCooldowns.delete(pid);
+  gourmetEatCooldowns.delete(pid);
+  activeKitchenOps.delete(pid);
   activePlacementPlayers.delete(pid);
 });
 
-// === COMANDOS CUSTOM (/s:mitienda y /s:waystones) ===
+// === COMANDOS CUSTOM (/s:mitienda, /s:waystones y /s:cocina) ===
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   const register = (name, description, handler) => {
@@ -2398,4 +2915,5 @@ system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
 
   register("mitienda", "Administra tus Tiendas Físicas 3D y cobra ganancias offline", openMyShopsCommandMenu);
   register("waystones", "Abre el directorio de la Red de Obeliscos / Waystones 3D", (p) => openWaystoneMenu(p, ""));
+  register("cocina", "Abre el recetario de Cocina Gourmet 3D y administra tus estaciones", (p) => openKitchenMenu(p, ""));
 });

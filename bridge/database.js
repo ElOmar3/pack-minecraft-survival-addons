@@ -40,6 +40,7 @@ const CRITICAL_COLLECTION_KEYS = new Set([
   'player_shops_db',
   'waystones_db',
   'offline_payouts_db',
+  'kitchen_stations_db',
   'rpg_skills_db',
   'arcane_tables_db',
   'pyro_arena_config_v1',

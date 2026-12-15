@@ -35,6 +35,7 @@ export const PROP_VARIANTS = Object.freeze({
   WAYSTONE_STONE: 2,
   WAYSTONE_OBSIDIAN: 3,
   ARCANE_TABLE: 4,
+  KITCHEN_STATION: 5,
 });
 
 export const WAYSTONE_ACCESS = Object.freeze({
@@ -374,8 +375,36 @@ export function buildItemStacksFromTemplate(template, totalAmount, ItemStackCtor
   return stacks;
 }
 
+export const FRIENDLY_ITEM_NAMES_ES = Object.freeze({
+  "fcx:mochila_cuero": "Mochila Táctica de Cuero",
+  "fcx:mochila_hierro": "Mochila Táctica de Hierro",
+  "fcx:mochila_diamante": "Mochila Táctica de Diamante",
+  "fcx:mochila_netherita": "Mochila Táctica de Netherita",
+  "fcx:silbato_mascotas": "Silbato de Mascotas",
+  "fcx:tienda_jugador": "Puesto de Tienda 3D",
+  "fcx:obelisco_waystone": "Obelisco Waystone 3D",
+  "fcx:mesa_arcana": "Mesa Arcana 3D",
+  "fcx:pergamino_arcano": "Pergamino Arcano",
+  "fcx:esencia_arcana": "Esencia Arcana",
+  "fcx:estacion_cocina": "Estación de Cocina 3D",
+  "fcx:cafe_espresso": "Café Espresso",
+  "fcx:estofado_minero": "Estofado Minero",
+  "fcx:ceviche_buzo": "Ceviche del Buzo",
+  "fcx:tacos_pastor": "Tacos al Pastor",
+  "fcx:pozole_volcanico": "Pozole Volcánico",
+  "fcx:carne_asada": "Carne Asada Norteña",
+  "fcx:elixir_demoledor": "Elixir del Demoledor",
+  "fcx:caldo_pollo": "Caldo de Pollo Casero",
+  "fcx:pan_dulce": "Pan Dulce de Canela",
+  "fcx:chocolate_caliente": "Chocolate Caliente",
+  "fcx:jugo_energetico": "Jugo Tropical Energético",
+  "fcx:banquete_real": "Banquete Real Survival",
+});
+
 export function friendlyItemName(typeId) {
-  const short = String(typeId || "unknown").split(":")[1] || String(typeId || "unknown");
+  const id = String(typeId || "unknown");
+  if (FRIENDLY_ITEM_NAMES_ES[id]) return FRIENDLY_ITEM_NAMES_ES[id];
+  const short = id.split(":")[1] || id;
   return short.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 

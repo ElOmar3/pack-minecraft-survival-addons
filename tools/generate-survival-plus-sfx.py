@@ -466,6 +466,73 @@ def synth_rpg_levelup() -> list[float]:
     return normalize_peak(fade_edges(out, 0.003, 0.12))
 
 
+def synth_kitchen_cook() -> list[float]:
+    """11. kitchen_cook (~1.10s): chisporroteo de sarten/olla burbujeando + campanita breve de platillo listo."""
+    rng = random.Random(311)
+    dur = 1.10
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_sizzle = Biquad("bp", 3400.0, 1.2)
+
+    # Chisporroteo continuo suave (0.00..0.72s) + burbujas en olla
+    for i in range(int(0.75 * SR)):
+        t = i / SR
+        sizzle_env = math.sin(math.pi * min(1.0, t / 0.75)) ** 0.7
+        noise = rng.uniform(-1.0, 1.0)
+        burst = 1.0 + (1.4 if rng.random() < 0.012 else 0.0)
+        out[i] += bp_sizzle.step(noise * burst) * sizzle_env * 0.48
+
+    # Cuatro burbujas organicas ascendentes en caldo
+    for t0, bf in ((0.10, 290.0), (0.24, 340.0), (0.40, 390.0), (0.55, 450.0)):
+        i0 = int(t0 * SR)
+        ph = 0.0
+        for k in range(int(0.06 * SR)):
+            if i0 + k >= n:
+                break
+            lt = k / SR
+            f = bf + 320.0 * (lt / 0.06)
+            ph += 2.0 * math.pi * f / SR
+            out[i0 + k] += math.sin(ph) * math.exp(-lt * 52.0) * 0.45
+
+    # Campanita metalica limpia "Orden lista!" a t=0.68s
+    i_bell = int(0.68 * SR)
+    for i in range(i_bell, n):
+        lt = (i - i_bell) / SR
+        env = min(1.0, lt / 0.003) * math.exp(-lt * 7.8)
+        bell = (
+            math.sin(2.0 * math.pi * 1567.98 * lt) * 0.68
+            + math.sin(2.0 * math.pi * 3135.96 * lt) * 0.24 * math.exp(-lt * 10.0)
+        )
+        out[i] += bell * env * 0.78
+
+    return normalize_peak(fade_edges(out, 0.003, 0.08))
+
+
+def synth_gourmet_eat() -> list[float]:
+    """12. gourmet_eat (~0.75s): chispazo calido y satisfactorio al activarse el buff gourmet."""
+    dur = 0.75
+    n = int(dur * SR)
+    out = [0.0] * n
+    # Dos notas calidas dulces + destello suave (E5 -> A5 -> C#6)
+    chords = [
+        (0.00, 659.25, 0.55, 6.2),
+        (0.09, 880.00, 0.64, 5.2),
+        (0.19, 1108.73, 0.70, 4.2),
+    ]
+    for start_s, freq, gain, decay in chords:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.010) * math.exp(-lt * decay)
+            sig = (
+                math.sin(2.0 * math.pi * freq * lt) * 0.70
+                + math.sin(2.0 * math.pi * freq * 2.0 * lt) * 0.22 * math.exp(-lt * 5.0)
+            )
+            out[i] += sig * env * gain
+
+    return normalize_peak(fade_edges(out, 0.003, 0.08))
+
+
 SFX_SPECS = [
     ("backpack_open", "fcx.sp.backpack_open", synth_backpack_open, 16, 0.90),
     ("pet_whistle", "fcx.sp.pet_whistle", synth_pet_whistle, 32, 0.95),
@@ -477,6 +544,8 @@ SFX_SPECS = [
     ("arcane_enchant", "fcx.sp.arcane_enchant", synth_arcane_enchant, 28, 0.94),
     ("arcane_disenchant", "fcx.sp.arcane_disenchant", synth_arcane_disenchant, 28, 0.92),
     ("rpg_levelup", "fcx.sp.rpg_levelup", synth_rpg_levelup, 32, 0.96),
+    ("kitchen_cook", "fcx.sp.kitchen_cook", synth_kitchen_cook, 28, 0.92),
+    ("gourmet_eat", "fcx.sp.gourmet_eat", synth_gourmet_eat, 24, 0.90),
 ]
 
 
@@ -572,8 +641,8 @@ def main() -> int:
 
     total_kb = total_bytes / 1024.0
     print(f"TOTAL_SFX: {total_bytes} bytes ({total_kb:.2f} KB)")
-    if total_kb >= 140.0:
-        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 140 KB!", file=sys.stderr)
+    if total_kb >= 170.0:
+        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 170 KB!", file=sys.stderr)
         return 1
     return 0
 

@@ -517,7 +517,7 @@ function sendHelp(sender) {
   reply(sender, "§e/s:dueloaceptar / /s:duelorechazar §7- Acepta o rechaza un duelo.");
   reply(sender, "§a6. Survival+, Utilidades y Seguridad");
   reply(sender, "§e/s:qol / /s:mochila / /s:mascotas §7- Tala/veta rápida, mochilas mejorables y silbato.");
-  reply(sender, "§e/s:mitienda / /s:waystones §7- Tiendas 3D offline 24/7 y obeliscos con peaje.");
+  reply(sender, "§e/s:mitienda / /s:waystones / /s:cocina §7- Tiendas 3D, obeliscos con peaje y Cocina Gourmet 3D.");
   reply(sender, "§e/s:arcana / /s:habilidades §7(/s:rpg) §7- Mesa Arcana, encantamientos custom y 6 ramas RPG.");
   reply(sender, "§e/s:arena §7- Arena PvP de Pirotecnia auto-regenerable con premios y Top 10.");
   reply(sender, "§e/s:pvp [activar] §7- Inmunidad de 30m de novato: consulta o renuncia.");
@@ -838,6 +838,7 @@ const ALL_COMMANDS = [
   { name: "/s:mascotas", desc: "Guarda, invoca, llama o revive tus mascotas", cmd: "s:mascotas", cat: "Survival+" },
   { name: "/s:mitienda", desc: "Administra tus Tiendas Físicas 3D y ventas 24/7", cmd: "s:mitienda", cat: "Survival+" },
   { name: "/s:waystones", desc: "Directorio de Obeliscos Waystones 3D (Privado, Clan o Peaje)", cmd: "s:waystones", cat: "Survival+" },
+  { name: "/s:cocina", desc: "Recetario de Cocina Gourmet 3D y gestión de estaciones", cmd: "s:cocina", cat: "Survival+" },
   { name: "/s:arcana", desc: "Administra tus Mesas Arcanas 3D y encantamientos custom", cmd: "s:arcana", cat: "Survival+" },
   { name: "/s:habilidades", desc: "Árbol de 6 Habilidades Pasivas RPG (Niv. 1-25) y Top 10", cmd: "s:habilidades", cat: "Survival+" },
   { name: "/s:rpg", desc: "Alias de /s:habilidades — abre tu progreso RPG", cmd: "s:rpg", cat: "Survival+" },

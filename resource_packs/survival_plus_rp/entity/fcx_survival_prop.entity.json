@@ -14,12 +14,14 @@
         "shop_gold": "geometry.fcx_sp_shop_gold",
         "waystone_stone": "geometry.fcx_sp_waystone_stone",
         "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian",
-        "arcane_table": "geometry.fcx_sp_arcane_table"
+        "arcane_table": "geometry.fcx_sp_arcane_table",
+        "kitchen_station": "geometry.fcx_sp_kitchen_station"
       },
       "animations": {
         "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
         "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float",
-        "arcane_book_float": "animation.fcx_survival_prop.arcane_book_float"
+        "arcane_book_float": "animation.fcx_survival_prop.arcane_book_float",
+        "kitchen_pot_simmer": "animation.fcx_survival_prop.kitchen_pot_simmer"
       },
       "scripts": {
         "animate": [
@@ -31,6 +33,9 @@
           },
           {
             "arcane_book_float": "query.variant == 4"
+          },
+          {
+            "kitchen_pot_simmer": "query.variant == 5"
           }
         ]
       },

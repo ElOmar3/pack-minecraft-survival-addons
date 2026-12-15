@@ -2044,7 +2044,7 @@ async function handleCommand(player, command, args) {
     player.sendMessage("§e/s:pvp [activar] §7- Consulta o cancela tu inmunidad de 30m de novato.");
     player.sendMessage("§a6. Survival+, Utilidades y Minijuegos");
     player.sendMessage("§e/s:qol / /s:mochila / /s:mascotas §7- Tala/veta rápida, mochilas mejorables y silbato.");
-    player.sendMessage("§e/s:mitienda / /s:waystones §7- Tiendas 3D offline 24/7 y red de obeliscos con peaje.");
+    player.sendMessage("§e/s:mitienda / /s:waystones / /s:cocina §7- Tiendas 3D, obeliscos con peaje y Cocina Gourmet 3D.");
     player.sendMessage("§e/s:arcana / /s:habilidades §7(/s:rpg) §7- Mesa Arcana, encantamientos custom y 6 ramas RPG.");
     player.sendMessage("§e/s:casino §7- Minijuegos: Cara o Cruz, Blackjack 21, Ruleta y Tragamonedas.");
     player.sendMessage("§e/s:tumba / /s:tumbatp §7- Ubicación y teletransporte a tu tumba.");
@@ -2281,6 +2281,7 @@ function openGuidesMenu(player) {
     .button("🎒 Utilidades Survival+")
     .button("🏪 Tiendas 3D y Waystones")
     .button("✨ Encantamientos, Arcana y RPG")
+    .button("🍲 Cocina Gourmet (/s:cocina)")
     .button("❌ Salir");
 
   safeShowForm(player, form, (response) => {
@@ -2532,6 +2533,20 @@ function openGuidesMenu(player) {
           "§7- Sube del §anivel 1 al 25§7 jugando de forma natural en 6 ramas:\n" +
           "§7  • §fMinería§7, §fTala y Granja§7, §fCombate§7, §fDefensa§7, §fAgilidad§7 e §fIngeniería y Pólvora§7.\n" +
           "§7- Desbloquea bonos pasivos permanentes y compite en el §eTop 10§7 usando §a/s:habilidades§7 o §a/s:rpg§7."
+        );
+        break;
+      case 16:
+        openGuideDetail(player, "Cocina Gourmet (/s:cocina)",
+          "§6§l🍲 Estación de Cocina Gourmet 3D (/s:cocina)\n\n" +
+          "§e🔨 ¿Cómo conseguir tu Estación de Cocina?\n" +
+          "§7- Craftéala en mesa de trabajo (ahumador, horno, ladrillos, madera y fogata) o cómprala en §a/s:tienda §7→ §eUtilidades Survival+§7.\n" +
+          "§7- Colócala en tu terreno o campamento (hasta §a4 estaciones§7) y tócala para abrir el recetario vivo.\n\n" +
+          "§e🍽️ 12 Platillos y Bebidas con Ventajas Reales\n" +
+          "§7- §b⛏️ Trabajo y Mina§7: §fCafé Espresso§7 (Prisa + Velocidad), §fEstofado Minero§7 (Visión Nocturna + Prisa), §fCeviche del Buzo§7 (Respiración Acuática) y §fJugo Energético§7.\n" +
+          "§7- §c⚔️ Combate y Pirotecnia§7: §fTacos al Pastor§7, §fPozole Volcánico§7 (Ignífugo + Resistencia), §fCarne Asada§7 (Fuerza) y §fElixir del Demoledor§7.\n" +
+          "§7- §a💚 Curación y Exploración§7: §fCaldo de Pollo§7 (cura directa y limpia veneno/wither), §fPan Dulce§7, §fChocolate Caliente§7 y §fBanquete Real§7.\n\n" +
+          "§e🏪 Comercio Entre Jugadores\n" +
+          "§7- Prepara porciones de 1, 4 u 8 y véndelas a otros jugadores en tus §aTiendas Físicas 3D (§e/s:mitienda§a)§7 o abre tu recetario en cualquier lugar con §a/s:cocina§7."
         );
         break;
       default:

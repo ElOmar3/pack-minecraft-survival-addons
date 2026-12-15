@@ -31,6 +31,28 @@ const UTIL_ITEMS = [
 const WORLD_ITEMS = [
   "tienda_jugador",
   "obelisco_waystone",
+  "estacion_cocina",
+  "cafe_espresso",
+  "estofado_minero",
+  "ceviche_buzo",
+  "tacos_pastor",
+  "pozole_volcanico",
+  "carne_asada",
+  "elixir_demoledor",
+  "caldo_pollo",
+  "pan_dulce",
+  "chocolate_caliente",
+  "jugo_energetico",
+  "banquete_real",
+];
+
+const WORLD_RECIPES = [
+  "tienda_jugador",
+  "obelisco_waystone",
+  "estacion_cocina",
+  "cafe_espresso",
+  "pan_dulce",
+  "jugo_energetico",
 ];
 
 const RPG_ITEMS = [
@@ -47,6 +69,7 @@ const PARTICLE_SPECS = [
   { file: "fcx_sp_shop_coin.particle.json", id: "fcx:sp_shop_coin" },
   { file: "fcx_sp_arcane_runes.particle.json", id: "fcx:sp_arcane_runes" },
   { file: "fcx_sp_rpg_levelup.particle.json", id: "fcx:sp_rpg_levelup" },
+  { file: "fcx_sp_kitchen_steam.particle.json", id: "fcx:sp_kitchen_steam" },
 ];
 
 const SFX_KEYS = [
@@ -60,12 +83,13 @@ const SFX_KEYS = [
   "fcx.sp.arcane_enchant",
   "fcx.sp.arcane_disenchant",
   "fcx.sp.rpg_levelup",
+  "fcx.sp.kitchen_cook",
+  "fcx.sp.gourmet_eat",
 ];
 
-const PHASE3_NEW_OGG = new Set([
-  "arcane_enchant.ogg",
-  "arcane_disenchant.ogg",
-  "rpg_levelup.ogg",
+const PHASE4_NEW_OGG = new Set([
+  "kitchen_cook.ogg",
+  "gourmet_eat.ogg",
 ]);
 
 const errors = [];
@@ -107,7 +131,7 @@ for (const jf of jsonFiles) {
   if (fs.existsSync(jf) && readJson(jf) !== null) parsedCount++;
 }
 
-// 2. Items, recetas y texturas 16x16 (7 acumulados)
+// 2. Items, recetas y texturas 16x16 (23 acumulados)
 const itemTexPath = path.join(RP, "textures", "item_texture.json");
 const itemTex = readJson(itemTexPath);
 const utilItemsFound = walk(path.join(BP_UTIL, "items")).filter((f) => f.endsWith(".json"));
@@ -129,15 +153,16 @@ if (rpgItemsFound.length !== RPG_ITEMS.length) {
 if (utilRecipesFound.length !== UTIL_ITEMS.length) {
   errors.push(`survival_utility_addon: se esperaban ${UTIL_ITEMS.length} recetas, encontradas ${utilRecipesFound.length}`);
 }
-if (worldRecipesFound.length !== WORLD_ITEMS.length) {
-  errors.push(`survival_world_addon: se esperaban ${WORLD_ITEMS.length} recetas, encontradas ${worldRecipesFound.length}`);
+if (worldRecipesFound.length !== WORLD_RECIPES.length) {
+  errors.push(`survival_world_addon: se esperaban ${WORLD_RECIPES.length} recetas, encontradas ${worldRecipesFound.length}`);
 }
 if (rpgRecipesFound.length !== RPG_ITEMS.length) {
   errors.push(`survival_rpg_addon: se esperaban ${RPG_ITEMS.length} recetas, encontradas ${rpgRecipesFound.length}`);
 }
 
-function verifyItemGroup(bpRoot, keys) {
-  for (const key of keys) {
+function verifyItemGroup(bpRoot, itemKeys, recipeKeys = itemKeys) {
+  const recipeSet = new Set(recipeKeys);
+  for (const key of itemKeys) {
     const texKey = `fcx_${key}`;
     const fullId = `fcx:${key}`;
     const itemFile = path.join(bpRoot, "items", `${texKey}.json`);
@@ -152,13 +177,15 @@ function verifyItemGroup(bpRoot, keys) {
       }
     }
 
-    if (!fs.existsSync(recFile)) errors.push(`Falta receta BP: ${path.relative(ROOT, recFile)}`);
-    else {
-      const recJson = readJson(recFile);
-      const shaped = recJson?.["minecraft:recipe_shaped"];
-      if (shaped?.result?.item !== fullId) errors.push(`Receta ${key}: result.item inesperado`);
-      if (!Array.isArray(shaped?.unlock) || shaped.unlock.length === 0) {
-        errors.push(`Receta ${key}: falta unlock obligatorio`);
+    if (recipeSet.has(key)) {
+      if (!fs.existsSync(recFile)) errors.push(`Falta receta BP: ${path.relative(ROOT, recFile)}`);
+      else {
+        const recJson = readJson(recFile);
+        const shaped = recJson?.["minecraft:recipe_shaped"];
+        if (shaped?.result?.item !== fullId) errors.push(`Receta ${key}: result.item inesperado`);
+        if (!Array.isArray(shaped?.unlock) || shaped.unlock.length === 0) {
+          errors.push(`Receta ${key}: falta unlock obligatorio`);
+        }
       }
     }
 
@@ -184,10 +211,10 @@ function verifyItemGroup(bpRoot, keys) {
 }
 
 verifyItemGroup(BP_UTIL, UTIL_ITEMS);
-verifyItemGroup(BP_WORLD, WORLD_ITEMS);
+verifyItemGroup(BP_WORLD, WORLD_ITEMS, WORLD_RECIPES);
 verifyItemGroup(BP_RPG, RPG_ITEMS);
 
-// 3. Entidad 3D compartida UNICA fcx:survival_prop (5 variantes 0..4 + atlas 128x128 + animaciones + RC)
+// 3. Entidad 3D compartida UNICA fcx:survival_prop (6 variantes 0..5 + atlas 128x128 + animaciones + RC)
 const bpEntityPath = path.join(BP_WORLD, "entities", "fcx_survival_prop.json");
 const dupRpgEntity = walk(path.join(BP_RPG, "entities")).filter((f) => f.endsWith(".json"));
 const dupUtilEntity = walk(path.join(BP_UTIL, "entities")).filter((f) => f.endsWith(".json"));
@@ -205,7 +232,7 @@ else {
   const bpEnt = readJson(bpEntityPath);
   const compGroups = bpEnt?.["minecraft:entity"]?.component_groups || {};
   const events = bpEnt?.["minecraft:entity"]?.events || {};
-  for (let v = 0; v < 5; v++) {
+  for (let v = 0; v < 6; v++) {
     if (compGroups[`fcx:var_${v}`]?.["minecraft:variant"]?.value !== v) {
       errors.push(`fcx_survival_prop.json: falta component_group fcx:var_${v}`);
     }
@@ -220,14 +247,14 @@ else {
   const rpEnt = readJson(rpEntityPath);
   const desc = rpEnt?.["minecraft:client_entity"]?.description;
   if (desc?.identifier !== "fcx:survival_prop") errors.push("fcx_survival_prop.entity.json identifier incorrecto");
-  if (Object.keys(desc?.geometry || {}).length !== 5) errors.push("fcx_survival_prop.entity.json debe declarar 5 geometrias");
+  if (Object.keys(desc?.geometry || {}).length !== 6) errors.push("fcx_survival_prop.entity.json debe declarar 6 geometrias");
 }
 
 if (!fs.existsSync(rcPath)) errors.push("Falta render_controller fcx_survival_prop");
 else {
   const rcJson = readJson(rcPath);
   const arr = rcJson?.render_controllers?.["controller.render.fcx_survival_prop"]?.arrays?.geometries?.["Array.geos"];
-  if (!Array.isArray(arr) || arr.length !== 5) errors.push("Render controller fcx_survival_prop debe tener 5 geometrias en Array.geos");
+  if (!Array.isArray(arr) || arr.length !== 6) errors.push("Render controller fcx_survival_prop debe tener 6 geometrias en Array.geos");
 }
 
 if (!fs.existsSync(animPath)) errors.push("Falta animations/fcx_survival_prop.animation.json");
@@ -235,7 +262,8 @@ else {
   const animJson = readJson(animPath);
   if (!animJson?.animations?.["animation.fcx_survival_prop.waystone_crystal_float"] ||
       !animJson?.animations?.["animation.fcx_survival_prop.shop_awning_idle"] ||
-      !animJson?.animations?.["animation.fcx_survival_prop.arcane_book_float"]) {
+      !animJson?.animations?.["animation.fcx_survival_prop.arcane_book_float"] ||
+      !animJson?.animations?.["animation.fcx_survival_prop.kitchen_pot_simmer"]) {
     errors.push("Faltan animaciones esperadas en fcx_survival_prop.animation.json");
   }
 }
@@ -244,8 +272,8 @@ if (!fs.existsSync(geoPath)) errors.push("Falta models/entity/fcx_survival_prop.
 else {
   const geoJson = readJson(geoPath);
   const geos = geoJson?.["minecraft:geometry"];
-  if (!Array.isArray(geos) || geos.length !== 5) {
-    errors.push(`fcx_survival_prop.geo.json debe contener 5 modelos, tiene ${Array.isArray(geos) ? geos.length : 0}`);
+  if (!Array.isArray(geos) || geos.length !== 6) {
+    errors.push(`fcx_survival_prop.geo.json debe contener 6 modelos, tiene ${Array.isArray(geos) ? geos.length : 0}`);
   }
 }
 
@@ -304,13 +332,13 @@ const hasFfprobe = !ffprobeCheck.error && ffprobeCheck.status === 0;
 const VORBIS_SIG = Buffer.from("vorbis", "ascii");
 let audioErrCount = 0;
 let totalSfxBytes = 0;
-let phase3SfxBytes = 0;
+let phase4SfxBytes = 0;
 
 for (const oggPath of uniqueOggFiles) {
   const fileName = path.basename(oggPath);
   const fileSize = fs.statSync(oggPath).size;
   totalSfxBytes += fileSize;
-  if (PHASE3_NEW_OGG.has(fileName)) phase3SfxBytes += fileSize;
+  if (PHASE4_NEW_OGG.has(fileName)) phase4SfxBytes += fileSize;
   if (fileSize <= 0) {
     errors.push(`Archivo de audio vacio (0 bytes): ${fileName}`);
     audioErrCount++;
@@ -355,11 +383,11 @@ for (const oggPath of uniqueOggFiles) {
   }
 }
 
-if (phase3SfxBytes >= 45 * 1024) {
-  errors.push(`Peso de los 3 nuevos SFX Paso 3 ${(phase3SfxBytes / 1024).toFixed(2)} KB >= 45 KB`);
+if (phase4SfxBytes >= 30 * 1024) {
+  errors.push(`Peso de los 2 nuevos SFX Cocina Gourmet ${(phase4SfxBytes / 1024).toFixed(2)} KB >= 30 KB`);
 }
-if (totalSfxBytes >= 140 * 1024) {
-  errors.push(`Peso combinado 10 SFX ${(totalSfxBytes / 1024).toFixed(2)} KB >= 140 KB`);
+if (totalSfxBytes >= 170 * 1024) {
+  errors.push(`Peso combinado 12 SFX ${(totalSfxBytes / 1024).toFixed(2)} KB >= 170 KB`);
 }
 
 const audioStatus = hasFfprobe
@@ -424,8 +452,11 @@ if (!rpgMainJs.includes("__sqlite_is_hydrated_v3__")) {
   errors.push("survival_rpg_addon/scripts/main.js debe respetar __sqlite_is_hydrated_v3__");
 }
 for (const key of ALL_ITEMS) {
-  if (!lagJs.includes(`"fcx:${key}"`)) {
-    errors.push(`lag_cleaner_addon: falta fcx:${key} en VALUABLE_ITEM_IDS`);
+  if (key === "estacion_cocina" || key === "elixir_demoledor" || key === "banquete_real" ||
+      !WORLD_ITEMS.includes(key) || key === "tienda_jugador" || key === "obelisco_waystone") {
+    if (!lagJs.includes(`"fcx:${key}"`)) {
+      errors.push(`lag_cleaner_addon: falta fcx:${key} en VALUABLE_ITEM_IDS`);
+    }
   }
 }
 if (!lagJs.includes('"fcx:survival_prop"')) {
@@ -440,6 +471,7 @@ if (!pyroJs.includes('"fcx_rpg_blast_resist"')) {
 for (const shopReq of [
   "fcx:mochila_cuero", "fcx:silbato_mascotas", "fcx:tienda_jugador",
   "fcx:obelisco_waystone", "fcx:mesa_arcana", "fcx:pergamino_arcano", "fcx:esencia_arcana",
+  "fcx:estacion_cocina",
 ]) {
   if (!shopJs.includes(`"${shopReq}"`)) errors.push(`shop_addon: falta ${shopReq}`);
 }
@@ -450,7 +482,7 @@ for (const addonName of ["survival_utility_addon", "survival_world_addon", "surv
 }
 for (const keyReq of [
   "bp_inv_", "pets_db_", "player_shops_db", "waystones_db",
-  "offline_payouts_db", "rpg_skills_db", "arcane_tables_db",
+  "offline_payouts_db", "kitchen_stations_db", "rpg_skills_db", "arcane_tables_db",
 ]) {
   if (!dbJs.includes(keyReq)) errors.push(`bridge/database.js: falta proteccion de clave ${keyReq}`);
 }

@@ -1,12 +1,12 @@
 {
   "format_version": 2,
   "header": {
-    "name": "FCX Survival+ Mundo (Tiendas 3D y Waystones)",
-    "description": "Survival+ Paso 2 v1.0.0: Tiendas Físicas 3D de Jugadores con ventas offline 24/7 en SQLite V3 y Red de Obeliscos / Waystones 3D (Privado, Clan o Público con peaje).",
+    "name": "FCX Survival+ Mundo (Tiendas 3D, Waystones y Cocina Gourmet)",
+    "description": "Survival+ v1.1.0: Tiendas Físicas 3D offline 24/7, Red de Obeliscos / Waystones 3D y Estación de Cocina Gourmet 3D con 12 platillos y buffs útiles en SQLite V3.",
     "uuid": "cdaec7d3-d4ef-48ba-823f-6413a747df8b",
     "version": [
       1,
-      0,
+      1,
       0
     ],
     "min_engine_version": [
@@ -31,7 +31,7 @@
       "uuid": "8959ed1c-882e-47d7-8f4f-5571e8eab84f",
       "version": [
         1,
-        0,
+        1,
         0
       ],
       "entry": "scripts/main.js"

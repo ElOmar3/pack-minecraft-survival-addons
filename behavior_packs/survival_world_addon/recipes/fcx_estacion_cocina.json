@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:estacion_cocina_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " S ",
+      "BFB",
+      "PCP"
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:smoker"
+      },
+      "B": {
+        "item": "minecraft:brick_block"
+      },
+      "F": {
+        "item": "minecraft:furnace"
+      },
+      "P": {
+        "item": "minecraft:oak_planks"
+      },
+      "C": {
+        "item": "minecraft:campfire"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:furnace"
+      },
+      {
+        "item": "minecraft:smoker"
+      }
+    ],
+    "result": {
+      "item": "fcx:estacion_cocina",
+      "count": 1
+    }
+  }
+}

@@ -169,7 +169,7 @@ await okAsync("borrarcasa es alias funcional de delhome", async () => {
   eq(prop(p, "home_x"), undefined, "el alias borrarcasa elimina el home");
 });
 
-await okAsync("guias y guia muestran las 16 secciones incluyendo Pirotecnia y Survival+ sin tecnicismos", async () => {
+await okAsync("guias y guia muestran las 17 secciones incluyendo Pirotecnia, Survival+ y Cocina Gourmet sin tecnicismos", async () => {
   const p = mockPlayer("GuideReader"); world._players = [p];
   assert.ok(typeof commands["s:guias"] === "function", "s:guias registrado");
   assert.ok(typeof commands["s:guia"] === "function", "s:guia registrado");
@@ -178,7 +178,8 @@ await okAsync("guias y guia muestran las 16 secciones incluyendo Pirotecnia y Su
     [12, "/s:tienda"],
     [13, "/s:qol"],
     [14, "/s:mitienda"],
-    [15, "/s:arcana"]
+    [15, "/s:arcana"],
+    [16, "/s:cocina"]
   ]) {
     __openedForms__.length = 0;
     __queuedResponses__.length = 0;
@@ -189,11 +190,12 @@ await okAsync("guias y guia muestran las 16 secciones incluyendo Pirotecnia y Su
     await flush();
     assert.ok(__openedForms__.length >= 2, "abre menú principal y detalle #" + idx);
     const menu = __openedForms__[0];
-    assert.strictEqual(menu.buttons.length, 17, "16 secciones + Salir");
+    assert.strictEqual(menu.buttons.length, 18, "17 secciones + Salir");
     assert.ok(menu.buttons[12].includes("Pirotecnia Clandestina"), "botón Pirotecnia");
     assert.ok(menu.buttons[13].includes("Utilidades Survival+"), "botón Utilidades Survival+");
     assert.ok(menu.buttons[14].includes("Tiendas 3D y Waystones"), "botón Tiendas 3D y Waystones");
     assert.ok(menu.buttons[15].includes("Encantamientos, Arcana y RPG"), "botón Arcana y RPG");
+    assert.ok(menu.buttons[16].includes("Cocina Gourmet"), "botón Cocina Gourmet");
     const detail = __openedForms__[1];
     assert.ok(detail.body.includes(expectedSnippet), "detalle incluye comando " + expectedSnippet);
     for (const jargon of ["sqlite", "json", "uuid", "ticks", "dynamicproperty"]) {
