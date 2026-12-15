@@ -106,10 +106,11 @@ globalThis.__sqlite_set_prop_v2__ = (addon, owner, key, value) => {
 };
 globalThis.__sqlite_on_hydrated_v3__ = () => {};
 
-function makePlayer(id, name) {
+function makePlayer(id, name, gameMode = "Survival") {
   const dyn = new Map();
   const titles = [];
   const actionBars = [];
+  let currentGm = gameMode;
   return {
     id,
     name,
@@ -118,6 +119,8 @@ function makePlayer(id, name) {
     _dyn: dyn,
     _titles: titles,
     _actionBars: actionBars,
+    getGameMode() { return currentGm; },
+    setGameMode(gm) { currentGm = gm; },
     getDynamicProperty(k) { return dyn.get(k); },
     setDynamicProperty(k, v) { dyn.set(k, v); },
     onScreenDisplay: {
@@ -255,14 +258,35 @@ assert.strictEqual(r1, "§f§c§2§4§2§r");
 assert.strictEqual(p2._titles.length, 1);
 console.log("OK 6: Protección de títulos reales y anti-spoof en fcx:hud_sync");
 
-console.log("\\nALL_RGB_XP_BAR_TESTS_PASSED=6");
+// 7. Caso E: Supresión en Creativo / Espectador sin spam y retorno limpio a Supervivencia
+const p3 = makePlayer("p3", "CreativeUser", "Creative");
+world._players.push(p3);
+const p3Prefs = XpConfigStore.setPlayerPrefs(p3, { themeId: 2, speed: 1, tintLevel: true });
+assert.strictEqual(XpBarHud.tickPlayer(p3, cfg, p3Prefs, 400, 20000), "");
+assert.strictEqual(p3.getDynamicProperty(PROP_XP_TOKEN), "");
+assert.strictEqual(p3._titles.length, 0, "En Creativo nunca dispara setTitle");
+
+p3.setGameMode("Survival");
+assert.strictEqual(XpBarHud.tickPlayer(p3, cfg, p3Prefs, 410, 20500), "§f§c§2§2§1§r");
+assert.strictEqual(p3._titles.length, 1);
+
+p3.setGameMode("Creative");
+XpBarHud.tickPlayer(p3, cfg, p3Prefs, 420, 21000);
+assert.strictEqual(p3.getDynamicProperty(PROP_XP_TOKEN), "");
+assert.strictEqual(p3._titles.at(-1).text, "", "Transición Supervivencia->Creativo limpia una vez");
+const creativeCount = p3._titles.length;
+XpBarHud.tickPlayer(p3, cfg, p3Prefs, 430, 21500);
+assert.strictEqual(p3._titles.length, creativeCount, "No spamea setTitle mientras sigue en Creativo");
+console.log("OK 7: Supresión en Creativo sin spam y transición limpia");
+
+console.log("\\nALL_RGB_XP_BAR_TESTS_PASSED=7");
 `;
 
   const entry = path.join(sandbox, "run_tests.mjs");
   fs.writeFileSync(entry, runner);
   const out = execFileSync(process.execPath, [entry], { encoding: "utf8" });
   console.log(out.trim());
-  assert.ok(out.includes("ALL_RGB_XP_BAR_TESTS_PASSED=6"));
+  assert.ok(out.includes("ALL_RGB_XP_BAR_TESTS_PASSED=7"));
 } finally {
   fs.rmSync(sandbox, { recursive: true, force: true });
 }

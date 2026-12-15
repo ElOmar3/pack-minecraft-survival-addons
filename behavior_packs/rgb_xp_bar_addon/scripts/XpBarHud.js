@@ -11,6 +11,14 @@ export const PROP_SERVER_TITLE_UNTIL = "fcx_hud_server_title_until";
 export const REFRESH_INTERVAL_TICKS = 10;
 export const TITLE_STAY_TICKS = 20;
 
+export function isPlayerInNonXpGameMode(player) {
+  let gm = "";
+  try {
+    gm = String(player?.getGameMode?.() ?? "").toLowerCase();
+  } catch {}
+  return gm === "creative" || gm === "spectator";
+}
+
 export class XpBarHud {
   static states = new Map(); // key -> { lastToken, lastEmitTick, lastStandalone, localCombatUntilMs, localServerTitleUntilMs }
 
@@ -37,7 +45,10 @@ export class XpBarHud {
 
   static syncPlayerToken(player, config, prefs) {
     if (!player || player.isValid === false) return "";
-    const token = buildXpToken(prefs?.themeId, prefs?.speed, prefs?.tintLevel, config?.enabled !== false);
+    const hideByMode = isPlayerInNonXpGameMode(player);
+    const token = hideByMode
+      ? ""
+      : buildXpToken(prefs?.themeId, prefs?.speed, prefs?.tintLevel, config?.enabled !== false);
     const st = this._getState(player);
     let currentProp = null;
     try {

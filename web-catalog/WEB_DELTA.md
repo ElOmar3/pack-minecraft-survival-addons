@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.22.2 — 2026-12-15
+- **Entró:** archivos separados `ui/_ui_defs.json` + `ui/fcx_xp_hud.json` y `ui/fcx_combat_hud.json` con controles puente `#hud_title_text_string -> #text` (`global` + `always`) y validadores anti-ciclo/fondo.
+- **Cambió:** `rgb_xp_bar_rp` (`1.0.1`: elimina `unsolvable layout rule set` en `empty_progress_bar`/`full_progress_bar`), `java_combat_rp` (`1.0.2`: indicadores crosshair/hotbar visibles), filtro en `title_background`, `rgb_xp_bar_addon` (`1.0.1`: sin tokens en Creativo), `manifest_addons.json` (`1.22.2`), `addons/{java-combat,rgb-xp-bar}.md` y `changelog.md`.
+- **Eliminó:** —
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`34/34/6`).
+
 ## v1.22.1 — 2026-12-15
 - **Entró:** validación automática de `KNOWN_ADDONS` y paridad `world_config/` vs manifiestos en `bridge/test-bridge.js` y `tools/sync-shared.js --check`.
 - **Cambió:** `bridge/sqlite-daemon.js` (agrega `java_combat_addon`, `quick_craft_addon` y `rgb_xp_bar_addon` a `KNOWN_ADDONS`), `world_config/world_behavior_packs.json` (sincroniza versiones de los 9 packs `v1.20.1`), `manifest_addons.json` (`1.22.1`), `installation.md`, `changelog.md` y `catalog.json`.

@@ -145,23 +145,91 @@ for (const [sndId, sndRel] of EXPECTED_SOUNDS) {
   }
 }
 
-// 5. Verificar ui/hud_screen.json, texturas UI y contrato HudBridge
-const hud = readJson(path.join(RP, "ui", "hud_screen.json"));
-const hudStr = JSON.stringify(hud);
-for (const requiredToken of ["§f§c§1", "§f§c§1§a", "§f§c§1§b", "hud_title_text/title_frame/title", "§a§r", "§c§r", "§d§r"]) {
+// 5. Verificar ui/_ui_defs.json, ui/fcx_combat_hud.json, ui/hud_screen.json, texturas UI y puente #hud_title_text_string
+const uiDefs = readJson(path.join(RP, "ui", "_ui_defs.json"));
+if (!uiDefs?.ui_defs?.includes("ui/fcx_combat_hud.json")) {
+  errors.push("ui/_ui_defs.json no registra ui/fcx_combat_hud.json");
+}
+
+const hudScreen = readJson(path.join(RP, "ui", "hud_screen.json"));
+const combatHud = readJson(path.join(RP, "ui", "fcx_combat_hud.json"));
+
+const titleMods = hudScreen?.["hud_title_text/title_frame/title"]?.modifications || [];
+const titleGlobalReplace = titleMods.find((m) => m.operation === "replace" && m.value?.binding_name === "#hud_title_text_string");
+if (titleGlobalReplace?.value?.binding_type !== "global" || titleGlobalReplace?.value?.binding_condition !== "always") {
+  errors.push("hud_screen.json debe actualizar #hud_title_text_string en title con binding_type='global' y binding_condition='always'");
+}
+const titleFilterInsert = titleMods.find((m) => m.operation === "insert_back");
+if (titleFilterInsert?.value?.[0]?.source_property_name !== "((#text - '§f§c§') = #text)") {
+  errors.push("hud_screen.json falta filtro ((#text - '§f§c§') = #text) en hud_title_text/title_frame/title");
+}
+const bgVisBinding = hudScreen?.["hud_title_text/title_frame/title_background"]?.bindings?.find(
+  (b) => b.target_property_name === "#visible"
+);
+if (
+  !bgVisBinding ||
+  bgVisBinding.source_control_name !== "title" ||
+  bgVisBinding.resolve_sibling_scope !== true ||
+  !String(bgVisBinding.source_property_name || "").includes("'§f§c§'") ||
+  !String(bgVisBinding.source_property_name || "").includes("#text = ''")
+) {
+  errors.push("hud_screen.json debe ocultar hud_title_text/title_frame/title_background contra §f§c§ y cadena vacía");
+}
+if (!hudScreen?.root_panel?.modifications?.some((m) => JSON.stringify(m).includes("@fcx_combat.java_combat_hud_host"))) {
+  errors.push("hud_screen.json debe insertar fcx_combat_hud_host@fcx_combat.java_combat_hud_host en root_panel");
+}
+
+const bridgeGlobal = combatHud?.fcx_combat_title_bridge?.bindings?.find((b) => b.binding_name === "#hud_title_text_string");
+if (
+  bridgeGlobal?.binding_name_override !== "#text" ||
+  bridgeGlobal?.binding_type !== "global" ||
+  bridgeGlobal?.binding_condition !== "always"
+) {
+  errors.push("fcx_combat_title_bridge debe enlazar #hud_title_text_string -> #text con global + always");
+}
+
+function checkCombatBindings(node, name = "<root>") {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) checkCombatBindings(item, name);
+    return;
+  }
+  if (Array.isArray(node.bindings)) {
+    for (const b of node.bindings) {
+      if (b?.binding_type === "view" && String(b?.source_property_name || "").includes("#text")) {
+        if (b.source_control_name !== "fcx_crosshair_title_bridge" && b.source_control_name !== "fcx_hotbar_title_bridge") {
+          errors.push(`Control ${name} lee #text sin source_control_name puente válido`);
+        }
+        if (b.resolve_sibling_scope !== true) {
+          errors.push(`Control ${name} debe usar resolve_sibling_scope: true para su puente local`);
+        }
+      }
+      if (String(b?.source_property_name || "").includes("#hud_title_text_string")) {
+        errors.push(`Control ${name} usa #hud_title_text_string directo en vista en lugar del puente #text`);
+      }
+    }
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k !== "bindings" && v && typeof v === "object") checkCombatBindings(v, k);
+  }
+}
+checkCombatBindings(combatHud);
+
+const hudStr = JSON.stringify(combatHud);
+for (const requiredToken of ["§f§c§1§a", "§f§c§1§b", "§a§r", "§c§r", "§d§r"]) {
   if (!hudStr.includes(requiredToken)) {
-    errors.push(`ui/hud_screen.json no contiene token requerido: ${requiredToken}`);
+    errors.push(`ui/fcx_combat_hud.json no contiene token requerido: ${requiredToken}`);
   }
 }
 for (let step = 0; step < 16; step++) {
   const hex = step.toString(16);
-  if (!hudStr.includes(`§f§c§1§a§${hex}§`)) errors.push(`hud_screen.json falta paso crosshair ${hex}`);
-  if (!hudStr.includes(`§f§c§1§b§${hex}§`)) errors.push(`hud_screen.json falta paso hotbar ${hex}`);
+  if (!hudStr.includes(`§f§c§1§a§${hex}§`)) errors.push(`fcx_combat_hud.json falta paso crosshair ${hex}`);
+  if (!hudStr.includes(`§f§c§1§b§${hex}§`)) errors.push(`fcx_combat_hud.json falta paso hotbar ${hex}`);
 }
 const texRefs = [...hudStr.matchAll(/"(textures\/ui\/fcx_combat\/[a-z0-9_]+)"/g)].map((m) => m[1]);
 const uniqueTexRefs = [...new Set(texRefs)];
 if (uniqueTexRefs.length !== 39) {
-  errors.push(`Esperadas 39 referencias únicas en ui/hud_screen.json, encontradas: ${uniqueTexRefs.length}`);
+  errors.push(`Esperadas 39 referencias únicas en ui/fcx_combat_hud.json, encontradas: ${uniqueTexRefs.length}`);
 }
 for (const relTex of uniqueTexRefs) {
   const pngPath = path.join(RP, `${relTex}.png`);

@@ -248,3 +248,13 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 - **Sincronía 1:1 de `world_config/`:** `world_config/world_behavior_packs.json` actualiza las versiones de los 9 packs del hotfix `v1.20.1` (`core_commands_addon` `1.0.2`, `currency_addon` `1.0.1`, `shop_addon` `1.0.1`, `quests_addon` `1.0.1`, `auction_house_addon` `1.0.1`, `clans_addon` `1.0.2`, `protection_addon` `1.1.2`, `fcx_limited_admin` `1.0.1`, `server_boosters_addon` `1.0.1`) para coincidir exactamente con cada `manifest.json` (`34` BP + `6` RP).
 - **Guardia automática anti-regresión:** `bridge/test-bridge.js` (Prueba 9) y `tools/sync-shared.js --check` ahora verifican automáticamente que todas las carpetas de `behavior_packs/` estén en `KNOWN_ADDONS` y que `world_behavior_packs.json` / `world_resource_packs.json` coincidan en UUID y versión con todos los manifiestos.
 - **Catálogo web `v1.22.1`:** actualizado `manifest_addons.json` (`release_version: "1.22.1"`) y regenerado `web-catalog/catalog.json` preservando los `34` resúmenes manuales sin fichas pendientes.
+
+## v1.22.2 — 2026-12-15
+
+### Corregido
+
+- **Layout JSON UI de Barra XP RGB (`rgb_xp_bar_rp` `v1.0.1`):** elimina `unsolvable layout rule set` en Bedrock `1.26.70` retirando las modificaciones sobre `empty_progress_bar` / `full_progress_bar` (`100%c`) y moviendo el overlay al namespace aislado `fcx_xp` (`ui/_ui_defs.json`, `ui/fcx_xp_hud.json`) con ancho fijo `[182, 5]` en Classic y `["100%", "100%"]` acoplado a `#exp_bar_size_x` en Pocket.
+- **Ocultamiento completo de caja de título:** tanto `rgb_xp_bar_rp` (`v1.0.1`) como `java_combat_rp` (`v1.0.2`) reemplazan `#hud_title_text_string` en `title` con `binding_condition: "always"` y añaden filtro `#visible` sobre `hud_title_text/title_frame/title_background` (`not (#text = '') and ((#text - '§f§c§') = #text)`) para eliminar el rectángulo gris flotante sobre la mira.
+- **Visibilidad de indicadores HUD en Bedrock 1.26.70 (`java_combat_rp` `v1.0.2` y `rgb_xp_bar_rp` `v1.0.1`):** separa `ui/fcx_combat_hud.json` en `ui/_ui_defs.json` e introduce controles puente `label` siempre activos (`fcx_crosshair_title_bridge`, `fcx_hotbar_title_bridge`, `fcx_xp_title_bridge`, `fcx_xp_level_bridge`) enlazados con `resolve_sibling_scope: true` para que `#hud_title_text_string` no quede congelado en `#visible: false`.
+- **Supresión en Creativo / Espectador (`rgb_xp_bar_addon` `v1.0.1`):** `XpBarHud.js` suprime la emisión de tokens `§f§c§2...` en modo Creativo o Espectador sin disparar `setTitle` innecesariamente.
+- **Validadores endurecidos:** `tools/validate-rgb-xp-bar-pack.mjs` y `tools/validate-java-combat-pack.mjs` validan ciclos `100%`/`100%c`, filtro en `title_background` y puentes `#hud_title_text_string -> #text`.

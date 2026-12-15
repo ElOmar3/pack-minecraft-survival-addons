@@ -1,0 +1,236 @@
+{
+  "namespace": "fcx_combat",
+
+  "fcx_combat_title_bridge": {
+    "type": "label",
+    "size": [ 0, 0 ],
+    "max_size": [ 0, 0 ],
+    "alpha": 0.0,
+    "color": [ 0, 0, 0, 0 ],
+    "shadow": false,
+    "localize": false,
+    "clips_children": true,
+    "text": "#text",
+    "property_bag": {
+      "#text": ""
+    },
+    "bindings": [
+      {
+        "binding_name": "#hud_title_text_string",
+        "binding_name_override": "#text",
+        "binding_type": "global",
+        "binding_condition": "always"
+      }
+    ]
+  },
+
+  "java_combat_crosshair_step": {
+    "type": "image",
+    "size": [ 18, 5 ],
+    "texture": "$step_texture",
+    "layer": 22,
+    "bindings": [
+      {
+        "binding_type": "view",
+        "source_control_name": "fcx_crosshair_title_bridge",
+        "resolve_sibling_scope": true,
+        "source_property_name": "(not ((#text - $step_token) = #text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "java_combat_crosshair_badge": {
+    "type": "image",
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "offset": "$badge_offset",
+    "size": "$badge_size",
+    "texture": "$badge_texture",
+    "layer": 24,
+    "bindings": [
+      {
+        "binding_type": "view",
+        "source_control_name": "fcx_crosshair_title_bridge",
+        "resolve_sibling_scope": true,
+        "source_property_name": "(not ((#text - '§f§c§1§a') = #text) and not ((#text - $state_token) = #text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "java_combat_crosshair_root": {
+    "type": "panel",
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "offset": [ 0, 12 ],
+    "size": [ 18, 5 ],
+    "layer": 20,
+    "controls": [
+      { "fcx_crosshair_title_bridge@fcx_combat.fcx_combat_title_bridge": {} },
+      {
+        "bg": {
+          "type": "image",
+          "size": [ 18, 5 ],
+          "texture": "textures/ui/fcx_combat/crosshair_bg",
+          "layer": 20,
+          "bindings": [
+            {
+              "binding_type": "view",
+              "source_control_name": "fcx_crosshair_title_bridge",
+              "resolve_sibling_scope": true,
+              "source_property_name": "(not ((#text - '§f§c§1§a') = #text))",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      { "step_0@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§0§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_0" } },
+      { "step_1@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§1§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_1" } },
+      { "step_2@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§2§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_2" } },
+      { "step_3@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§3§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_3" } },
+      { "step_4@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§4§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_4" } },
+      { "step_5@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§5§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_5" } },
+      { "step_6@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§6§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_6" } },
+      { "step_7@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§7§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_7" } },
+      { "step_8@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§8§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_8" } },
+      { "step_9@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§9§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_9" } },
+      { "step_a@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§a§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_10" } },
+      { "step_b@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§b§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_11" } },
+      { "step_c@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§c§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_12" } },
+      { "step_d@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§d§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_13" } },
+      { "step_e@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§e§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_14" } },
+      { "step_f@fcx_combat.java_combat_crosshair_step": { "$step_token": "§f§c§1§a§f§", "$step_texture": "textures/ui/fcx_combat/crosshair_step_15" } },
+      {
+        "state_ready@fcx_combat.java_combat_crosshair_badge": {
+          "$state_token": "§a§r",
+          "$badge_offset": [ 0, 9 ],
+          "$badge_size": [ 11, 11 ],
+          "$badge_texture": "textures/ui/fcx_combat/crosshair_ready_icon"
+        }
+      },
+      {
+        "state_crit@fcx_combat.java_combat_crosshair_badge": {
+          "$state_token": "§c§r",
+          "$badge_offset": [ 0, 9 ],
+          "$badge_size": [ 11, 11 ],
+          "$badge_texture": "textures/ui/fcx_combat/crosshair_crit_icon"
+        }
+      },
+      {
+        "state_shield_broken@fcx_combat.java_combat_crosshair_badge": {
+          "$state_token": "§d§r",
+          "$badge_offset": [ 0, 10 ],
+          "$badge_size": [ 13, 13 ],
+          "$badge_texture": "textures/ui/fcx_combat/crosshair_shield_broken_icon"
+        }
+      }
+    ]
+  },
+
+  "java_combat_hotbar_step": {
+    "type": "image",
+    "size": [ 18, 18 ],
+    "texture": "$step_texture",
+    "layer": 22,
+    "bindings": [
+      {
+        "binding_type": "view",
+        "source_control_name": "fcx_hotbar_title_bridge",
+        "resolve_sibling_scope": true,
+        "source_property_name": "(not ((#text - $step_token) = #text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "java_combat_hotbar_badge": {
+    "type": "image",
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "offset": "$badge_offset",
+    "size": "$badge_size",
+    "texture": "$badge_texture",
+    "layer": 24,
+    "bindings": [
+      {
+        "binding_type": "view",
+        "source_control_name": "fcx_hotbar_title_bridge",
+        "resolve_sibling_scope": true,
+        "source_property_name": "(not ((#text - '§f§c§1§b') = #text) and not ((#text - $state_token) = #text))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "java_combat_hotbar_root": {
+    "type": "panel",
+    "anchor_from": "bottom_middle",
+    "anchor_to": "bottom_middle",
+    "offset": [ 104, -3 ],
+    "size": [ 18, 18 ],
+    "layer": 20,
+    "controls": [
+      { "fcx_hotbar_title_bridge@fcx_combat.fcx_combat_title_bridge": {} },
+      {
+        "bg": {
+          "type": "image",
+          "size": [ 18, 18 ],
+          "texture": "textures/ui/fcx_combat/hotbar_bg",
+          "layer": 20,
+          "bindings": [
+            {
+              "binding_type": "view",
+              "source_control_name": "fcx_hotbar_title_bridge",
+              "resolve_sibling_scope": true,
+              "source_property_name": "(not ((#text - '§f§c§1§b') = #text))",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      { "step_0@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§0§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_0" } },
+      { "step_1@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§1§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_1" } },
+      { "step_2@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§2§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_2" } },
+      { "step_3@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§3§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_3" } },
+      { "step_4@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§4§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_4" } },
+      { "step_5@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§5§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_5" } },
+      { "step_6@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§6§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_6" } },
+      { "step_7@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§7§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_7" } },
+      { "step_8@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§8§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_8" } },
+      { "step_9@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§9§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_9" } },
+      { "step_a@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§a§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_10" } },
+      { "step_b@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§b§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_11" } },
+      { "step_c@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§c§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_12" } },
+      { "step_d@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§d§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_13" } },
+      { "step_e@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§e§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_14" } },
+      { "step_f@fcx_combat.java_combat_hotbar_step": { "$step_token": "§f§c§1§b§f§", "$step_texture": "textures/ui/fcx_combat/hotbar_step_15" } },
+      {
+        "state_crit@fcx_combat.java_combat_hotbar_badge": {
+          "$state_token": "§c§r",
+          "$badge_offset": [ 0, 0 ],
+          "$badge_size": [ 18, 18 ],
+          "$badge_texture": "textures/ui/fcx_combat/hotbar_crit_icon"
+        }
+      },
+      {
+        "state_shield_broken@fcx_combat.java_combat_hotbar_badge": {
+          "$state_token": "§d§r",
+          "$badge_offset": [ 0, 0 ],
+          "$badge_size": [ 18, 18 ],
+          "$badge_texture": "textures/ui/fcx_combat/hotbar_shield_broken_icon"
+        }
+      }
+    ]
+  },
+
+  "java_combat_hud_host": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "layer": 20,
+    "controls": [
+      { "java_combat_crosshair_root@fcx_combat.java_combat_crosshair_root": {} },
+      { "java_combat_hotbar_root@fcx_combat.java_combat_hotbar_root": {} }
+    ]
+  }
+}
