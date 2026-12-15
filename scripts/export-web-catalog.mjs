@@ -36,6 +36,10 @@ const MANIFEST_ADDONS_PATH = path.join(ROOT, "manifest_addons.json");
 const SCHEMA_VERSION = "1.0.0";
 const PROJECT_NAME = "FCX Bedrock Addons";
 const REPO_URL = "https://github.com/ElOmar3/pack-minecraft-survival-addons";
+const GLOBAL_DOCS = {
+  installation: "web-catalog/installation.md",
+  changelog: "web-catalog/changelog.md",
+};
 const LICENSE_INFO = {
   spdx: "LicenseRef-FCX-ARR",
   name: "All Rights Reserved (Source-Available)",
@@ -940,6 +944,7 @@ function main() {
       resourcePacks: resourcePacks.length,
     },
     categories: [...CATEGORIES],
+    docs: { ...GLOBAL_DOCS },
     addons: merged.addons,
   };
 

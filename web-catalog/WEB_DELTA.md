@@ -12,7 +12,7 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 ```
 
 ## 1.20.0 — 2026-12-15
-- **Entró:** catálogo inicial `web-catalog/catalog.json` (31 BP + 3 RP), plantilla `addons/_TEMPLATE.md` y flujo `WEB_DELTA.md`.
-- **Cambió:** — (primera generación de la Fuente Única de Verdad).
+- **Entró:** catálogo `web-catalog/catalog.json` (31 BP + 3 RP + rutas `docs.installation` y `docs.changelog`), 31 fichas en `web-catalog/addons/`, guía global `web-catalog/installation.md` e historial `web-catalog/changelog.md`.
+- **Cambió:** 31 `summary` manuales actualizados y 31/31 `detailDoc` sincronizados como línea base para futuras actualizaciones (sin pendientes).
 - **Eliminó:** —
-- **Acción web:** consumir `catalog.json`; pendiente redactar los `detailDoc` de cada addon en Fase 2.
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs`; publicar `web-catalog/catalog.json`, `addons/`, `installation.md` y `changelog.md` para `/instalacion` y `/changelog`.

@@ -10,7 +10,7 @@
   },
   "packVersion": "1.20.0",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-15T07:11:07.829Z",
+  "generatedAt": "2026-12-15T19:11:08.254Z",
   "stats": {
     "totalAddons": 31,
     "behaviorPacks": 31,
@@ -25,6 +25,10 @@
     "Utilidades",
     "Mundo"
   ],
+  "docs": {
+    "installation": "web-catalog/installation.md",
+    "changelog": "web-catalog/changelog.md"
+  },
   "addons": [
     {
       "slug": "core-commands",
@@ -36,7 +40,7 @@
       ],
       "category": "Utilidades",
       "status": "estable",
-      "summary": "Comandos base del servidor para validar chat y scripting.",
+      "summary": "Core Commands v1.0.1: hub /s:menu con buscador de 63 comandos, /s:ping, /s:ayuda y /s:cmd, acceso a Navidad vía navidad:open_menu, panel OP con atajos a otros addons y reintento automático de formularios UI.",
       "uuids": {
         "bp": "1cb55f74-69ff-4b7f-9b2a-5c9fa0a45e61",
         "rp": null
@@ -60,7 +64,7 @@
       ],
       "category": "Economía",
       "status": "estable",
-      "summary": "Sistema de Moneda Virtual integrado con Scoreboards",
+      "summary": "Virtual Currency v1.0.0: moneda money en scoreboard con banca (ahorros, préstamos, plazos fijos, bolsa, cheques, CBU, facturas y contratos), impuestos configurables, ranking de riqueza, SQLite V3 y API currency:*.",
       "uuids": {
         "bp": "c11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e2",
         "rp": null
@@ -86,7 +90,7 @@
       ],
       "category": "Mundo",
       "status": "estable",
-      "summary": "Sistema de Teletransporte por Warps Visuales",
+      "summary": "Warps v1.0.0: menú /s:warps con 8 alias y guía, nombres de hasta 15 caracteres en cualquier dimensión, alta y baja solo para operadores con /s:setwarp y /s:delwarp, teletransporte con fundido y SQLite V3.",
       "uuids": {
         "bp": "d11a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -108,7 +112,7 @@
       ],
       "category": "Economía",
       "status": "estable",
-      "summary": "Tienda interactiva con Interfaz Gráfica (UI)",
+      "summary": "Shop UI v1.0.0: 29 categorías y ~1,517 entradas de compra, 28 libros encantados, búsqueda con alias, IVA 5% con tarjeta de débito, venta con cupo de $20,000/hora, arancel 5% y demanda dinámica.",
       "uuids": {
         "bp": "d86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e2f",
         "rp": null
@@ -132,7 +136,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema de Títulos y Rangos Cosméticos",
+      "summary": "Ranks & Titles v1.0.0: 5 rangos de supervivencia (Recluta a Leyenda) por horas y dinero, 6 títulos cosméticos, etiquetas especiales y Tebex, formato de chat con clanes/roles y persistencia SQLite V3.",
       "uuids": {
         "bp": "b31a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -157,7 +161,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema de Misiones Secundarias con recompensas monetarias",
+      "summary": "Side Quests v1.0.0: 151 misiones secundarias acumulativas en 6 categorías con pagos únicos de hasta $30,000, control diario de emisión de $50,000 y meta comunitaria de 30 misiones que activa un potenciador de 30 min.",
       "uuids": {
         "bp": "b22e64f8-0b3c-4f8f-95f0-2f4f1f67b5f0",
         "rp": null
@@ -182,7 +186,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema de Kits Diarios y Recompensas por Tiempo de Juego",
+      "summary": "Rewards & Kits v1.0.1: kit diario cada 24 h con racha de 30 días y bonos en días 7, 14, 21 y 30, kit inicial único de $1,500 con equipo, $250 por cada 30 min jugados, emisión diaria de $50,000 y SQLite V3.",
       "uuids": {
         "bp": "c41a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -206,7 +210,7 @@
       ],
       "category": "Utilidades",
       "status": "estable",
-      "summary": "Sigue a jugadores de forma automatica y aleatoria cada cierto tiempo",
+      "summary": "Camera Follower v1.0.0: /s:camara y /s:spectate (Admin/OP) activan modo espectador con salto aleatorio cada 15 s y fundido; al desactivar restaura modo de juego y posición originales.",
       "uuids": {
         "bp": "a86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e80",
         "rp": null
@@ -228,7 +232,7 @@
       ],
       "category": "Economía",
       "status": "estable",
-      "summary": "Juegos de azar (Tragamonedas y Ruleta) para el servidor",
+      "summary": "Casino v1.0.0: 4 juegos (Tragamonedas, Ruleta 0–14, Cara o Cruz y Blackjack 21), apuesta máxima 5% del saldo (tope $25,000), límite diario $100,000, emisión $50,000/día y pagos x2–x14 con SQLite V3.",
       "uuids": {
         "bp": "841a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -252,7 +256,7 @@
       ],
       "category": "Economía",
       "status": "estable",
-      "summary": "Sistema de Subastas y Mercado entre jugadores",
+      "summary": "Auction House v1.0.0: mercado de precio fijo por pila en mano con comisión 2% de publicación, 5% de venta, 24 h de duración, reclamación de vencidos, ganancias offline y validaciones anti-dupe en SQLite V3.",
       "uuids": {
         "bp": "a51a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -276,7 +280,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema de Cajas de Botín y Llaves",
+      "summary": "Crates v1.0.0: cajas registrables con llaves Imperial y Navideña de ID único anti-dupe, premios ponderados (12 imperiales y 9 navideños), apertura animada de 8 pulsos y limpieza de canjes a 90 días en SQLite V3.",
       "uuids": {
         "bp": "5d324a61-15d6-4fb8-b075-4dcd440bec0e",
         "rp": null
@@ -300,7 +304,7 @@
       ],
       "category": "Combate",
       "status": "estable",
-      "summary": "Evento de horda de monstruos en el Spawn con recompensas",
+      "summary": "Mob Horde Event v1.0.0: horda de 3 oleadas, Apocalipsis Zombie de 5 oleadas con escala +12% por jugador y $100/baja, y expediciones cooperativas contra 5 jefes con afijos, salón de fama y SQLite V3.",
       "uuids": {
         "bp": "a11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e3",
         "rp": null
@@ -325,7 +329,7 @@
       ],
       "category": "Utilidades",
       "status": "estable",
-      "summary": "Limpiador de lag automatizado para objetos tirados en el suelo",
+      "summary": "Lag Cleaner v1.0.0: limpia ítems cada 20 min (avisos a 60 s y 10 s), limita a 40 hostiles y 100 ítems por celda de 32×32 cada 60 s, protege shulkers, ítems valiosos y loot de muerte, con /s:limpiar manual.",
       "uuids": {
         "bp": "f86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e31",
         "rp": null
@@ -347,7 +351,7 @@
       ],
       "category": "Mundo",
       "status": "estable",
-      "summary": "Evento temporal de Fiebre de Minería y recompensas monetarias por minar",
+      "summary": "Mining Fever v1.1.0: Fiebre de Minería cada 2 h al 20% (15 min, x2 en hierro y oro), pagos por 19 menas y 29 mobs con tope de $5,000/h y emisión de $50,000/día, anti-exploit de menas colocadas y x2 en Luna de Sangre.",
       "uuids": {
         "bp": "b11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e4",
         "rp": null
@@ -372,7 +376,7 @@
       ],
       "category": "Economía",
       "status": "estable",
-      "summary": "Intercambio seguro de objetos y dinero entre jugadores",
+      "summary": "Trade UI v1.0.0: intercambio seguro de ítems y dinero (hasta $1,000,000 por oferta) con invitación de 60 s, oferta combinada, doble confirmación, cuenta atrás de 3 s y rollback ante fallos.",
       "uuids": {
         "bp": "e86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e30",
         "rp": null
@@ -396,7 +400,7 @@
       ],
       "category": "Supervivencia",
       "status": "estable",
-      "summary": "Comandos !home, !sethome, !spawn y !setspawn para teletransporte",
+      "summary": "Home and Spawn v1.0.1: casa principal y hasta 4 extra desbloqueables, spawn configurable, TPA con warmup de 3 s, tumbas de 10 min, guías/reglas, brújula de menú y moderación por relay con SQLite V3.",
       "uuids": {
         "bp": "a86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e1e",
         "rp": null
@@ -426,7 +430,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema nativo de Clanes y prefijos en chat/nametags",
+      "summary": "Clans v1.0.1: clanes gratuitos con líder, banco compartido, chat privado, 5 niveles de mejora (hasta $300,000), 25 misiones cooperativas, fuego amigo bloqueado y acceso Solo Clan en Waystones, con SQLite V3.",
       "uuids": {
         "bp": "c21e64f8-0b3c-4f8f-95f0-2f4f1f67b5e5",
         "rp": null
@@ -450,7 +454,7 @@
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Protección de parcelas, bases y safezones administrativas",
+      "summary": "Zone Protection v1.1.1: claims privados ($2,000+$4/bloque), safezones admin, zonas comunitarias con granjas pagadas y TNT, coliseos PvP con duelos $3,000/$4,800 y snapshots, banderas, GUI y SQLite V3.",
       "uuids": {
         "bp": "e21a4504-27f2-4be4-970a-a441725b303d",
         "rp": null
@@ -475,7 +479,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Sistema de trabajos con NPC y pagos automáticos",
+      "summary": "Jobs v1.0.0: 7 oficios con 46 encargos, 1 empleo activo, pasivas de minero (25% mineral extra), leñador y granjero, entregas con cooldown de 60 s, tope diario de $25,000, emisión de $50,000, cambios y NPC de estación.",
       "uuids": {
         "bp": "9f26bb1c-b540-4701-bdb8-d0f0e8f18d81",
         "rp": null
@@ -499,7 +503,7 @@
       ],
       "category": "Combate",
       "status": "estable",
-      "summary": "Evento de Luna de Sangre con mobs más fuertes y recompensas",
+      "summary": "Blood Moon v1.0.1: Luna de Sangre al 15% al atardecer con mobs mejorados, bloqueo de camas, loot extra y x2 de caza; añade Súper Tormenta, Fiebre de la Cosecha, Infestación, Tesoro Perdido y Mercader Legendario.",
       "uuids": {
         "bp": "f2c41c7e-b6a8-4e1b-94fa-6a84d4369e57",
         "rp": null
@@ -523,7 +527,7 @@
       ],
       "category": "Supervivencia",
       "status": "estable",
-      "summary": "Bienvenida para nuevos jugadores y Teletransporte Aleatorio (RTP)",
+      "summary": "New Player Experience v1.0.2: 30 min de inmunidad PvP al primer ingreso, tutorial de bienvenida en 5 pasos, /s:pvp para consultar o renunciar y /s:rtp con cooldown de 10 min y búsqueda segura, con SQLite V3.",
       "uuids": {
         "bp": "2f34567e-a89b-11ec-b909-0242ac120002",
         "rp": null
@@ -545,7 +549,7 @@
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Anticheat V2 modular, event-driven y ultra-ligero con ventanas de gracia y panel admin.",
+      "summary": "Anticheat V2 v1.1.0: 6 módulos con VL (combate, movimiento, bloques, inventario, X-Ray y anti-flood), modos MONITOR/BALANCEADO/ESTRICTO, panel /s:anticheat, gracia cross-addon y combate-log con ban de 10 min.",
       "uuids": {
         "bp": "b78e1215-fb8b-4a57-b248-cb580ee4f1ab",
         "rp": null
@@ -571,7 +575,7 @@
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Deshabilita bundles vulnerables y contiene su uso con pistones e inventarios.",
+      "summary": "Anti-Dupe v1.2.1: bloquea el uso de bundles, los desbloquea en inventarios y los retira de contenedores y entidades sueltas; neutraliza de forma fail-closed pistones con contenedores o inspección incierta.",
       "uuids": {
         "bp": "14f2e519-9069-45e3-9844-3d607e4c274b",
         "rp": null
@@ -593,7 +597,7 @@
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Administracion de privilegio minimo, auditada y denegada por defecto.",
+      "summary": "FCX Limited Admin v1.0.0: privilegio mínimo con tokens criptográficos vinculados, 7 roles, 18 capacidades, confirmación revalidada, límites de tasa, anomalías, auditoría SHA-256 encadenada, lockdown y moderación.",
       "uuids": {
         "bp": "2ae00a1d-aec0-445e-b286-248150e1ba31",
         "rp": null
@@ -615,7 +619,7 @@
       ],
       "category": "Seguridad",
       "status": "estable",
-      "summary": "Auditoría acotada de bloques",
+      "summary": "Block Audit v1.0.0: audita rupturas, colocaciones y explosiones (jugador, XUID y dimensión), retiene 1,500 eventos en SQLite V3, caché de 12 por bloque, comandos OP, Vara de Auditoría y exportación blockaudit:export.",
       "uuids": {
         "bp": "6e34f0a1-5c84-4b16-9e51-0e9b2af7319c",
         "rp": null
@@ -637,7 +641,7 @@
       ],
       "category": "Utilidades",
       "status": "estable",
-      "summary": "Sistema de potenciadores globales y mejoras personales permanentes",
+      "summary": "Server Boosters v1.0.0: 7 potenciadores globales de 24 h ($25,000–$75,000), 5 mejoras personales, preferencias por jugador, Fiebre de Trabajo con tope de $10,000, bloqueo/forzado admin y SQLite V3.",
       "uuids": {
         "bp": "7e85984b-78c3-460c-81b0-abcd543543a7",
         "rp": null
@@ -663,7 +667,7 @@
       ],
       "category": "Mundo",
       "status": "estable",
-      "summary": "Evento Navideño FCX: Puesto 3D de Don Cohete (combos y pago dual), 15 bloques 3D, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito), 5 baterías 3D (100-1,000 tiros · 24 diseños · 24+ paletas), Piñata, 5 juguetes y 3 jefes 2.0.",
+      "summary": "Evento Navideño FCX v1.11.0: economía aislada candy_canes con Adviento de 24 días, Tienda de Bastones, Buzón/Amigo Secreto, Airdrops cada 50 min, 3 jefes de 3 fases (750/680/850 HP), 15 bloques 3D, 5 juguetes, Piñata de Posada, Gran Feria 9B, 5 baterías 3D de 100–1,000 tiros y Puesto 3D Don Cohete con pago dual; 43 ítems y RP con 62 mobs decorados.",
       "uuids": {
         "bp": "b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7",
         "rp": "d4e4083d-a51a-4e31-944d-287d76d882c7"
@@ -690,7 +694,7 @@
       ],
       "category": "Combate",
       "status": "estable",
-      "summary": "Pirotecnia Clandestina v1.5.0: Rebalanceo Letal Modo Terror (4 Tiers + Candado Tótem) y Arena PvP Auto-Regenerable (/s:arena) para los 50 explosivos.",
+      "summary": "Pirotecnia Clandestina v1.5.0: 50 explosivos con receta, física por tick y 44 variantes 3D; Modo Terror de 4 tiers (penetración 30–75%, desgaste de armadura, Candado Tótem) con multiplicador admin 1.0x/1.5x/2.0x, Arena PvP auto-regenerable (/s:arena, 3 min, premios $1,500/$300) y neutralización en Spawn/claims/clanes.",
       "uuids": {
         "bp": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
         "rp": "b938f693-0823-4619-b21d-ff68f4fd0313"
@@ -720,7 +724,7 @@
       ],
       "category": "Supervivencia",
       "status": "estable",
-      "summary": "Survival+ Paso 1 v1.0.0: Tala Inteligente con replanteo, Minería en Veta, Cosecha Rápida, Mochilas Tácticas (4 niveles en SQLite V3) y Silbato de Mascotas.",
+      "summary": "Survival+ QoL v1.0.0: Tala Inteligente (hasta 48 troncos, lotes de 8/tick) y Minería en Veta (hasta 28 menas, lotes de 6/tick) con protección de Spawn/claims y gracia Anticheat, Cosecha Rápida, mochilas tácticas de 9–36 ranuras y Silbato de Mascotas (5 guardadas/caídas, revivir $1,500) en SQLite V3.",
       "uuids": {
         "bp": "4fe8728e-6fb3-40ab-a1f7-eae837af06f7",
         "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
@@ -748,7 +752,7 @@
       ],
       "category": "Mundo",
       "status": "estable",
-      "summary": "Survival+ v1.1.0: Tiendas Físicas 3D offline 24/7, Red de Obeliscos / Waystones 3D y Estación de Cocina Gourmet 3D con 12 platillos y buffs útiles en SQLite V3.",
+      "summary": "Survival+ Mundo v1.1.0: Tiendas Físicas 3D (6 por jugador, precio $1–$10,000,000 por lote, stock 1,728 y pagos offline 24/7), Waystones 3D (4 por jugador, acceso privado/clan/público con peaje $0–$500, cooldown 10 s) y Cocina Gourmet 3D (4 estaciones, 12 platillos con buffs, porciones 1/4/8) en SQLite V3.",
       "uuids": {
         "bp": "cdaec7d3-d4ef-48ba-823f-6413a747df8b",
         "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
@@ -778,7 +782,7 @@
       ],
       "category": "RPG",
       "status": "estable",
-      "summary": "Survival+ Paso 3 v1.0.0: Mesa Arcana & Desencantador 3D, 10 Encantamientos Custom (incluyendo Blindaje Anti-Pólvora para pyro_combat_addon) y Árbol de 6 Habilidades Pasivas RPG en SQLite V3.",
+      "summary": "Survival+ RPG v1.0.0: Mesa Arcana 3D (3 por jugador) con 10 encantamientos custom en lore (tope 3 por ítem, costos de XP/dinero/esencia), extracción por $350 y árbol de 6 habilidades hasta nivel 25 con Top 10 en SQLite V3; expone Blindaje Anti-Pólvora (0–45%) y ahorro de pólvora (0–25%) a pyro_combat_addon.",
       "uuids": {
         "bp": "8ddedbd2-3760-43ca-8ddd-93218d76f16b",
         "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
