@@ -614,7 +614,7 @@ const CATEGORIES = [
       { name: "Zanahoria", id: "minecraft:carrot", buyPrice: 2, sellPrice: 1 },
       { name: "Patata", id: "minecraft:potato", buyPrice: 2, sellPrice: 1 },
       { name: "Patata Cocinada", id: "minecraft:baked_potato", buyPrice: 4, sellPrice: 1 },
-      { name: "Sandía (Rodaja)", id: "minecraft:melon_slice", buyPrice: 1, sellPrice: 1 },
+      { name: "Sandía (Rodaja)", id: "minecraft:melon_slice", buyPrice: 3, sellPrice: 1 },
       { name: "Bloque de Sandía", id: "minecraft:melon_block", buyPrice: 10, sellPrice: 2 },
       { name: "Calabaza", id: "minecraft:pumpkin", buyPrice: 10, sellPrice: 2 },
       { name: "Chuleta de Cerdo Cocinada", id: "minecraft:cooked_porkchop", buyPrice: 5, sellPrice: 2 },
@@ -743,8 +743,8 @@ const CATEGORIES = [
     name: "Materiales de Construcción",
     items: [
       { name: "Piedra", id: "minecraft:stone", buyPrice: 2, sellPrice: 1 },
-      { name: "Adoquín (Cobblestone)", id: "minecraft:cobblestone", buyPrice: 1, sellPrice: 1 },
-      { name: "Tierra", id: "minecraft:dirt", buyPrice: 1, sellPrice: 1 },
+      { name: "Adoquín (Cobblestone)", id: "minecraft:cobblestone", buyPrice: 3, sellPrice: 1 },
+      { name: "Tierra", id: "minecraft:dirt", buyPrice: 3, sellPrice: 1 },
       { name: "Arena", id: "minecraft:sand", buyPrice: 2, sellPrice: 1 },
       { name: "Grava", id: "minecraft:gravel", buyPrice: 2, sellPrice: 1 },
       { name: "Cristal (Vidrio)", id: "minecraft:glass", buyPrice: 5, sellPrice: 1 },
@@ -832,7 +832,7 @@ const CATEGORIES = [
       { name: "Hojas de Roble Oscuro", id: "minecraft:dark_oak_leaves", buyPrice: 3, sellPrice: 1 },
       { name: "Hojas de Manglar", id: "minecraft:mangrove_leaves", buyPrice: 4, sellPrice: 1 },
       { name: "Hojas de Cerezo", id: "minecraft:cherry_leaves", buyPrice: 4, sellPrice: 1 },
-      { name: "Losa de Adoquín", id: "minecraft:cobblestone_slab", buyPrice: 1, sellPrice: 1 },
+      { name: "Losa de Adoquín", id: "minecraft:cobblestone_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Lana Blanca", id: "minecraft:white_wool", buyPrice: 5, sellPrice: 1 },
       { name: "Lana Naranja", id: "minecraft:orange_wool", buyPrice: 5, sellPrice: 1 },
       { name: "Lana Magenta", id: "minecraft:magenta_wool", buyPrice: 5, sellPrice: 1 },
@@ -862,7 +862,7 @@ const CATEGORIES = [
       { name: "Ladrillos del Fin", id: "minecraft:end_stone_bricks", buyPrice: 15, sellPrice: 3 },
       { name: "Escalera de Adoquín", id: "minecraft:cobblestone_stairs", buyPrice: 2, sellPrice: 1 },
       { name: "Escalera de Ladrillos de Piedra", id: "minecraft:stone_brick_stairs", buyPrice: 7, sellPrice: 1 },
-      { name: "Losa de Ladrillos de Piedra", id: "minecraft:stone_brick_slab", buyPrice: 3, sellPrice: 1 },
+      { name: "Losa de Ladrillos de Piedra", id: "minecraft:stone_brick_slab", buyPrice: 3, sellPrice: 0 },
       { name: "Escalera de Ladrillos de Pizarra Profunda", id: "minecraft:deepslate_brick_stairs", buyPrice: 9, sellPrice: 1 },
       { name: "Losa de Ladrillos de Pizarra Profunda", id: "minecraft:deepslate_brick_slab", buyPrice: 4, sellPrice: 1 },
       { name: "Escalera de Cuarzo", id: "minecraft:quartz_stairs", buyPrice: 40, sellPrice: 10 },
@@ -972,23 +972,23 @@ const CATEGORIES = [
       { name: "Tablas Carmesíes", id: "minecraft:crimson_planks", buyPrice: 6, sellPrice: 1 },
       { name: "Bloque de Bambú", id: "minecraft:bamboo_block", buyPrice: 12, sellPrice: 2 },
       { name: "Escalera de Roble", id: "minecraft:oak_stairs", buyPrice: 5, sellPrice: 1 },
-      { name: "Losa de Roble", id: "minecraft:oak_slab", buyPrice: 2, sellPrice: 1 },
+      { name: "Losa de Roble", id: "minecraft:oak_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Escalera de Abeto", id: "minecraft:spruce_stairs", buyPrice: 5, sellPrice: 1 },
-      { name: "Losa de Abeto", id: "minecraft:spruce_slab", buyPrice: 2, sellPrice: 1 },
+      { name: "Losa de Abeto", id: "minecraft:spruce_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Escalera de Abedul", id: "minecraft:birch_stairs", buyPrice: 5, sellPrice: 1 },
-      { name: "Losa de Abedul", id: "minecraft:birch_slab", buyPrice: 2, sellPrice: 1 },
+      { name: "Losa de Abedul", id: "minecraft:birch_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Escalera de Roble Oscuro", id: "minecraft:dark_oak_stairs", buyPrice: 6, sellPrice: 1 },
-      { name: "Losa de Roble Oscuro", id: "minecraft:dark_oak_slab", buyPrice: 3, sellPrice: 1 },
+      { name: "Losa de Roble Oscuro", id: "minecraft:dark_oak_slab", buyPrice: 3, sellPrice: 0 },
       { name: "Escalera de Cerezo", id: "minecraft:cherry_stairs", buyPrice: 6, sellPrice: 1 },
-      { name: "Losa de Cerezo", id: "minecraft:cherry_slab", buyPrice: 3, sellPrice: 1 },
+      { name: "Losa de Cerezo", id: "minecraft:cherry_slab", buyPrice: 3, sellPrice: 0 },
       { name: "Escalera de Jungla", id: "minecraft:jungle_stairs", buyPrice: 5, sellPrice: 1 },
-      { name: "Losa de Jungla", id: "minecraft:jungle_slab", buyPrice: 2, sellPrice: 1 },
+      { name: "Losa de Jungla", id: "minecraft:jungle_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Escalera de Acacia", id: "minecraft:acacia_stairs", buyPrice: 5, sellPrice: 1 },
-      { name: "Losa de Acacia", id: "minecraft:acacia_slab", buyPrice: 2, sellPrice: 1 },
+      { name: "Losa de Acacia", id: "minecraft:acacia_slab", buyPrice: 2, sellPrice: 0 },
       { name: "Escalera de Manglar", id: "minecraft:mangrove_stairs", buyPrice: 6, sellPrice: 1 },
-      { name: "Losa de Manglar", id: "minecraft:mangrove_slab", buyPrice: 3, sellPrice: 1 },
+      { name: "Losa de Manglar", id: "minecraft:mangrove_slab", buyPrice: 3, sellPrice: 0 },
       { name: "Escalera de Bambú", id: "minecraft:bamboo_stairs", buyPrice: 6, sellPrice: 1 },
-      { name: "Losa de Bambú", id: "minecraft:bamboo_slab", buyPrice: 3, sellPrice: 1 },
+      { name: "Losa de Bambú", id: "minecraft:bamboo_slab", buyPrice: 3, sellPrice: 0 },
       { name: "Valla de Roble", id: "minecraft:oak_fence", buyPrice: 4, sellPrice: 1 },
       { name: "Valla de Abedul", id: "minecraft:birch_fence", buyPrice: 4, sellPrice: 1 },
       { name: "Valla de Abeto", id: "minecraft:spruce_fence", buyPrice: 4, sellPrice: 1 },
@@ -1008,11 +1008,11 @@ const CATEGORIES = [
       { name: "Trampilla de Roble Oscuro", id: "minecraft:dark_oak_trapdoor", buyPrice: 7, sellPrice: 1 },
       { name: "Trampilla de Cerezo", id: "minecraft:cherry_trapdoor", buyPrice: 7, sellPrice: 1 },
       { name: "Escalera Carmesí", id: "minecraft:crimson_stairs", buyPrice: 8, sellPrice: 1 },
-      { name: "Losa Carmesí", id: "minecraft:crimson_slab", buyPrice: 4, sellPrice: 1 },
+      { name: "Losa Carmesí", id: "minecraft:crimson_slab", buyPrice: 4, sellPrice: 0 },
       { name: "Puerta Carmesí", id: "minecraft:crimson_door", buyPrice: 10, sellPrice: 1 },
       { name: "Trampilla Carmesí", id: "minecraft:crimson_trapdoor", buyPrice: 10, sellPrice: 1 },
       { name: "Escalera Distorsionada", id: "minecraft:warped_stairs", buyPrice: 8, sellPrice: 1 },
-      { name: "Losa Distorsionada", id: "minecraft:warped_slab", buyPrice: 4, sellPrice: 1 },
+      { name: "Losa Distorsionada", id: "minecraft:warped_slab", buyPrice: 4, sellPrice: 0 },
       { name: "Puerta Distorsionada", id: "minecraft:warped_door", buyPrice: 10, sellPrice: 1 },
       { name: "Trampilla Distorsionada", id: "minecraft:warped_trapdoor", buyPrice: 10, sellPrice: 1 }
     ]
@@ -1024,7 +1024,6 @@ const CATEGORIES = [
       { name: "Cubo de Agua", id: "minecraft:water_bucket", buyPrice: 120, sellPrice: 20 },
       { name: "Cubo de Lava", id: "minecraft:lava_bucket", buyPrice: 180, sellPrice: 30 },
       { name: "Tijeras", id: "minecraft:shears", buyPrice: 50, sellPrice: 10 },
-      { name: "Sílex y Acero", id: "minecraft:flint_and_steel", buyPrice: 45, sellPrice: 8 },
       ...BED_VARIANTS,
       { name: "Antorcha", id: "minecraft:torch", buyPrice: 2, sellPrice: 1 },
       { name: "Linterna", id: "minecraft:lantern", buyPrice: 25, sellPrice: 5 },
@@ -1234,9 +1233,9 @@ const SURVIVAL_CATALOG_EXPANSION = [
     name: "Equipo de Supervivencia",
     price: 45,
     items: [
-      "wooden_sword,wooden_pickaxe,wooden_axe,wooden_shovel,wooden_hoe,stone_sword,stone_pickaxe,stone_axe,stone_shovel,stone_hoe,golden_sword,golden_pickaxe,golden_axe,golden_shovel,golden_hoe,iron_hoe,diamond_hoe,netherite_axe,netherite_shovel,netherite_hoe",
+      "wooden_sword,wooden_pickaxe,wooden_axe,wooden_shovel,wooden_hoe,stone_sword,stone_pickaxe,stone_axe,stone_shovel,stone_hoe,golden_sword,golden_pickaxe,golden_axe,golden_shovel,golden_hoe,iron_hoe",
       "leather_helmet,leather_chestplate,leather_leggings,leather_boots,golden_helmet,golden_chestplate,golden_leggings,golden_boots,turtle_helmet,chainmail_helmet,chainmail_chestplate,chainmail_leggings,chainmail_boots",
-      "mace,brush,carrot_on_a_stick,warped_fungus_on_a_stick,lead,name_tag,saddle,horse_armor_leather,iron_horse_armor,golden_horse_armor,diamond_horse_armor,elytra,totem_of_undying,shield,snowball,egg,fire_charge,shield"
+      "brush,carrot_on_a_stick,warped_fungus_on_a_stick,lead,name_tag,saddle,horse_armor_leather,iron_horse_armor,golden_horse_armor,diamond_horse_armor,shield,snowball,egg,fire_charge"
     ].join(",")
   },
   {
@@ -1310,6 +1309,64 @@ const registeredCatalogIds = new Set();
 for (const category of CATEGORIES) {
   for (const item of category.items ?? []) registeredCatalogIds.add(item.id);
 }
+
+// Sección explícita para que todas las herramientas avanzadas y equipo especial
+// mantengan su precio real antes de la expansión económica general.
+const COMPLETE_TOOL_CATALOG = [
+  ["Madera", "wooden", 18],
+  ["Piedra", "stone", 28],
+  ["Cobre", "copper", 55],
+  ["Hierro", "iron", 70],
+  ["Oro", "golden", 90],
+  ["Diamante", "diamond", 520],
+  ["Netherita", "netherite", 3900]
+];
+const COMPLETE_TOOL_TYPES = [
+  ["Espada", "sword"],
+  ["Pico", "pickaxe"],
+  ["Hacha", "axe"],
+  ["Pala", "shovel"],
+  ["Azada", "hoe"]
+];
+const completeToolItems = [];
+for (const [materialName, materialId, basePrice] of COMPLETE_TOOL_CATALOG) {
+  for (const [toolName, toolId] of COMPLETE_TOOL_TYPES) {
+    const typeId = `minecraft:${materialId}_${toolId}`;
+    if (registeredCatalogIds.has(typeId)) continue;
+    try {
+      new ItemStack(typeId, 1);
+      const multiplier = toolId === "pickaxe" || toolId === "axe" ? 1.35 : toolId === "sword" ? 1.15 : 1;
+      completeToolItems.push({
+        name: `${toolName} de ${materialName}`,
+        id: typeId,
+        buyPrice: Math.ceil(basePrice * multiplier),
+        sellPrice: 0
+      });
+      registeredCatalogIds.add(typeId);
+    } catch (e) {}
+  }
+}
+for (const [name, id, buyPrice] of [
+  ["Arco", "minecraft:bow", 80], ["Ballesta", "minecraft:crossbow", 120],
+  ["Tridente", "minecraft:trident", 21000], ["Maza", "minecraft:mace", 18000],
+  ["Élitros (Elytra)", "minecraft:elytra", 15000], ["Tótem de Inmortalidad", "minecraft:totem_of_undying", 4500],
+  ["Lanza de Cobre", "minecraft:copper_spear", 130], ["Lanza de Hierro", "minecraft:iron_spear", 220],
+  ["Lanza de Oro", "minecraft:golden_spear", 280], ["Lanza de Diamante", "minecraft:diamond_spear", 1300],
+  ["Lanza de Netherita", "minecraft:netherite_spear", 5200], ["Tijeras", "minecraft:shears", 50],
+  ["Sílex y Acero", "minecraft:flint_and_steel", 45], ["Caña de Pescar", "minecraft:fishing_rod", 50],
+  ["Cepillo", "minecraft:brush", 70], ["Catalejo", "minecraft:spyglass", 150],
+  ["Brújula", "minecraft:compass", 120], ["Brújula de Recuperación", "minecraft:recovery_compass", 1800],
+  ["Reloj", "minecraft:clock", 140]
+]) {
+  if (registeredCatalogIds.has(id)) continue;
+  try {
+    new ItemStack(id, 1);
+    completeToolItems.push({ name, id, buyPrice, sellPrice: 0 });
+    registeredCatalogIds.add(id);
+  } catch (e) {}
+}
+if (completeToolItems.length) CATEGORIES.push({ name: "Herramientas completas", items: completeToolItems });
+
 for (const section of SURVIVAL_CATALOG_EXPANSION) {
   const items = [];
   for (const id of section.items.split(",")) {
@@ -1357,58 +1414,6 @@ for (const typeId of SURVIVAL_CATALOG_REMAINDER.split(",")) {
 if (remainingSurvivalItems.length) {
   CATEGORIES.push({ name: "Catálogo Supervivencia", items: remainingSurvivalItems });
 }
-
-// Sección explícita para que todas las herramientas normales estén juntas y
-// no queden ocultas dentro del catálogo general.
-const COMPLETE_TOOL_CATALOG = [
-  ["Madera", "wooden", 18],
-  ["Piedra", "stone", 28],
-  ["Cobre", "copper", 55],
-  ["Hierro", "iron", 70],
-  ["Oro", "golden", 90],
-  ["Diamante", "diamond", 520],
-  ["Netherita", "netherite", 3900]
-];
-const COMPLETE_TOOL_TYPES = [
-  ["Espada", "sword"],
-  ["Pico", "pickaxe"],
-  ["Hacha", "axe"],
-  ["Pala", "shovel"],
-  ["Azada", "hoe"]
-];
-const completeToolItems = [];
-for (const [materialName, materialId, basePrice] of COMPLETE_TOOL_CATALOG) {
-  for (const [toolName, toolId] of COMPLETE_TOOL_TYPES) {
-    const typeId = `minecraft:${materialId}_${toolId}`;
-    try {
-      new ItemStack(typeId, 1);
-      const multiplier = toolId === "pickaxe" || toolId === "axe" ? 1.35 : toolId === "sword" ? 1.15 : 1;
-      completeToolItems.push({
-        name: `${toolName} de ${materialName}`,
-        id: typeId,
-        buyPrice: Math.ceil(basePrice * multiplier),
-        sellPrice: 0
-      });
-    } catch (e) {}
-  }
-}
-for (const [name, id, buyPrice] of [
-  ["Arco", "minecraft:bow", 80], ["Ballesta", "minecraft:crossbow", 120],
-  ["Tridente", "minecraft:trident", 21000], ["Maza", "minecraft:mace", 18000],
-  ["Lanza de Cobre", "minecraft:copper_spear", 130], ["Lanza de Hierro", "minecraft:iron_spear", 220],
-  ["Lanza de Oro", "minecraft:golden_spear", 280], ["Lanza de Diamante", "minecraft:diamond_spear", 1300],
-  ["Lanza de Netherita", "minecraft:netherite_spear", 5200], ["Tijeras", "minecraft:shears", 50],
-  ["Sílex y Acero", "minecraft:flint_and_steel", 45], ["Caña de Pescar", "minecraft:fishing_rod", 50],
-  ["Cepillo", "minecraft:brush", 70], ["Catalejo", "minecraft:spyglass", 150],
-  ["Brújula", "minecraft:compass", 120], ["Brújula de Recuperación", "minecraft:recovery_compass", 1800],
-  ["Reloj", "minecraft:clock", 140]
-]) {
-  try {
-    new ItemStack(id, 1);
-    completeToolItems.push({ name, id, buyPrice, sellPrice: 0 });
-  } catch (e) {}
-}
-if (completeToolItems.length) CATEGORIES.push({ name: "Herramientas completas", items: completeToolItems });
 
 if (CHRISTMAS_EVENT_ENABLED) {
   CATEGORIES.push({
@@ -1580,33 +1585,63 @@ function readBalanceScore(player) {
   }
 }
 
-function logShopTransaction(playerName, type, amount, details) {
+function notifyCurrencyTx(payload) {
+  if (typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:sync_tx", JSON.stringify(payload)); } catch (e) {}
+  }
+}
+
+function notifyCurrencyWealthPing(player) {
+  if (!player?.name) return;
+  if (typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+  }
+}
+
+function getLiveVaultFundsScore() {
   try {
-    let registry = {};
-    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-    registry = globalThis.__sqlite_read_json_v3__(raw, {});
-    
-    if (!registry[playerName]) {
-      registry[playerName] = { savings: 0, loan: 0, lastUpdate: Date.now(), history: [] };
+    const obj = world.scoreboard.getObjective("bank_vault");
+    if (obj) {
+      const val = obj.getScore("bank_vault_funds");
+      if (val !== undefined && val !== null && Number.isFinite(Number(val))) {
+        return Math.max(0, Math.floor(Number(val)));
+      }
     }
-    
-    if (!registry[playerName].history) {
-      registry[playerName].history = [];
-    }
-    
-    registry[playerName].history.unshift({
-      timestamp: Date.now(),
-      type: type,
-      amount: Number(amount),
-      details: details
-    });
-    
-    if (registry[playerName].history.length > 5) {
-      registry[playerName].history = registry[playerName].history.slice(0, 5);
-    }
-    
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
   } catch (e) {}
+  return Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
+}
+
+function notifyCurrencyVaultDelta(delta, logType, actor, details) {
+  const cleanDelta = Math.trunc(Number(delta) || 0);
+  if (cleanDelta === 0) return;
+  try {
+    const nextVault = Math.max(0, Math.min(MAX_SCOREBOARD_BALANCE, getLiveVaultFundsScore() + cleanDelta));
+    try {
+      const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
+      if (obj) obj.setScore("bank_vault_funds", nextVault);
+    } catch (e) {}
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault, { immediate: true });
+  } catch (e) {}
+  if (typeof system?.sendScriptEvent === "function") {
+    try {
+      system.sendScriptEvent("currency:vault_tx", JSON.stringify({
+        delta: cleanDelta,
+        logType: String(logType || "Tienda"),
+        actor: String(actor || "Sistema"),
+        details: String(details || "")
+      }));
+    } catch (e) {}
+  }
+}
+
+function logShopTransaction(playerName, type, amount, details) {
+  notifyCurrencyTx({
+    action: "tx_log",
+    playerName: String(playerName || ""),
+    txType: String(type || "Tienda"),
+    amount: Math.max(0, Math.floor(Number(amount) || 0)),
+    details: String(details || "")
+  });
 }
 
 function writeBalanceScore(player, amount) {
@@ -1644,29 +1679,58 @@ function getBalance(player) {
   return readBalanceScore(player);
 }
 
+function readLiveSavingsForShop(player) {
+  try {
+    const obj = world.scoreboard.getObjective("bank_savings");
+    if (obj) {
+      let score;
+      try { score = obj.getScore(player); } catch (e) { try { score = obj.getScore(player.name); } catch (e2) {} }
+      if (score !== undefined && score !== null && Number.isFinite(Number(score))) {
+        return Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, Math.floor(Number(score))));
+      }
+    }
+  } catch (e) {}
+  return Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_savings_v1") ?? 0))));
+}
+
+function writeLiveSavingsForShop(player, nextSavings) {
+  const clean = Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, Math.floor(Number(nextSavings) || 0)));
+  try {
+    const obj = world.scoreboard.getObjective("bank_savings") || world.scoreboard.addObjective("bank_savings", "Bank Savings");
+    if (obj) {
+      try { obj.setScore(player, Math.min(MAX_SCOREBOARD_BALANCE, clean)); } catch (e) { obj.setScore(player.name, Math.min(MAX_SCOREBOARD_BALANCE, clean)); }
+    }
+  } catch (e) {}
+  try {
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_savings_v1", clean, { immediate: true });
+  } catch (e) {}
+}
+
 function changeBalance(player, delta) {
-  const normalizedDelta = Math.trunc(Number(delta) || 0);
+  const numericDelta = Number(delta);
+  if (!Number.isSafeInteger(numericDelta)) {
+    return { ok: false, before: readBalanceScore(player), after: readBalanceScore(player) };
+  }
+  const normalizedDelta = numericDelta;
   const before = readBalanceScore(player);
   const after = before + normalizedDelta;
   if (after < 0) {
     const isDebitEnabled = Boolean(globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_debit_card_enabled_v1") ?? true);
     if (isDebitEnabled && normalizedDelta < 0) {
       const cost = Math.abs(normalizedDelta);
-      const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_savings_v1") ?? 0);
+      const savings = readLiveSavingsForShop(player);
       if (savings >= cost) {
         const nextSavings = savings - cost;
-        globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_savings_v1", nextSavings);
-        try {
-          const rawReg = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-          if (rawReg) {
-            const reg = globalThis.__sqlite_read_json_v3__(rawReg, {});
-            if (reg[player.name]) {
-              reg[player.name].savings = nextSavings;
-              reg[player.name].lastUpdate = Date.now();
-              globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(reg));
-            }
-          }
-        } catch (e) {}
+        writeLiveSavingsForShop(player, nextSavings);
+        notifyCurrencyTx({
+          action: "debit_adjust",
+          playerName: player.name,
+          delta: -cost,
+          after: nextSavings,
+          txType: "Tienda Débito",
+          details: `Pago con tarjeta de débito en Tienda ($${cost})`
+        });
+        notifyCurrencyWealthPing(player);
         try {
           player.playSound("random.pop", { pitch: 1.2, volume: 0.8 });
           player.onScreenDisplay.setActionBar(`§a💳 Pagado $${cost} con Tarjeta de Débito (Ahorros: $${nextSavings})`);
@@ -1682,6 +1746,7 @@ function changeBalance(player, delta) {
   if (!writeBalanceScore(player, after)) {
     return { ok: false, before, after: readBalanceScore(player) };
   }
+  notifyCurrencyWealthPing(player);
   return { ok: true, before, after };
 }
 
@@ -1959,7 +2024,8 @@ function tryGiveEnchantedBook(player, enchantId, price, level = 1) {
     return;
   }
 
-  const buyTaxRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_buy_rate_v1") ?? 5);
+  const rawBuyTax = Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_buy_rate_v1") ?? 5));
+  const buyTaxRate = Number.isSafeInteger(rawBuyTax) && rawBuyTax >= 0 && rawBuyTax <= 100 ? rawBuyTax : 5;
   const taxAmount = Math.ceil(price * (buyTaxRate / 100));
   const finalPrice = price + taxAmount;
 
@@ -1970,12 +2036,7 @@ function tryGiveEnchantedBook(player, enchantId, price, level = 1) {
     return;
   }
 
-  try {
-    const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + Math.ceil(finalPrice));
-  } catch (e) {
-    console.warn("[Shop Addon] Error actualizando bank_vault_funds en compra de libro: " + e);
-  }
+  notifyCurrencyVaultDelta(Math.ceil(finalPrice), "Venta Tienda (Libro)", player.name, `Libro ${enchantId} Lvl ${level}`);
 
   try {
     const book = new ItemStack("minecraft:enchanted_book", 1);
@@ -1995,12 +2056,7 @@ function tryGiveEnchantedBook(player, enchantId, price, level = 1) {
     const refund = changeBalance(player, Math.ceil(finalPrice));
     if (!refund.ok) console.warn(`[ECONOMY_CRITICAL] No se pudo reembolsar el libro encantado a ${player.name}.`);
     else {
-      try {
-        const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", Math.max(0, currentVault - Math.ceil(finalPrice)));
-      } catch (e) {
-        console.warn("[Shop Addon] Error devolviendo bank_vault_funds en compra de libro: " + e);
-      }
+      notifyCurrencyVaultDelta(-Math.ceil(finalPrice), "Reembolso Tienda", player.name, `Reversión libro ${enchantId}`);
     }
     player.sendMessage("§b§l[§3Tienda§b§l]§r §cNo se pudo crear el libro encantado en esta versión del servidor.");
   } finally {
@@ -2390,18 +2446,48 @@ function openShopTutorial(player) {
   });
 }
 
+function getEffectivePurchaseBalanceForShop(player) {
+  const cash = getBalance(player);
+  const debitOn = Boolean(globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_debit_card_enabled_v1") ?? true);
+  const savings = debitOn ? readLiveSavingsForShop(player) : 0;
+  return { cash, savings, debitOn, maxSinglePayment: Math.max(cash, savings) };
+}
+
+function refundShopPayment(player, amount, debitResult) {
+  const cleanAmt = Math.max(0, Math.ceil(Number(amount) || 0));
+  if (cleanAmt <= 0) return { ok: false };
+  if (debitResult?.paidViaDebit) {
+    const curSavings = readLiveSavingsForShop(player);
+    const nextSavings = curSavings + cleanAmt;
+    if (nextSavings > MAX_OPERATIONAL_BALANCE) return { ok: false };
+    writeLiveSavingsForShop(player, nextSavings);
+    notifyCurrencyTx({
+      action: "debit_adjust",
+      playerName: player.name,
+      delta: cleanAmt,
+      after: nextSavings,
+      txType: "Reembolso Tienda Débito",
+      details: `Reembolso de compra fallida ($${cleanAmt})`
+    });
+    notifyCurrencyWealthPing(player);
+    return { ok: true };
+  }
+  return changeBalance(player, cleanAmt);
+}
+
 function openPurchaseQuantity(player, item, catIdx) {
-  const bal = getBalance(player);
+  const balInfo = getEffectivePurchaseBalanceForShop(player);
   const unitPrice = Math.floor(Number(item?.buyPrice));
   if (!Number.isSafeInteger(unitPrice) || unitPrice <= 0) {
     player.sendMessage("§b§l[§3Tienda§b§l]§r §cEste objeto tiene un precio inválido y no está disponible temporalmente.");
     return;
   }
   
+  const savHint = balInfo.debitOn && balInfo.savings > 0 ? `\n§b💳 Débito disponible: §f$${formatMoney(balInfo.savings)}§r` : "";
   const form = new ModalFormData()
     .title(`§d§lComprar: ${item.name}`)
     .textField(
-      `Precio por unidad: §a$${formatMoney(unitPrice)}§r\nTu saldo: §a$${formatMoney(bal)}§r\n\nEscribe la cantidad exacta a comprar (1-${MAX_PURCHASE_QUANTITY}):`,
+      `Precio por unidad: §a$${formatMoney(unitPrice)}§r\nEfectivo en mano: §a$${formatMoney(balInfo.cash)}§r${savHint}\n\nEscribe la cantidad exacta a comprar (1-${MAX_PURCHASE_QUANTITY}):`,
       `Cantidad (1-${MAX_PURCHASE_QUANTITY})`,
       { defaultValue: "1" }
     );
@@ -2435,10 +2521,10 @@ function openPurchaseQuantity(player, item, catIdx) {
       player.sendMessage("§b§l[§3Tienda§b§l]§r §cEl costo calculado excede el límite seguro de la economía.");
       return;
     }
-    const currentBal = getBalance(player);
+    const liveBalInfo = getEffectivePurchaseBalanceForShop(player);
     
-    if (currentBal < finalCost) {
-      player.sendMessage(`§b§l[§3Tienda§b§l]§r §cNo tienes saldo suficiente. Costo + IVA: §a$${formatMoney(finalCost)} §7(Impuesto IVA: §a$${formatMoney(taxAmount)}§7), Tienes: §a$${formatMoney(currentBal)}§c.`);
+    if (liveBalInfo.maxSinglePayment < finalCost) {
+      player.sendMessage(`§b§l[§3Tienda§b§l]§r §cNo tienes saldo suficiente. Costo + IVA: §a$${formatMoney(finalCost)} §7(Impuesto IVA: §a$${formatMoney(taxAmount)}§7), Disponible: §a$${formatMoney(liveBalInfo.maxSinglePayment)}§c.`);
       return;
     }
     
@@ -2448,26 +2534,14 @@ function openPurchaseQuantity(player, item, catIdx) {
       return;
     }
 
-    try {
-      const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-      globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + Math.ceil(finalCost));
-      console.warn("[Shop Addon] bank_vault_funds actualizado: " + (currentVault + Math.ceil(finalCost)));
-    } catch (e) {
-      console.warn("[Shop Addon] Error actualizando bank_vault_funds en compra de item: " + e);
-    }
+    notifyCurrencyVaultDelta(Math.ceil(finalCost), "Venta Tienda", player.name, `Compra ${qty}x ${item.name}`);
 
     const delivered = giveItem(player, item, qty);
     if (!delivered) {
-      const refund = changeBalance(player, Math.ceil(finalCost));
+      const refund = refundShopPayment(player, Math.ceil(finalCost), debit);
       if (!refund.ok) console.warn(`[ECONOMY_CRITICAL] No se pudo reembolsar una compra fallida a ${player.name}.`);
       else {
-        try {
-          const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-          globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", Math.max(0, currentVault - Math.ceil(finalCost)));
-          console.warn("[Shop Addon] bank_vault_funds revertido: " + Math.max(0, currentVault - Math.ceil(finalCost)));
-        } catch (e) {
-          console.warn("[Shop Addon] Error devolviendo bank_vault_funds en compra de item: " + e);
-        }
+        notifyCurrencyVaultDelta(-Math.ceil(finalCost), "Reembolso Tienda", player.name, `Reversión ${qty}x ${item.name}`);
       }
       player.sendMessage(`§b§l[§3Tienda§b§l]§r §cNo se pudo entregar §e${item.name}§c. La compra fue revertida.`);
       return;
@@ -2723,25 +2797,28 @@ function openSellQuantity(player, item, qtyInInventory) {
       return;
     }
     try {
-    const qtyText = response.formValues[0];
+    const qtyText = String(response.formValues[0] ?? "").trim();
     const qtySlider = response.formValues[1];
-    const sellAll = response.formValues[2];
+    const sellAll = Boolean(response.formValues[2]);
     
     let qty = allowedNow;
-    const parsedText = parseInt(qtyText);
     const defaultText = String(allowedNow);
     if (sellAll) {
       qty = allowedNow;
-    } else if (qtyText !== defaultText && !isNaN(parsedText) && parsedText > 0) {
-      qty = parsedText;
+    } else if (qtyText !== defaultText) {
+      if (!/^[1-9]\d{0,4}$/.test(qtyText)) {
+        player.sendMessage("§b§l[§3Tienda§b§l]§r §cCantidad inválida. Escribe un número entero positivo.");
+        return;
+      }
+      qty = Number(qtyText);
     } else {
-      qty = qtySlider;
+      qty = Math.floor(Number(qtySlider) || 0);
     }
     
     const currentQty = countItem(player, item.id, itemKey);
     const quotaBefore = getSaleQuotaState(player);
     const allowance = getSaleAllowance(itemKey, currentQty, quotaBefore);
-    const finalQty = Math.min(allowance, Math.max(0, Math.floor(qty)));
+    const finalQty = Number.isSafeInteger(qty) ? Math.min(allowance, Math.max(0, qty)) : 0;
     
     if (finalQty <= 0) {
       player.sendMessage("§b§l[§3Tienda§b§l]§r §cNo tienes suficientes objetos para vender.");
@@ -2776,7 +2853,8 @@ function openSellQuantity(player, item, qtyInInventory) {
       return;
     }
 
-    const sellTaxRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_sell_rate_v1") ?? 5);
+    const rawSellTax = Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_sell_rate_v1") ?? 5));
+    const sellTaxRate = Number.isSafeInteger(rawSellTax) && rawSellTax >= 0 && rawSellTax <= 100 ? rawSellTax : 5;
     const taxAmount = Math.floor(totalEarnings * (sellTaxRate / 100));
     const netEarnings = totalEarnings - taxAmount;
 
@@ -2789,12 +2867,7 @@ function openSellQuantity(player, item, qtyInInventory) {
     }
 
     if (taxAmount > 0) {
-      try {
-        const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + taxAmount);
-      } catch (e) {
-        console.warn("[Shop Addon] Error actualizando bank_vault_funds en retencion de venta: " + e);
-      }
+      notifyCurrencyVaultDelta(taxAmount, "Retención Venta Tienda", player.name, `Arancel por ${finalQty}x ${item.name}`);
     }
     
     recordMarketSupply(itemKey, finalQty);

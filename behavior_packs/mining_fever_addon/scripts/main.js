@@ -601,14 +601,20 @@ function addBalance(player, amount) {
   if (!obj) return false;
   try {
     const current = (function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return 0;}} })(obj, player) ?? 0;
-    const next = Math.max(0, Math.floor(current + amount));
-    if (next > MAX_OPERATIONAL_BALANCE) return false;
+    const delta = Number(amount);
+    if (!Number.isSafeInteger(delta) || !Number.isSafeInteger(current)) return false;
+    const next = current + delta;
+    if (next < 0 || next > MAX_OPERATIONAL_BALANCE) return false;
     try {
       obj.setScore(player, next);
     } catch (participantError) {
       obj.setScore(player.name, next);
     }
-    return ((function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return -1;}} })(obj, player) ?? -1) === next;
+    const confirmed = ((function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return -1;}} })(obj, player) ?? -1) === next;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) { ErrorReporter.report(e, { addonId: "mining_fever_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     return false;
   }

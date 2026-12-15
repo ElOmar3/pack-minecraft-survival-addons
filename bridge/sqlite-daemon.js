@@ -65,6 +65,9 @@ const SAVE_CHUNK_TTL_MS = 30000;
 const CRITICAL_LOG_KEYS = new Set([
   'protecciones_db', 'bans_db', 'players_history_db', 'boundary_markers_db',
   'clans_db', 'warps_db', 'active_graves_registry',
+  'bank_accounts_registry_v2', 'wealth_index_v1', 'bank_vault_funds',
+  'bank_savings_v1', 'bank_loan_v1', 'bank_cd_data_v1',
+  'subastas_db', 'auction_pending_proceeds_v1',
   'player_shops_db', 'waystones_db', 'offline_payouts_db',
   'rpg_skills_db', 'arcane_tables_db'
 ]);

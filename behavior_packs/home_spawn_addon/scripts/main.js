@@ -710,11 +710,17 @@ function changeMoneyBalance(player, delta) {
   const objective = world.scoreboard.getObjective("money");
   if (!objective) return false;
   const current = readMoneyBalance(player);
-  const next = current + Math.trunc(Number(delta) || 0);
-  if (next < 0 || next > 2147483647) return false;
+  const numericDelta = Math.trunc(Number(delta) || 0);
+  if (!Number.isSafeInteger(numericDelta)) return false;
+  const next = current + numericDelta;
+  if (next < 0 || next > 100000000) return false;
   try {
     try { objective.setScore(player, next); } catch (identityError) { objective.setScore(player.name, next); }
-    return readMoneyBalance(player) === next;
+    const confirmed = readMoneyBalance(player) === next;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) {
     ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "changeMoneyBalance", category: "runtime" });
     return false;

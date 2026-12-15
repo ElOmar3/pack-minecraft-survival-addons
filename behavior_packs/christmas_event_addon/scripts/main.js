@@ -8709,7 +8709,11 @@ function writeMoneyBalanceSafe(player, amount) {
     } catch (e) {
       obj.setScore(player.name, normalized);
     }
-    return getMoneyBalanceSafe(player) === normalized;
+    const confirmed = getMoneyBalanceSafe(player) === normalized;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) {
     return false;
   }

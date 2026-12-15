@@ -678,7 +678,14 @@ function addBalance(playerOrName, amount) {
     const next = current + delta;
     if (!Number.isSafeInteger(delta) || next < 0 || (delta > 0 && next > MAX_OPERATIONAL_BALANCE)) return false;
     obj.setScore(playerOrName, next);
-    return (obj.getScore(playerOrName) ?? -1) === next;
+    const confirmed = (obj.getScore(playerOrName) ?? -1) === next;
+    if (confirmed && typeof system?.sendScriptEvent === "function") {
+      const pingName = typeof playerOrName === "string" ? playerOrName : playerOrName?.name;
+      if (pingName) {
+        try { system.sendScriptEvent("currency:wealth_ping", pingName); } catch (e) {}
+      }
+    }
+    return confirmed;
   } catch (e) { ErrorReporter.report(e, { addonId: "clans_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     return false;
   }

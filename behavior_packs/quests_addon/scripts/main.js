@@ -1042,6 +1042,9 @@ function addMoney(player, amount) {
       return false;
     }
     commitEmission(player, emissionReservation, current, next);
+    if (player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
     return true;
   } catch (e) { ErrorReporter.report(e, { addonId: "quests_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`[Quests Addon] Error sumando dinero a ${player.name}: ${e}`);

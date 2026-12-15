@@ -871,7 +871,11 @@ function addBalance(player, amount) {
     } catch (participantError) {
       obj.setScore(player.name, next);
     }
-    return ((function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return -1;}} })(obj, player) ?? -1) === next;
+    const persisted = ((function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return -1;}} })(obj, player) ?? -1) === next;
+    if (persisted && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return persisted;
   } catch (e) { ErrorReporter.report(e, { addonId: "jobs_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     return false;
   }

@@ -761,7 +761,7 @@ function getPlayerMoney(player) {
   try {
     const objective = world.scoreboard.getObjective("money");
     if (!objective) return 0;
-    return objective.getScore(player) || 0;
+    let raw = 0; try { raw = objective.getScore(player) ?? 0; } catch (e) { try { raw = objective.getScore(player.name) ?? 0; } catch (e2) { return 0; } } return Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, Math.floor(Number(raw) || 0)));
   } catch (e) {
     return 0;
   }
@@ -827,19 +827,19 @@ function rollbackEmission(player, reservation) {
 
 function addPlayerMoney(player, amount, reason = "blood_moon_reward") {
   const delta = Math.floor(Number(amount) || 0);
-  if (delta <= 0) return false;
+  if (!Number.isSafeInteger(delta) || delta <= 0 || getPlayerMoney(player) + delta > MAX_OPERATIONAL_BALANCE) return false;
   const reservation = reserveEmission(player, delta, reason);
   if (!reservation) return false;
   try {
     const objective = world.scoreboard.getObjective("money") || world.scoreboard.addObjective("money", "§e$ Dinero");
     if (objective) {
-      const current = objective.getScore(player) || 0;
+      const current = getPlayerMoney(player);
       const next = current + delta;
       if (!Number.isSafeInteger(next) || next < 0 || next > MAX_OPERATIONAL_BALANCE) {
         rollbackEmission(player, reservation);
         return false;
       }
-      objective.setScore(player, next);
+      try { objective.setScore(player, next); } catch (e) { objective.setScore(player.name, next); } if (getPlayerMoney(player) !== next) { rollbackEmission(player, reservation); return false; } if (player?.name && typeof system?.sendScriptEvent === "function") { try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {} }
       return true;
     }
   } catch (e) {}
@@ -1309,7 +1309,7 @@ function openLegendaryTraderMenu(player, merchant) {
     try {
       const objective = world.scoreboard.getObjective("money");
       if (objective) {
-        objective.setScore(player, currentMoney - selected.cost);
+        const nextBal = currentMoney - selected.cost; if (!Number.isSafeInteger(nextBal) || nextBal < 0) { player.sendMessage("§cMonto inválido."); return; } try { objective.setScore(player, nextBal); } catch (err) { objective.setScore(player.name, nextBal); } if (getPlayerMoney(player) !== nextBal) { player.sendMessage("§cNo se pudo confirmar el cobro."); return; } if (player?.name && typeof system?.sendScriptEvent === "function") { try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {} }
         player.dimension.spawnItem(new ItemStack(selected.id, 1), player.location);
         player.sendMessage(`§a¡Has comprado §e${selected.name}§a por §2$${selected.cost}§a!`);
         player.playSound("random.levelup");

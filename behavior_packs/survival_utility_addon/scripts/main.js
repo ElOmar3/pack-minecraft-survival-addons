@@ -605,72 +605,117 @@ function writeMoneyScore(player, amount) {
   }
 }
 
-function logBankTransaction(playerName, type, amount, details) {
+function notifyCurrencyTx(payload) {
+  if (typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:sync_tx", JSON.stringify(payload)); } catch (e) {}
+  }
+}
+
+function notifyCurrencyWealthPing(playerName) {
+  const cleanName = String(playerName || "").trim();
+  if (!cleanName) return;
+  if (typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:wealth_ping", cleanName); } catch (e) {}
+  }
+}
+
+function readLiveBankSavings(player) {
   try {
-    if (typeof globalThis.__sqlite_get_prop_v2__ !== "function") return;
-    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-    const reg = globalThis.__sqlite_read_json_v3__(raw, {});
-    if (!reg[playerName]) {
-      reg[playerName] = { savings: 0, loan: 0, lastUpdate: Date.now(), history: [] };
+    const obj = world.scoreboard.getObjective("bank_savings");
+    if (obj) {
+      let val;
+      try { val = obj.getScore(player); } catch (e) { try { val = obj.getScore(player.name); } catch (e2) {} }
+      if (val !== undefined && val !== null && Number.isFinite(Number(val))) {
+        return Math.max(0, Math.min(MAX_SCOREBOARD_BALANCE, Math.floor(Number(val))));
+      }
     }
-    if (!Array.isArray(reg[playerName].history)) reg[playerName].history = [];
-    reg[playerName].history.unshift({
-      timestamp: Date.now(),
-      type,
-      amount: Number(amount),
-      details,
-    });
-    if (reg[playerName].history.length > 5) reg[playerName].history = reg[playerName].history.slice(0, 5);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(reg));
   } catch (e) {}
+  return Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_savings_v1") ?? 0)));
+}
+
+function writeLiveBankSavings(player, nextSavings) {
+  const clean = Math.max(0, Math.min(MAX_SCOREBOARD_BALANCE, Math.floor(Number(nextSavings) || 0)));
+  try {
+    const obj = world.scoreboard.getObjective("bank_savings") || world.scoreboard.addObjective("bank_savings", "Bank Savings");
+    if (obj) {
+      try { obj.setScore(player, clean); } catch (e) { obj.setScore(player.name, clean); }
+    }
+  } catch (e) {}
+  try {
+    globalThis.__sqlite_set_prop_v2__?.("currency_addon", player, "bank_savings_v1", clean, { immediate: true });
+  } catch (e) {}
+}
+
+function logBankTransaction(playerName, type, amount, details) {
+  notifyCurrencyTx({
+    action: "tx_log",
+    playerName: String(playerName || ""),
+    txType: String(type || "survival_plus"),
+    amount: Math.max(0, Math.floor(Number(amount) || 0)),
+    details: String(details || ""),
+  });
 }
 
 function getEffectiveBalance(player) {
   const cash = readMoneyScore(player);
   const debitOn = Boolean(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_debit_card_enabled_v1") ?? true);
-  const savings = debitOn
-    ? Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_savings_v1") ?? 0)))
-    : 0;
+  const savings = debitOn ? readLiveBankSavings(player) : 0;
   return { cash, savings, debitOn, maxSinglePayment: Math.max(cash, savings) };
 }
 
 function chargePlayerEconomy(player, cost, reason) {
-  const price = Math.max(0, Math.floor(Number(cost) || 0));
+  const rawNum = Number(cost);
+  if (!Number.isSafeInteger(rawNum) || rawNum < 0) return { ok: false, reason: "invalid_amount" };
+  const price = rawNum;
   if (price === 0) return { ok: true, method: "free" };
   const cash = readMoneyScore(player);
   if (cash >= price) {
     if (!writeMoneyScore(player, cash - price)) return { ok: false, reason: "scoreboard_write_failed" };
     logBankTransaction(player.name, "compra_survival_plus", price, reason);
+    notifyCurrencyWealthPing(player.name);
     return { ok: true, method: "cash", before: cash, after: cash - price };
   }
   const debitOn = Boolean(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_debit_card_enabled_v1") ?? true);
-  const savings = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_savings_v1") ?? 0)));
+  const savings = readLiveBankSavings(player);
   if (debitOn && savings >= price) {
     const nextSavings = savings - price;
-    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_savings_v1", nextSavings);
-    try {
-      const rawReg = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-      const reg = globalThis.__sqlite_read_json_v3__(rawReg, {});
-      if (!reg[player.name]) reg[player.name] = { savings: nextSavings, loan: 0, lastUpdate: Date.now(), history: [] };
-      reg[player.name].savings = nextSavings;
-      reg[player.name].lastUpdate = Date.now();
-      globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(reg));
-    } catch (e) {}
-    logBankTransaction(player.name, "compra_survival_plus", price, `${reason} (Débito)`);
+    writeLiveBankSavings(player, nextSavings);
+    notifyCurrencyTx({
+      action: "debit_adjust",
+      playerName: player.name,
+      delta: -price,
+      after: nextSavings,
+      txType: "compra_survival_plus",
+      details: `${reason} (Débito)`,
+    });
+    notifyCurrencyWealthPing(player.name);
     return { ok: true, method: "debit", before: savings, after: nextSavings };
   }
   return { ok: false, cash, savings };
 }
 
 function refundPlayerEconomy(player, amount, paymentResult) {
-  const amt = Math.max(0, Math.floor(Number(amount) || 0));
-  if (amt <= 0 || !paymentResult?.ok) return;
+  const rawAmt = Number(amount);
+  if (!Number.isSafeInteger(rawAmt) || rawAmt <= 0 || !paymentResult?.ok) return;
+  const amt = rawAmt;
   if (paymentResult.method === "cash") {
     const cur = readMoneyScore(player);
-    writeMoneyScore(player, cur + amt);
+    if (writeMoneyScore(player, cur + amt)) {
+      notifyCurrencyWealthPing(player.name);
+    }
   } else if (paymentResult.method === "debit") {
-    const curSavings = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__?.("currency_addon", player, "bank_savings_v1") ?? 0)));
-    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_savings_v1", curSavings + amt);
+    const curSavings = readLiveBankSavings(player);
+    const nextSav = curSavings + amt;
+    writeLiveBankSavings(player, nextSav);
+    notifyCurrencyTx({
+      action: "debit_adjust",
+      playerName: player.name,
+      delta: amt,
+      after: nextSav,
+      txType: "reembolso_survival_plus",
+      details: "Reembolso automático a ahorros (Débito)",
+    });
+    notifyCurrencyWealthPing(player.name);
   }
 }
 

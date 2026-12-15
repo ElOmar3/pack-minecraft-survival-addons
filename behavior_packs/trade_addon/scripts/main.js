@@ -442,7 +442,11 @@ function setBalance(player, amount) {
     } catch (e) {
       obj.setScore(player.name, value);
     }
-    return getBalance(player) === value;
+    const confirmed = getBalance(player) === value;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) { ErrorReporter.report(e, { addonId: "trade_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`Error al actualizar saldo en trade: ${e}`);
     return false;

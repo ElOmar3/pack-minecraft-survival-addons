@@ -2898,7 +2898,10 @@ function saveSubastas(data) {
   }
   try {
     const serialized = JSON.stringify(data);
-    globalThis.__sqlite_set_prop_v2__("auction_house_addon", "world", "subastas_db", serialized);
+    globalThis.__sqlite_set_prop_v2__("auction_house_addon", "world", "subastas_db", serialized, {
+      immediate: true,
+      intentional: data.length === 0
+    });
     return String(globalThis.__sqlite_get_prop_v2__("auction_house_addon", "world", "subastas_db") || "") === serialized;
   } catch (e) { ErrorReporter.report(e, { addonId: "auction_house_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn("Error al guardar subastas: " + e);
@@ -2920,6 +2923,14 @@ function allocateAuctionId() {
   }
 }
 
+function notifyCurrencyWealthPing(playerName) {
+  const cleanName = String(playerName || "").trim();
+  if (!cleanName) return;
+  if (typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:wealth_ping", cleanName); } catch (e) {}
+  }
+}
+
 function depositAuctionTaxToBank(amount, type = "Comisión Subastas", actor = "Subastas", details = "Comisión de mercado") {
   if (!amount || amount <= 0) return;
   try {
@@ -2929,25 +2940,47 @@ function depositAuctionTaxToBank(amount, type = "Comisión Subastas", actor = "S
     const reserve = Math.floor(amount * 0.10);
     const social = amount - (centralVault + construction + events + reserve);
 
-    const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + centralVault);
-
-    const currentConst = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_construction") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_construction", currentConst + construction);
-
-    const currentEv = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_events") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_events", currentEv + events);
-
-    const currentRes = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_reserve") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_reserve", currentRes + reserve);
-
-    const currentSoc = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_social") ?? 0);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_social", currentSoc + social);
-
+    let liveVault = 0;
     try {
       const obj = world.scoreboard.getObjective("bank_vault");
-      if (obj) obj.setScore("bank_vault_funds", currentVault + centralVault);
+      if (obj) {
+        const s = obj.getScore("bank_vault_funds");
+        if (s !== undefined && s !== null && Number.isFinite(Number(s))) liveVault = Math.max(0, Math.floor(Number(s)));
+      }
     } catch (e) {}
+    const storedVault = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
+    const baseVault = liveVault > 0 ? liveVault : storedVault;
+    const nextVault = Math.min(MAX_MONEY, baseVault + centralVault);
+
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault, { immediate: true });
+
+    const currentConst = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_construction") ?? 0);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_construction", currentConst + construction, { immediate: true });
+
+    const currentEv = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_events") ?? 0);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_events", currentEv + events, { immediate: true });
+
+    const currentRes = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_reserve") ?? 0);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_reserve", currentRes + reserve, { immediate: true });
+
+    const currentSoc = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_fund_social") ?? 0);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_fund_social", currentSoc + social, { immediate: true });
+
+    try {
+      const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
+      if (obj) obj.setScore("bank_vault_funds", nextVault);
+    } catch (e) {}
+
+    if (typeof system?.sendScriptEvent === "function") {
+      try {
+        system.sendScriptEvent("currency:vault_tx", JSON.stringify({
+          delta: centralVault,
+          logType: String(type || "Comisión Subastas"),
+          actor: String(actor || "Subastas"),
+          details: String(details || "Comisión de mercado")
+        }));
+      } catch (e) {}
+    }
 
     try {
       const rawLedger = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_public_hacienda_ledger_v1") || globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_public_ledger_v1");
@@ -3045,7 +3078,12 @@ function setBalance(playerOrName, amount) {
       return false;
     }
     obj.setScore(participant, normalizedAmount);
-    return (obj.getScore(participant) ?? -1) === normalizedAmount;
+    const confirmed = (obj.getScore(participant) ?? -1) === normalizedAmount;
+    if (confirmed) {
+      const pingName = typeof playerOrName === "string" ? playerOrName : playerOrName?.name;
+      if (pingName) notifyCurrencyWealthPing(pingName);
+    }
+    return confirmed;
   } catch (e) { ErrorReporter.report(e, { addonId: "auction_house_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`Error al modificar saldo para ${playerOrName}: ${e}`);
     return false;
@@ -3086,8 +3124,12 @@ function loadPendingAuctionProceeds() {
 
 function savePendingAuctionProceeds(proceeds) {
   try {
-    const serialized = JSON.stringify(proceeds);
-    globalThis.__sqlite_set_prop_v2__("auction_house_addon", "world", AUCTION_PENDING_PROCEEDS_KEY, serialized);
+    const clean = proceeds && typeof proceeds === "object" && !Array.isArray(proceeds) ? proceeds : {};
+    const serialized = JSON.stringify(clean);
+    globalThis.__sqlite_set_prop_v2__("auction_house_addon", "world", AUCTION_PENDING_PROCEEDS_KEY, serialized, {
+      immediate: true,
+      intentional: Object.keys(clean).length === 0
+    });
     return String(globalThis.__sqlite_get_prop_v2__("auction_house_addon", "world", AUCTION_PENDING_PROCEEDS_KEY) || "") === serialized;
   } catch (error) {
     ErrorReporter.report(error, { addonId: "auction_house_addon", moduleId: "main.js", operation: "savePendingAuctionProceeds", category: "runtime" });
@@ -3103,7 +3145,9 @@ function queueAuctionProceeds(sellerName, amount) {
   const current = Number(proceeds[key]?.amount || 0);
   if (!Number.isSafeInteger(current) || current > MAX_MONEY - delta) return false;
   proceeds[key] = { name: String(sellerName).trim(), amount: current + delta };
-  return savePendingAuctionProceeds(proceeds);
+  const ok = savePendingAuctionProceeds(proceeds);
+  if (ok) notifyCurrencyWealthPing(sellerName);
+  return ok;
 }
 
 function rollbackQueuedAuctionProceeds(sellerName, amount) {

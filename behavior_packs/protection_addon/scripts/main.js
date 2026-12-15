@@ -768,7 +768,11 @@ function addBalance(player, amount, { allowOverOperationalLimit = false } = {}) 
     } catch (participantError) {
       obj.setScore(player.name, next);
     }
-    return getBalance(player) === next;
+    const ok = getBalance(player) === next;
+    if (ok && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return ok;
   } catch (e) {
     console.warn(`Error al modificar saldo para ${player.name}: ${e}`);
     return false;
@@ -1516,11 +1520,30 @@ function setPaidFarmSession(player, session) {
 }
 
 function depositPaidFarmRevenue(amount) {
+  const cleanAmt = Math.max(0, Math.floor(Number(amount) || 0));
+  if (cleanAmt <= 0 || !Number.isSafeInteger(cleanAmt)) return;
   try {
     const objective = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
     const key = "bank_vault_funds";
-    const current = Number(objective.getScore(key) ?? 0);
-    objective.setScore(key, Math.max(0, current) + amount);
+    const scoreVal = objective.getScore(key);
+    const current = (scoreVal !== undefined && scoreVal !== null && Number.isFinite(Number(scoreVal)))
+      ? Math.max(0, Math.floor(Number(scoreVal)))
+      : Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__?.("currency_addon", "world", key) ?? 0)));
+    const nextVault = Math.min(MAX_OPERATIONAL_BALANCE, current + cleanAmt);
+    objective.setScore(key, nextVault);
+    try {
+      globalThis.__sqlite_set_prop_v2__?.("currency_addon", "world", key, nextVault, { immediate: true });
+    } catch (e) {}
+    if (typeof system?.sendScriptEvent === "function") {
+      try {
+        system.sendScriptEvent("currency:vault_tx", JSON.stringify({
+          delta: cleanAmt,
+          logType: "Granja de Pago",
+          actor: "Sistema",
+          details: `Ingreso de granja de pago (+$${cleanAmt})`
+        }));
+      } catch (e) {}
+    }
   } catch (e) {
     console.warn(`[PAID_FARM] No se pudo acreditar ingreso al banco: ${e}`);
   }

@@ -576,6 +576,9 @@ function addBalance(player, amount, reason = "reward") {
     return false;
   }
   commitEmission(player, emissionReservation, current, next);
+  if (player?.name && typeof system?.sendScriptEvent === "function") {
+    try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+  }
   return true;
 }
 

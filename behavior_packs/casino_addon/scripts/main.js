@@ -948,7 +948,11 @@ function addBalance(player, amount, { allowOverOperationalLimit = false } = {}) 
     } catch (participantError) {
       obj.setScore(player.name, next);
     }
-    return getBalance(player) === next;
+    const confirmed = getBalance(player) === next;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) { ErrorReporter.report(e, { addonId: "casino_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`[Casino Addon] Error al actualizar saldo: ${e}`);
     return false;

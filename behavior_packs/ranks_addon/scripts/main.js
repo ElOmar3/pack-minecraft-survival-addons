@@ -933,6 +933,9 @@ function setBalance(player, amount, reason = "rank_transaction") {
       return false;
     }
     console.warn(`[ECONOMY_TX] COMMIT player=${player?.name || "unknown"} delta=${value - before} before=${before} after=${value} reason=${reason}`);
+    if (player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
     return true;
   } catch (e) { ErrorReporter.report(e, { addonId: "ranks_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`[ECONOMY_TX] REJECT write_failed player=${player?.name || "unknown"} amount=${value} reason=${reason} error=${e}`);

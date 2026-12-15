@@ -874,19 +874,31 @@ function payApocalypseKillReward(player) {
   try {
     liveHordeKills.set(player.name, (liveHordeKills.get(player.name) || 0) + 1);
     const kCount = liveHordeKills.get(player.name);
+    const objective = world.scoreboard.getObjective(MONEY_OBJECTIVE);
+    if (!objective) return false;
+    let current = 0;
+    try { current = objective.getScore(player) ?? 0; } catch (e) { try { current = objective.getScore(player.name) ?? 0; } catch (e2) { current = 0; } }
+    current = Math.max(0, Math.floor(Number(current) || 0));
+    if (current + APOCALYPSE_KILL_REWARD > MAX_OPERATIONAL_BALANCE) {
+      player.onScreenDisplay.setActionBar(`§eSaldo máximo alcanzado §8| §c⚔ ${kCount} bajas`);
+      return false;
+    }
     const reservation = reserveEmission(player, APOCALYPSE_KILL_REWARD, "apocalypse_kill");
     if (!reservation) {
       player.onScreenDisplay.setActionBar(`§eLímite diario alcanzado §8| §c⚔ ${kCount} bajas`);
       return false;
     }
-    const objective = world.scoreboard.getObjective(MONEY_OBJECTIVE);
-    if (!objective) {
+    const next = current + APOCALYPSE_KILL_REWARD;
+    try { objective.setScore(player, next); } catch (e) { objective.setScore(player.name, next); }
+    let readBack = 0;
+    try { readBack = objective.getScore(player) ?? 0; } catch (e) { try { readBack = objective.getScore(player.name) ?? 0; } catch (e2) {} }
+    if (readBack !== next) {
       rollbackEmission(player, reservation);
       return false;
     }
-    const current = Number(objective.getScore(player)) || 0;
-    const next = Math.min(MAX_OPERATIONAL_BALANCE, current + APOCALYPSE_KILL_REWARD);
-    objective.setScore(player, next);
+    if (player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
     player.onScreenDisplay.setActionBar(`§a+${APOCALYPSE_KILL_REWARD} §7por zombi §8| §c⚔ ${kCount} bajas`);
     return true;
   } catch (error) {
@@ -1167,14 +1179,24 @@ function endZombieApocalypse() {
       const p = world.getAllPlayers().find(player => player.name === name);
       let bonusGranted = 0;
       if (p) {
-        const reservation = reserveEmission(p, bonus, "apocalypse_bonus");
+        const obj = world.scoreboard.getObjective(MONEY_OBJECTIVE);
+        let current = 0;
+        if (obj) {
+          try { current = obj.getScore(p) ?? 0; } catch (e) { try { current = obj.getScore(p.name) ?? 0; } catch (e2) {} }
+        }
+        current = Math.max(0, Math.floor(Number(current) || 0));
+        const reservation = (obj && current + bonus <= MAX_OPERATIONAL_BALANCE) ? reserveEmission(p, bonus, "apocalypse_bonus") : null;
         if (reservation) {
           try {
-            const obj = world.scoreboard.getObjective(MONEY_OBJECTIVE);
-            if (obj) {
-              const current = Number(obj.getScore(p)) || 0;
-              obj.setScore(p, Math.min(MAX_OPERATIONAL_BALANCE, current + bonus));
+            const next = current + bonus;
+            try { obj.setScore(p, next); } catch (e) { obj.setScore(p.name, next); }
+            let readBack = 0;
+            try { readBack = obj.getScore(p) ?? 0; } catch (e) { try { readBack = obj.getScore(p.name) ?? 0; } catch (e2) {} }
+            if (readBack === next) {
               bonusGranted = bonus;
+              if (p?.name && typeof system?.sendScriptEvent === "function") {
+                try { system.sendScriptEvent("currency:wealth_ping", p.name); } catch (e) {}
+              }
             } else {
               rollbackEmission(p, reservation);
             }

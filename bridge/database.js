@@ -24,12 +24,19 @@ const CRITICAL_COLLECTION_KEYS = new Set([
   'clans_db',
   'warps_db',
   'auction_items_v1',
+  'subastas_db',
+  'auction_pending_proceeds_v1',
   'coliseum_economy_v1',
   'active_graves_registry',
   'bank_accounts_registry_v2',
+  'wealth_index_v1',
   'bank_clan_accounts_v1',
   'bank_stocks_market_v1',
   'bank_payrolls_v1',
+  'bank_redeemed_checks_v1',
+  'bank_gift_cards_registry_v1',
+  'bank_invoices_registry_v1',
+  'bank_contractor_contracts_v1',
   'player_shops_db',
   'waystones_db',
   'offline_payouts_db',
@@ -37,10 +44,23 @@ const CRITICAL_COLLECTION_KEYS = new Set([
   'arcane_tables_db',
 ]);
 
+const CRITICAL_ECONOMY_VALUE_KEYS = new Set([
+  'bank_savings_v1',
+  'bank_loan_v1',
+  'bank_cd_data_v1',
+  'bank_player_stocks_v1',
+  'bank_vault_funds',
+  'bank_fund_construction',
+  'bank_fund_events',
+  'bank_fund_reserve',
+  'bank_fund_social',
+]);
+
 function isCriticalKey(key) {
   const k = String(key || '');
   return (
     CRITICAL_COLLECTION_KEYS.has(k) ||
+    CRITICAL_ECONOMY_VALUE_KEYS.has(k) ||
     k.startsWith('spawn_') ||
     k.startsWith('home_') ||
     k.startsWith('bp_inv_') ||
@@ -66,6 +86,12 @@ function isEmptyStoredValue(raw, deleted = false, keyStr = '') {
   const parsed = parseStoredValueSafe(raw);
   if (parsed === undefined || parsed === null) return true;
   if (typeof parsed === 'string') return parsed.trim() === '';
+  if (typeof parsed === 'number') {
+    if (CRITICAL_ECONOMY_VALUE_KEYS.has(String(keyStr || ''))) {
+      return !Number.isFinite(parsed) || parsed <= 0;
+    }
+    return false;
+  }
   if (Array.isArray(parsed)) return parsed.length === 0;
   if (typeof parsed === 'object') {
     const k = String(keyStr || '');

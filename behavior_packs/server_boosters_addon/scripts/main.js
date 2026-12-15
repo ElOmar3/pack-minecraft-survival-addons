@@ -689,15 +689,17 @@ function getPlayerMoney(player) {
   try {
     const objective = world.scoreboard.getObjective("money");
     if (!objective) return 0;
+    let raw = 0;
     try {
-      return objective.getScore(player) ?? 0;
+      raw = objective.getScore(player) ?? 0;
     } catch (e) {
       try {
-        return objective.getScore(player.name) ?? 0;
+        raw = objective.getScore(player.name) ?? 0;
       } catch (e2) {
         return 0;
       }
     }
+    return Math.max(0, Math.min(100000000, Math.floor(Number(raw) || 0)));
   } catch (e) {
     return 0;
   }
@@ -706,9 +708,12 @@ function getPlayerMoney(player) {
 function addPlayerMoney(player, amount) {
   try {
     const objective = world.scoreboard.getObjective("money");
-    if (!objective) return false;
+    if (!objective || !player) return false;
+    const rawDelta = Number(amount);
+    if (!Number.isSafeInteger(rawDelta) || rawDelta === 0) return false;
     const current = getPlayerMoney(player);
-    const next = current + amount;
+    const next = current + rawDelta;
+    if (!Number.isSafeInteger(next) || next < 0 || next > 100000000) return false;
     try {
       objective.setScore(player, next);
     } catch (e) {
@@ -718,7 +723,11 @@ function addPlayerMoney(player, amount) {
         return false;
       }
     }
-    return true;
+    const confirmed = getPlayerMoney(player) === next;
+    if (confirmed && player?.name && typeof system?.sendScriptEvent === "function") {
+      try { system.sendScriptEvent("currency:wealth_ping", player.name); } catch (e) {}
+    }
+    return confirmed;
   } catch (e) {
     return false;
   }

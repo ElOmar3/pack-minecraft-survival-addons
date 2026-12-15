@@ -1,5 +1,26 @@
 import { ErrorReporter } from "./ErrorReporter.js";
 import {
+  MAX_OPERATIONAL_BALANCE,
+  MAX_SCOREBOARD_BALANCE,
+  MAX_TRANSACTION_AMOUNT,
+  BANK_REGISTRY_KEY,
+  WEALTH_INDEX_KEY,
+  parseJsonSafe,
+  normalizeAccountKey,
+  cleanDisplayName,
+  sanitizeStoredMoney,
+  validateStrictMoneyAmount,
+  normalizeAccountRegistry,
+  findAccountEntryKey,
+  computeFixedDepositValue,
+  computePortfolioValue,
+  computeWealthTotal,
+  normalizeWealthIndex,
+  computeWealthSignature,
+  upsertWealthEntry,
+  buildRankedWealthList,
+} from "./EconomyLogic.js";
+import {
   CommandPermissionLevel,
   CustomCommandParamType,
   CustomCommandStatus,
@@ -450,10 +471,6 @@ system.runTimeout(() => {
 }, 100);
 
 const COMMAND_NAMESPACE = "s";
-const MAX_OPERATIONAL_BALANCE = 100000000;
-const MAX_SCOREBOARD_BALANCE = 2147483647;
-const MAX_TRANSACTION_AMOUNT = 1000000;
-const BALANCE_SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
 // Exportación limpia: las remediaciones históricas pertenecen al servidor
 // original y nunca deben aplicarse sobre un mundo nuevo.
 const ECONOMY_REMEDIATION_KEY = "economy_remediation_clean_export";
@@ -474,6 +491,16 @@ function normalizePlayerName(name) {
     return String(name ?? "").trim().toLowerCase();
   }
 }
+
+const BANK_SAVINGS_PROPERTY = "bank_savings_v1";
+const BANK_LOAN_PROPERTY = "bank_loan_v1";
+// El capital entregado por un préstamo no puede convertirse en una transferencia
+// entre jugadores. Se libera únicamente al amortizar la deuda correspondiente.
+const BANK_LOAN_TRANSFER_LOCK_PROPERTY = "bank_loan_transfer_lock_v1";
+const BANK_INTEREST_COOLDOWN_PROPERTY = "bank_interest_cooldown_v1";
+const GLOBAL_INTEREST_RATE_PROPERTY = "global_bank_interest_rate_v1";
+const MAX_LOAN_AMOUNT = 50000;
+const LOAN_INTEREST_RATE = 1.05; // 5% de tarifa administrativa al solicitar
 
 function commandOk(message) {
   return {
@@ -558,7 +585,7 @@ function playBankSound(player, soundType = "income", message = "") {
 
 // Rangos y Membresías Bancarias (Feature 4)
 function getAccountTier(player) {
-  const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+  const savings = readLiveSavings(player);
   if (savings >= 200000) {
     return { name: "Empresarial / VIP", color: "§d", maxLoan: 500000, interestBonus: 1.0, itfDiscount: 0.5 };
   } else if (savings >= 50000) {
@@ -576,9 +603,9 @@ function getFixedDeposit(player) {
 
 function setFixedDeposit(player, data) {
   if (!data) {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_cd_data_v1", undefined);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_cd_data_v1", undefined, { immediate: true, intentional: true });
   } else {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_cd_data_v1", JSON.stringify(data));
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_cd_data_v1", JSON.stringify(data), { immediate: true });
   }
 }
 
@@ -841,7 +868,8 @@ function getPayrollsRegistry() {
 
 function setPayrollsRegistry(payrolls) {
   try {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_payrolls_v1", JSON.stringify(payrolls));
+    const clean = Array.isArray(payrolls) ? payrolls : [];
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_payrolls_v1", JSON.stringify(clean), { immediate: true, intentional: clean.length === 0 });
   } catch (e) {}
 }
 
@@ -849,13 +877,19 @@ function setPayrollsRegistry(payrolls) {
 function isPlayerHiddenFromLeaderboard(player) {
   if (!player) return false;
   const name = typeof player === "string" ? player : player.name;
+  const key = normalizeAccountKey(name);
   if (typeof player !== "string") {
     const prop = globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_hide_from_leaderboard_v1");
     if (prop !== undefined && prop !== null) return Boolean(prop);
   }
   const registry = getGlobalAccountRegistry();
-  if (registry[name] && registry[name].hidden !== undefined) {
-    return Boolean(registry[name].hidden);
+  const regKey = findAccountEntryKey(registry, key);
+  if (regKey && registry[regKey] && registry[regKey].hidden !== undefined) {
+    return Boolean(registry[regKey].hidden);
+  }
+  const wealth = loadWealthIndex();
+  if (key && wealth[key]?.hidden !== undefined) {
+    return Boolean(wealth[key].hidden);
   }
   return false;
 }
@@ -864,14 +898,21 @@ function toggleLeaderboardPrivacy(player) {
   const current = isPlayerHiddenFromLeaderboard(player);
   const next = !current;
   globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_hide_from_leaderboard_v1", next);
-  
+
   try {
-    const registry = getGlobalAccountRegistry();
-    if (!registry[player.name]) {
-      registry[player.name] = { savings: 0, loan: 0, lastUpdate: Date.now(), history: [] };
+    const key = normalizeAccountKey(player.name);
+    if (key) {
+      const registry = getGlobalAccountRegistry();
+      if (!registry[key]) {
+        registry[key] = { displayName: player.name, savings: readLiveSavings(player), loan: 0, pendingCash: 0, cashMigratedV2: true, lastUpdate: Date.now(), history: [] };
+      }
+      registry[key].displayName = player.name;
+      registry[key].hidden = next;
+      registry[key].lastUpdate = Date.now();
+      saveGlobalAccountRegistry(registry, true);
     }
-    registry[player.name].hidden = next;
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+    syncPlayerWealthSnapshot(player, { immediate: true });
+    system.run(() => refreshTopMoneySidebar());
   } catch (e) {}
 
   playBankSound(player, next ? "upgrade" : "error", next ? "§a👁️ Ahora estás OCULTO del Ranking" : "§a👁️ Ahora estás VISIBLE en el Ranking");
@@ -927,29 +968,35 @@ system.runInterval(() => {
 
 // Shared Bank & Tax Data Helpers (using global scoreboard to bypass behavior pack namespace isolation)
 function getSharedValue(key, defaultValue) {
+  let sbVal;
   try {
     const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
     if (obj) {
       const val = obj.getScore(key);
-      if (val !== undefined) return val;
+      if (val !== undefined && Number.isFinite(Number(val))) sbVal = Math.max(0, Math.floor(Number(val)));
     }
   } catch (e) {}
+  let dpVal;
   try {
     const dp = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", key);
-    if (dp !== undefined) return Number(dp);
+    if (dp !== undefined && Number.isFinite(Number(dp))) dpVal = Math.max(0, Math.floor(Number(dp)));
   } catch (e) {}
+  if (sbVal !== undefined) return sbVal;
+  if (dpVal !== undefined) return dpVal;
   return defaultValue;
 }
 
 function setSharedValue(key, value) {
+  const clean = Math.max(0, Math.floor(Number(value) || 0));
+  if (!Number.isSafeInteger(clean)) return;
   try {
     const obj = world.scoreboard.getObjective("bank_vault") || world.scoreboard.addObjective("bank_vault", "Bank Vault");
     if (obj) {
-      obj.setScore(key, Math.floor(value));
+      obj.setScore(key, Math.min(MAX_SCOREBOARD_BALANCE, clean));
     }
   } catch (e) {}
   try {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", key, value);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", key, clean, { immediate: true, intentional: clean === 0 });
   } catch (e) {}
 }
 
@@ -957,7 +1004,7 @@ function getVaultFunds() {
   return getSharedValue("bank_vault_funds", 0);
 }
 function setVaultFunds(val) {
-  setSharedValue("bank_vault_funds", val);
+  setSharedValue("bank_vault_funds", Math.max(0, Math.floor(Number(val) || 0)));
 }
 
 function getShopBuyTaxRate() {
@@ -1140,66 +1187,19 @@ function refreshTopMoneySidebar() {
         ? `§c❄ §6§lBANCA §8| §a${onlineCount} ON §c❄`
         : `§6§lBANCA §8| §a${onlineCount} ON`;
 
-      const registry = getGlobalAccountRegistry();
-      const playerMap = new Map();
-
-      const participants = moneyObj.getParticipants();
-      for (const p of participants) {
-        const name = String(p?.displayName || p?.id || "").trim();
-        if (!name || name === "commands.scoreboard.players.offlinePlayerName") continue;
-        const cash = moneyObj.getScore(p) ?? 0;
-        playerMap.set(name, { name, cash, savings: 0, participant: p });
-      }
-
-      for (const name of Object.keys(registry)) {
-        if (name === "commands.scoreboard.players.offlinePlayerName") continue;
-        const acc = registry[name];
-        const savings = acc.savings ?? 0;
-        const cash = acc.cash ?? 0;
-        if (playerMap.has(name)) {
-          playerMap.get(name).savings = savings;
-        } else {
-          playerMap.set(name, { name, cash, savings, participant: null });
+      const ranked = getLiveRankedWealthRows(4);
+      if (ranked.length === 0) {
+        rows.push({ label: "§7Sin cuentas aún", score: 0 });
+      } else {
+        for (let i = 0; i < ranked.length; i++) {
+          const entry = ranked[i];
+          const displayName = entry.hidden ? "§7Anónimo" : formatSidebarName(entry.lastName, 13);
+          const label = formatSidebarRankEntry(i, displayName, usedLabels);
+          rows.push({ label, score: entry.totalWealth });
         }
       }
 
-      for (const p of allPlayers) {
-        if (!p || !p.name) continue;
-        const name = p.name;
-        const cash = getScore(p);
-        const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", p, BANK_SAVINGS_PROPERTY) ?? 0);
-        playerMap.set(name, { name, cash, savings, participant: p });
-      }
-
-      // La sidebar representa a quienes están conectados. Las identidades
-      // persistidas de jugadores desconectados no tienen una entidad fiable y
-      // pueden mostrarse como "Anónimo"; por eso nunca entran al top.
-      const sortedList = [];
-      for (const player of allPlayers) {
-        const name = player.name;
-        const data = playerMap.get(name) || { cash: getScore(player), savings: 0 };
-        const totalAssets = Math.max(0, Math.floor((data.cash ?? 0) + (data.savings ?? 0)));
-        const isHidden = isPlayerHiddenFromLeaderboard(player);
-
-        sortedList.push({
-          name,
-          totalAssets,
-          isHidden,
-          participant: player
-        });
-      }
-
-      sortedList.sort((a, b) => b.totalAssets - a.totalAssets);
-      const top4 = sortedList.slice(0, 4);
-
-      for (let i = 0; i < top4.length; i++) {
-        const entry = top4[i];
-        const displayName = entry.isHidden ? "§7Anónimo" : formatSidebarName(entry.name, 13);
-        const label = formatSidebarRankEntry(i, displayName, usedLabels);
-        rows.push({ label, score: entry.totalAssets });
-      }
-
-      const currentVault = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0)));
+      const currentVault = Math.max(0, Math.floor(Number(getVaultFunds() ?? 0)));
       rows.push({ label: "§b✦ §3Bóveda", score: currentVault });
     }
 
@@ -1266,7 +1266,8 @@ function getScore(player) {
   const obj = getObjective();
   if (!obj) return 0;
   try {
-    return (function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return 0;}} })(obj, player) ?? 0;
+    const raw = (function(o, p){ try{return o.getScore(p) ?? 0;}catch(e){try{return o.getScore(p.name) ?? 0;}catch(e2){return 0;}} })(obj, player) ?? 0;
+    return sanitizeStoredMoney(raw, MAX_SCOREBOARD_BALANCE);
   } catch (e) { ErrorReporter.report(e, { addonId: "currency_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     return 0;
   }
@@ -1294,7 +1295,14 @@ function setScore(player, amount, reason = "unspecified") {
       console.warn(`[ECONOMY_TX] REJECT write_mismatch player=${player?.name || player} expected=${normalizedAmount} actual=${persisted} reason=${reason}`);
       return false;
     }
-    system.run(() => refreshTopMoneySidebar());
+    if (typeof player === "object" && player?.name) {
+      system.run(() => {
+        try { syncPlayerWealthSnapshot(player, { immediate: false }); } catch (e) {}
+        refreshTopMoneySidebar();
+      });
+    } else {
+      system.run(() => refreshTopMoneySidebar());
+    }
     return true;
   } catch (e) { ErrorReporter.report(e, { addonId: "currency_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn(`[ECONOMY_TX] REJECT write_failed player=${player?.name || player} amount=${normalizedAmount} reason=${reason} error=${e}`);
@@ -1608,7 +1616,7 @@ function processMoneyRemove(sender, targetName, amountStr) {
   target.sendMessage(`§b§l[§3Economía§b§l]§r §7Un administrador te ha retirado §a$${toRemove} §7de tu saldo.`);
 }
 
-const targetCommands = ["dinero", "bal", "money", "pay", "moneyadd", "moneyremove", "banco", "bank"];
+const targetCommands = ["dinero", "bal", "money", "pay", "moneyadd", "moneyremove", "banco", "bank", "baltop", "ricos", "topdinero"];
 
 function registerCustomCommands() {
   const startupSignal = system?.beforeEvents?.startup;
@@ -1842,16 +1850,39 @@ function registerCustomCommands() {
           }
         );
       }
+      for (const name of ["baltop", "ricos", "topdinero"]) {
+        register(
+          {
+            name: `${COMMAND_NAMESPACE}:${name}`,
+            description: "Muestra el Ranking de Jugadores Más Ricos",
+            permissionLevel: CommandPermissionLevel.Any,
+          },
+          (origin) => {
+            const sender = origin?.sourceEntity;
+            if (!sender) return commandError("Este comando solo puede usarse por jugador.");
+            system.run(() => {
+              handleCommand(sender, "baltop", ["baltop"]);
+            });
+            return commandOk("Ranking abierto.");
+          }
+        );
+      }
     } catch (e) { ErrorReporter.report(e, { addonId: "currency_addon", moduleId: "main.js", operation: "register-bank-command", category: "runtime" }); }
   });
 }
 
 registerCustomCommands();
 
-// Manejador de comandos por /scriptevent
+// Manejador de comandos por /scriptevent y bus IPC cross-addon autoritativo
 try {
   if (system && system.afterEvents && system.afterEvents.scriptEventReceive && typeof system.afterEvents.scriptEventReceive.subscribe === "function") {
     system.afterEvents.scriptEventReceive.subscribe((event) => {
+      if (event.id === "currency:sync_tx" || event.id === "currency:vault_tx" || event.id === "currency:wealth_ping") {
+        // Seguridad: jamás aceptar eventos originados por jugadores
+        if (event.sourceEntity && event.sourceEntity.typeId === "minecraft:player") return;
+        system.run(() => handleCrossAddonCurrencyEvent(event.id, event.message));
+        return;
+      }
       if (event.id !== "cmd") return;
       const message = String(event.message || "").trim();
       if (!message) return;
@@ -1952,6 +1983,11 @@ async function handleCommand(player, command, args) {
     openGeneralBankMenu(player);
     return;
   }
+
+  if (["baltop", "ricos", "topdinero"].includes(command)) {
+    openBankLeaderboardDialog(player);
+    return;
+  }
   
   if (command === "moneyadd") {
     if (!isPlayerOp(player)) {
@@ -1977,16 +2013,6 @@ async function handleCommand(player, command, args) {
 // Propietario/Gobernador: ElOmar3
 // ==========================================
 
-const BANK_SAVINGS_PROPERTY = "bank_savings_v1";
-const BANK_LOAN_PROPERTY = "bank_loan_v1";
-// El capital entregado por un préstamo no puede convertirse en una transferencia
-// entre jugadores. Se libera únicamente al amortizar la deuda correspondiente.
-const BANK_LOAN_TRANSFER_LOCK_PROPERTY = "bank_loan_transfer_lock_v1";
-const BANK_INTEREST_COOLDOWN_PROPERTY = "bank_interest_cooldown_v1";
-const GLOBAL_INTEREST_RATE_PROPERTY = "global_bank_interest_rate_v1";
-const MAX_LOAN_AMOUNT = 50000;
-const LOAN_INTEREST_RATE = 1.05; // 5% de tarifa administrativa al solicitar
-
 function getLoanTransferLock(player) {
   const loan = Math.max(0, Math.floor(Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0)));
   if (loan <= 0) return 0;
@@ -2007,206 +2033,694 @@ function getAvailableTransferBalance(player) {
 
 function releaseLoanTransferLock(player, payment, nextLoan) {
   if (nextLoan <= 0) {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined, { immediate: true, intentional: true });
     return;
   }
   const lock = getLoanTransferLock(player);
   globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_TRANSFER_LOCK_PROPERTY, Math.max(0, lock - Math.max(0, payment)));
 }
 
-// El efectivo ya vive de forma autoritativa en el scoreboard `money`. Nunca
-// se replica en la libreta JSON: cada cambio de saldo reserializaba el
-// registro mundial completo y generaba una tormenta de dynamic properties.
+function isCurrencyStorageReady() {
+  if (typeof globalThis.__sqlite_is_hydrated_v3__ === "function" && globalThis.__sqlite_is_hydrated_v3__("currency_addon")) {
+    return true;
+  }
+  return typeof globalThis.__sqlite_is_ready_v3__ !== "function" || Boolean(globalThis.__sqlite_is_ready_v3__("currency_addon"));
+}
 
-function updateGlobalAccountRegistry(playerName, savings, loan, cash = null) {
+function getBankSavingsObjective() {
   try {
-    let registry = {};
-    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-    registry = globalThis.__sqlite_read_json_v3__(raw, {});
+    return world.scoreboard.getObjective("bank_savings") || world.scoreboard.addObjective("bank_savings", "Ahorros Banco");
+  } catch (e) {
+    return null;
+  }
+}
 
-    const previous = registry[playerName];
-    const nextSavings = Number(savings);
-    const nextLoan = Number(loan);
+function syncSavingsToScoreboard(player, amount) {
+  if (!player || typeof player === "string") return;
+  const clean = sanitizeStoredMoney(amount, MAX_OPERATIONAL_BALANCE);
+  try {
+    const obj = getBankSavingsObjective();
+    if (!obj) return;
+    const prev = (() => {
+      try { return obj.getScore(player); } catch (e) { try { return obj.getScore(player.name); } catch (e2) { return undefined; } }
+    })();
+    if (prev === clean) return;
+    try { obj.setScore(player, clean); } catch (e) { obj.setScore(player.name, clean); }
+  } catch (e) {}
+}
+
+function readLiveSavings(player) {
+  if (!player) return 0;
+  const dpRaw = globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY);
+  const dpVal = sanitizeStoredMoney(dpRaw, MAX_OPERATIONAL_BALANCE);
+  if (typeof player === "string") return dpVal;
+  try {
+    const obj = world.scoreboard.getObjective("bank_savings");
+    if (obj) {
+      let sb;
+      try { sb = obj.getScore(player); } catch (e) { sb = obj.getScore(player.name); }
+      if (sb !== undefined && sb !== null && Number.isFinite(Number(sb))) {
+        return sanitizeStoredMoney(sb, MAX_OPERATIONAL_BALANCE);
+      }
+    }
+  } catch (e) {}
+  return dpVal;
+}
+
+function getGlobalAccountRegistry() {
+  try {
+    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", BANK_REGISTRY_KEY);
+    return normalizeAccountRegistry(raw);
+  } catch (e) {}
+  return {};
+}
+
+function saveGlobalAccountRegistry(registry, immediate = true) {
+  try {
+    const normalized = normalizeAccountRegistry(registry);
+    const serialized = JSON.stringify(normalized);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", BANK_REGISTRY_KEY, serialized, {
+      immediate: Boolean(immediate),
+      intentional: Object.keys(normalized).length === 0,
+    });
+    return true;
+  } catch (e) {
+    console.error("Error guardando registro global de cuentas: " + e);
+    return false;
+  }
+}
+
+function loadWealthIndex() {
+  try {
+    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", WEALTH_INDEX_KEY);
+    return normalizeWealthIndex(raw);
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveWealthIndex(index, immediate = false) {
+  try {
+    const normalized = normalizeWealthIndex(index);
+    const serialized = JSON.stringify(normalized);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", WEALTH_INDEX_KEY, serialized, {
+      immediate: Boolean(immediate),
+      intentional: Object.keys(normalized).length === 0,
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getOfflinePendingMap(registryOverride = null) {
+  const map = new Map();
+  const addPending = (rawName, rawAmt) => {
+    const key = normalizeAccountKey(rawName);
+    const amt = sanitizeStoredMoney(rawAmt, MAX_SCOREBOARD_BALANCE);
+    if (!key || amt <= 0) return;
+    map.set(key, Math.min(MAX_SCOREBOARD_BALANCE, (map.get(key) || 0) + amt));
+  };
+
+  try {
+    const reg = registryOverride || getGlobalAccountRegistry();
+    for (const [k, acc] of Object.entries(reg)) {
+      addPending(acc?.displayName || k, acc?.pendingCash ?? 0);
+    }
+  } catch (e) {}
+
+  try {
+    const rawWorldPayouts = globalThis.__sqlite_get_prop_v2__("survival_world_addon", "world", "offline_payouts_db");
+    const payouts = parseJsonSafe(rawWorldPayouts, {});
+    if (payouts && typeof payouts === "object") {
+      for (const [ownerKey, rec] of Object.entries(payouts)) {
+        addPending(rec?.ownerName || ownerKey, rec?.totalAmount ?? 0);
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const rawAuctionPending = globalThis.__sqlite_get_prop_v2__("auction_house_addon", "world", "auction_pending_proceeds_v1");
+    const pending = parseJsonSafe(rawAuctionPending, {});
+    if (pending && typeof pending === "object") {
+      for (const [ownerKey, rec] of Object.entries(pending)) {
+        addPending(rec?.name || ownerKey, rec?.amount ?? 0);
+      }
+    }
+  } catch (e) {}
+
+  return map;
+}
+
+const playerWealthSigCache = new Map();
+
+function syncPlayerWealthSnapshot(player, { immediate = false, registryOverride = null, pendingMapOverride = null, force = false } = {}) {
+  if (!player || !player.name || !isCurrencyStorageReady()) return false;
+  const key = normalizeAccountKey(player.name);
+  if (!key) return false;
+
+  const cash = getScore(player);
+  const savings = readLiveSavings(player);
+  const fixedDeposit = computeFixedDepositValue(getFixedDeposit(player));
+  const market = getStockMarketData();
+  const stocksValue = computePortfolioValue(getPlayerPortfolio(player), market);
+  const pendingMap = pendingMapOverride || getOfflinePendingMap(registryOverride);
+  const offlinePending = pendingMap.get(key) || 0;
+  const loan = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE);
+  const hidden = isPlayerHiddenFromLeaderboard(player);
+
+  const candidate = {
+    key,
+    lastName: cleanDisplayName(player.name, key),
+    playerId: String(player.id || ""),
+    cash,
+    savings,
+    fixedDeposit,
+    stocksValue,
+    offlinePending,
+    loan,
+    hidden,
+    updatedAt: Date.now(),
+  };
+
+  const nextSig = computeWealthSignature(candidate);
+  if (!force && !immediate && playerWealthSigCache.get(key) === nextSig) {
+    return false;
+  }
+
+  const index = loadWealthIndex();
+  const { changed } = upsertWealthEntry(index, candidate);
+  playerWealthSigCache.set(key, nextSig);
+  if (!changed) return false;
+  return saveWealthIndex(index, immediate);
+}
+
+function getLiveRankedWealthRows(limit = 50) {
+  const index = loadWealthIndex();
+  const registry = getGlobalAccountRegistry();
+  const pendingMap = getOfflinePendingMap(registry);
+  const market = getStockMarketData();
+
+  // Incorporar cuentas del registro que aún no estuvieran en wealth_index_v1 sin perder datos
+  for (const [regKey, acc] of Object.entries(registry)) {
+    const key = normalizeAccountKey(acc?.displayName || regKey);
+    if (!key) continue;
+    const existing = index[key];
+    const pendingAmt = pendingMap.get(key) || 0;
+    if (!existing) {
+      upsertWealthEntry(index, {
+        key,
+        lastName: cleanDisplayName(acc.displayName || regKey, key),
+        playerId: acc.playerId || "",
+        cash: 0,
+        savings: sanitizeStoredMoney(acc.savings, MAX_OPERATIONAL_BALANCE),
+        fixedDeposit: 0,
+        stocksValue: 0,
+        offlinePending: pendingAmt,
+        loan: sanitizeStoredMoney(acc.loan, MAX_OPERATIONAL_BALANCE),
+        hidden: Boolean(acc.hidden),
+        updatedAt: Number(acc.lastUpdate || 0),
+      });
+    } else {
+      existing.offlinePending = pendingAmt;
+      existing.savings = Math.max(0, existing.savings);
+      if (acc.savings !== undefined && existing.updatedAt < Number(acc.lastUpdate || 0)) {
+        existing.savings = sanitizeStoredMoney(acc.savings, MAX_OPERATIONAL_BALANCE);
+      }
+      if (acc.hidden !== undefined) existing.hidden = Boolean(acc.hidden);
+      existing.totalWealth = computeWealthTotal(existing);
+    }
+  }
+
+  // Fusionar jugadores conectados con valores 100% en vivo
+  for (const player of world.getAllPlayers()) {
+    if (!player || !player.isValid || !player.name) continue;
+    const key = normalizeAccountKey(player.name);
+    if (!key) continue;
+    upsertWealthEntry(index, {
+      key,
+      lastName: cleanDisplayName(player.name, key),
+      playerId: String(player.id || ""),
+      cash: getScore(player),
+      savings: readLiveSavings(player),
+      fixedDeposit: computeFixedDepositValue(getFixedDeposit(player)),
+      stocksValue: computePortfolioValue(getPlayerPortfolio(player), market),
+      offlinePending: pendingMap.get(key) || 0,
+      loan: sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE),
+      hidden: isPlayerHiddenFromLeaderboard(player),
+      updatedAt: Date.now(),
+    });
+  }
+
+  return buildRankedWealthList(index, { limit, includeZero: true });
+}
+
+function recalculateAndAuditWealthIndex(immediate = true) {
+  const rawReg = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", BANK_REGISTRY_KEY);
+  const parsedRawReg = parseJsonSafe(rawReg, {});
+  const rawRegCount = parsedRawReg && typeof parsedRawReg === "object" ? Object.keys(parsedRawReg).length : 0;
+  const cleanReg = normalizeAccountRegistry(parsedRawReg);
+
+  const rawIndex = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", WEALTH_INDEX_KEY);
+  const parsedRawIndex = parseJsonSafe(rawIndex, {});
+  const rawIdxCount = parsedRawIndex && typeof parsedRawIndex === "object" ? Object.keys(parsedRawIndex).length : 0;
+  const cleanIndex = normalizeWealthIndex(parsedRawIndex);
+
+  const duplicatesMerged = Math.max(0, rawRegCount - Object.keys(cleanReg).length) + Math.max(0, rawIdxCount - Object.keys(cleanIndex).length);
+  const pendingMap = getOfflinePendingMap(cleanReg);
+  const market = getStockMarketData();
+
+  for (const [regKey, acc] of Object.entries(cleanReg)) {
+    const key = normalizeAccountKey(acc.displayName || regKey);
+    if (!key) continue;
+    const prev = cleanIndex[key];
+    upsertWealthEntry(cleanIndex, {
+      key,
+      lastName: cleanDisplayName(acc.displayName || prev?.lastName || key, key),
+      playerId: acc.playerId || prev?.playerId || "",
+      cash: prev ? prev.cash : 0,
+      savings: sanitizeStoredMoney(acc.savings, MAX_OPERATIONAL_BALANCE),
+      fixedDeposit: prev ? prev.fixedDeposit : 0,
+      stocksValue: prev ? prev.stocksValue : 0,
+      offlinePending: pendingMap.get(key) || 0,
+      loan: sanitizeStoredMoney(acc.loan, MAX_OPERATIONAL_BALANCE),
+      hidden: Boolean(acc.hidden || prev?.hidden),
+      updatedAt: Math.max(Number(acc.lastUpdate || 0), Number(prev?.updatedAt || 0)),
+    });
+  }
+
+  for (const [key, pendingAmt] of pendingMap.entries()) {
+    const prev = cleanIndex[key];
+    if (!prev) {
+      upsertWealthEntry(cleanIndex, {
+        key,
+        lastName: cleanReg[key]?.displayName || key,
+        playerId: cleanReg[key]?.playerId || "",
+        cash: 0,
+        savings: 0,
+        fixedDeposit: 0,
+        stocksValue: 0,
+        offlinePending: pendingAmt,
+        loan: 0,
+        hidden: false,
+        updatedAt: Date.now(),
+      });
+    } else {
+      prev.offlinePending = pendingAmt;
+      prev.totalWealth = computeWealthTotal(prev);
+    }
+  }
+
+  for (const player of world.getAllPlayers()) {
+    if (!player || !player.isValid || !player.name) continue;
+    const key = normalizeAccountKey(player.name);
+    if (!key) continue;
+    const savings = readLiveSavings(player);
+    syncSavingsToScoreboard(player, savings);
+    const loan = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE);
+    upsertWealthEntry(cleanIndex, {
+      key,
+      lastName: cleanDisplayName(player.name, key),
+      playerId: String(player.id || ""),
+      cash: getScore(player),
+      savings,
+      fixedDeposit: computeFixedDepositValue(getFixedDeposit(player)),
+      stocksValue: computePortfolioValue(getPlayerPortfolio(player), market),
+      offlinePending: pendingMap.get(key) || 0,
+      loan,
+      hidden: isPlayerHiddenFromLeaderboard(player),
+      updatedAt: Date.now(),
+    });
+    if (!cleanReg[key]) {
+      cleanReg[key] = { displayName: player.name, playerId: String(player.id || ""), savings, loan, pendingCash: 0, cashMigratedV2: true, lastUpdate: Date.now(), history: [] };
+    } else {
+      cleanReg[key].displayName = player.name;
+      cleanReg[key].playerId = String(player.id || cleanReg[key].playerId || "");
+      cleanReg[key].savings = savings;
+      cleanReg[key].loan = loan;
+      cleanReg[key].lastUpdate = Date.now();
+    }
+  }
+
+  saveGlobalAccountRegistry(cleanReg, immediate);
+  saveWealthIndex(cleanIndex, immediate);
+  playerWealthSigCache.clear();
+  system.run(() => refreshTopMoneySidebar());
+
+  const ranked = buildRankedWealthList(cleanIndex, { limit: 100, includeZero: true });
+  return {
+    totalAccounts: ranked.length,
+    duplicatesMerged,
+    ranked,
+  };
+}
+
+function updateGlobalAccountRegistry(playerName, savings, loan, _cashIgnored = null, opts = {}) {
+  try {
+    const key = normalizeAccountKey(playerName);
+    if (!key) return;
+    const registry = getGlobalAccountRegistry();
+    const previous = registry[key];
+    const nextSavings = sanitizeStoredMoney(savings, MAX_OPERATIONAL_BALANCE);
+    const nextLoan = sanitizeStoredMoney(loan, MAX_OPERATIONAL_BALANCE);
     let nextCbu = previous?.cbu;
     let nextAlias = previous?.alias;
+    let nextPlayerId = previous?.playerId;
 
-    try {
-      const p = world.getAllPlayers().find(pl => pl.name.toLowerCase() === playerName.toLowerCase());
-      if (p) {
+    const p = world.getAllPlayers().find((pl) => normalizeAccountKey(pl?.name) === key);
+    if (p) {
+      try {
         nextCbu = getPlayerCBU(p);
         nextAlias = getPlayerAlias(p);
-      }
-    } catch (err) {}
+        nextPlayerId = String(p.id || nextPlayerId || "");
+      } catch (err) {}
+    }
 
+    const displayName = cleanDisplayName(p?.name || playerName, previous?.displayName || key);
     const accountChanged = !previous
+      || previous.displayName !== displayName
       || Number(previous.savings) !== nextSavings
       || Number(previous.loan) !== nextLoan
       || previous.cbu !== nextCbu
-      || previous.alias !== nextAlias;
+      || previous.alias !== nextAlias
+      || (nextPlayerId && previous.playerId !== nextPlayerId);
+
     if (!accountChanged) return;
 
     const now = Date.now();
-
-    const account = previous || { savings: 0, loan: 0, lastUpdate: now, history: [] };
+    const account = previous || {
+      displayName,
+      playerId: nextPlayerId,
+      savings: 0,
+      loan: 0,
+      pendingCash: 0,
+      cashMigratedV2: true,
+      lastUpdate: now,
+      history: [],
+    };
+    account.displayName = displayName;
+    if (nextPlayerId) account.playerId = nextPlayerId;
     account.savings = nextSavings;
     account.loan = nextLoan;
     account.cbu = nextCbu;
     account.alias = nextAlias;
     account.lastUpdate = now;
-    registry[playerName] = account;
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+    registry[key] = account;
+    saveGlobalAccountRegistry(registry, Boolean(opts.immediate));
   } catch (e) {
     console.error("Error actualizando registro global de cuentas: " + e);
   }
 }
 
-function logPlayerTransaction(playerName, type, amount, details) {
+function logPlayerTransaction(playerName, type, amount, details, opts = {}) {
   try {
-    let registry = {};
-    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-    registry = globalThis.__sqlite_read_json_v3__(raw, {});
-    
-    if (!registry[playerName]) {
-      registry[playerName] = { savings: 0, loan: 0, lastUpdate: Date.now(), history: [] };
+    const key = normalizeAccountKey(playerName);
+    if (!key) return;
+    const registry = getGlobalAccountRegistry();
+    if (!registry[key]) {
+      registry[key] = {
+        displayName: cleanDisplayName(playerName, key),
+        savings: 0,
+        loan: 0,
+        pendingCash: 0,
+        cashMigratedV2: true,
+        lastUpdate: Date.now(),
+        history: [],
+      };
     }
-    
-    if (!registry[playerName].history) {
-      registry[playerName].history = [];
-    }
-    
-    registry[playerName].history.unshift({
+    if (!Array.isArray(registry[key].history)) registry[key].history = [];
+    registry[key].history.unshift({
       timestamp: Date.now(),
-      type: type,
-      amount: Number(amount),
-      details: details
+      type: String(type || "Movimiento"),
+      amount: sanitizeStoredMoney(amount, MAX_SCOREBOARD_BALANCE),
+      details: String(details || ""),
     });
-    
-    if (registry[playerName].history.length > 5) {
-      registry[playerName].history = registry[playerName].history.slice(0, 5);
+    if (registry[key].history.length > 5) {
+      registry[key].history = registry[key].history.slice(0, 5);
     }
-    
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+    saveGlobalAccountRegistry(registry, Boolean(opts.immediate));
   } catch (e) {
     console.error("Error al registrar transacción: " + e);
   }
 }
 
-function getGlobalAccountRegistry() {
+function setPlayerBankDetails(player, savings, loan, opts = {}) {
+  const cleanSavings = sanitizeStoredMoney(savings, MAX_OPERATIONAL_BALANCE);
+  const cleanLoan = sanitizeStoredMoney(loan, MAX_OPERATIONAL_BALANCE);
+  globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY, cleanSavings, { immediate: true, intentional: cleanSavings === 0 });
+  globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY, cleanLoan, { immediate: true, intentional: cleanLoan === 0 });
+  syncSavingsToScoreboard(player, cleanSavings);
+  updateGlobalAccountRegistry(player.name, cleanSavings, cleanLoan, null, { immediate: opts.immediate !== false });
+  syncPlayerWealthSnapshot(player, { immediate: opts.immediate !== false });
+  system.run(() => refreshTopMoneySidebar());
+}
+
+function handleCrossAddonCurrencyEvent(eventId, rawMessage) {
   try {
-    const raw = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2");
-    return globalThis.__sqlite_read_json_v3__(raw, {});
-  } catch (e) {}
-  return {};
+    if (eventId === "currency:wealth_ping") {
+      const msg = String(rawMessage || "").trim();
+      let playerName = msg;
+      if (msg.startsWith("{")) {
+        const parsed = parseJsonSafe(msg, {});
+        playerName = String(parsed?.playerName || "");
+      }
+      const pKey = normalizeAccountKey(playerName);
+      if (pKey) {
+        const p = world.getAllPlayers().find((pl) => pl?.isValid && normalizeAccountKey(pl.name) === pKey);
+        if (p) {
+          syncPlayerWealthSnapshot(p, { immediate: false });
+        }
+      }
+      refreshTopMoneySidebar();
+      return;
+    }
+
+    if (eventId === "currency:vault_tx") {
+      const payload = parseJsonSafe(rawMessage, null);
+      if (!payload || typeof payload !== "object") return;
+      const delta = Math.trunc(Number(payload.delta) || 0);
+      if (!Number.isSafeInteger(delta) || delta === 0) return;
+      const currentVault = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds"), MAX_SCOREBOARD_BALANCE);
+      const nextVault = Math.max(0, currentVault + delta);
+      setVaultFunds(nextVault);
+      if (payload.logType) {
+        logPublicStateTransaction(String(payload.logType), Math.abs(delta), String(payload.actor || "Sistema"), String(payload.details || "Ingreso a bóveda"));
+      }
+      refreshTopMoneySidebar();
+      return;
+    }
+
+    if (eventId === "currency:sync_tx") {
+      const payload = parseJsonSafe(rawMessage, null);
+      if (!payload || typeof payload !== "object") return;
+      const action = String(payload.action || "");
+      const pKey = normalizeAccountKey(payload.playerName);
+      if (!pKey) return;
+      const player = world.getAllPlayers().find((pl) => pl?.isValid && normalizeAccountKey(pl.name) === pKey);
+
+      if (action === "debit_adjust") {
+        const delta = Math.trunc(Number(payload.delta) || 0);
+        if (!Number.isSafeInteger(delta) || delta === 0) return;
+        const registry = getGlobalAccountRegistry();
+        const hasExplicitAfter = payload.after !== undefined && payload.after !== null && Number.isSafeInteger(Number(payload.after)) && Number(payload.after) >= 0;
+        const baseFromRegistry = sanitizeStoredMoney(registry[pKey]?.savings ?? (player ? readLiveSavings(player) : 0), MAX_OPERATIONAL_BALANCE);
+        const nextSavings = hasExplicitAfter
+          ? Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, Number(payload.after)))
+          : Math.max(0, Math.min(MAX_OPERATIONAL_BALANCE, baseFromRegistry + delta));
+        if (player) {
+          const loan = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE);
+          setPlayerBankDetails(player, nextSavings, loan, { immediate: true });
+        } else {
+          if (!registry[pKey]) {
+            registry[pKey] = { displayName: cleanDisplayName(payload.playerName, pKey), savings: nextSavings, loan: 0, pendingCash: 0, cashMigratedV2: true, lastUpdate: Date.now(), history: [] };
+          } else {
+            registry[pKey].savings = nextSavings;
+            registry[pKey].lastUpdate = Date.now();
+          }
+          saveGlobalAccountRegistry(registry, true);
+        }
+        if (payload.txType) {
+          logPlayerTransaction(payload.playerName, String(payload.txType), Math.abs(delta), String(payload.details || "Operación bancaria"), { immediate: true });
+        }
+      } else if (action === "tx_log") {
+        if (payload.txType) {
+          logPlayerTransaction(payload.playerName, String(payload.txType), Number(payload.amount || 0), String(payload.details || ""), { immediate: false });
+        }
+        if (player) syncPlayerWealthSnapshot(player, { immediate: false });
+      }
+    }
+  } catch (e) {
+    ErrorReporter.report(e, { addonId: "currency_addon", moduleId: "main.js", operation: "handleCrossAddonCurrencyEvent", category: "runtime" });
+  }
 }
 
-function setPlayerBankDetails(player, savings, loan) {
-  globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY, savings);
-  globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY, loan);
-  updateGlobalAccountRegistry(player.name, savings, loan, getScore(player));
+function creditOfflineCashToRegistry(targetName, amount, txType, details) {
+  const delta = sanitizeStoredMoney(amount, MAX_OPERATIONAL_BALANCE);
+  if (delta <= 0) return false;
+  const key = normalizeAccountKey(targetName);
+  if (!key) return false;
+  const registry = getGlobalAccountRegistry();
+  if (!registry[key]) {
+    registry[key] = {
+      displayName: cleanDisplayName(targetName, key),
+      savings: 0,
+      loan: 0,
+      pendingCash: delta,
+      cashMigratedV2: true,
+      lastUpdate: Date.now(),
+      history: [],
+    };
+  } else {
+    registry[key].pendingCash = Math.min(MAX_SCOREBOARD_BALANCE, sanitizeStoredMoney(registry[key].pendingCash, MAX_SCOREBOARD_BALANCE) + delta);
+    registry[key].lastUpdate = Date.now();
+  }
+  saveGlobalAccountRegistry(registry, true);
+  if (txType) logPlayerTransaction(registry[key].displayName, txType, delta, details, { immediate: true });
+  return true;
 }
 
-// Sincronización al entrar al juego
+function applyPlayerSpawnBankSync(player, attempt = 0) {
+  if (!player || !player.isValid) return;
+  if (!isCurrencyStorageReady() && attempt < 24) {
+    system.runTimeout(() => applyPlayerSpawnBankSync(player, attempt + 1), 10);
+    return;
+  }
+
+  const registry = getGlobalAccountRegistry();
+  const key = normalizeAccountKey(player.name);
+  if (!key) return;
+  const acc = registry[key];
+
+  // Entregar dinero pendiente offline (CBU, facturas, contratos) en fragmentos seguros y solo limpiar tras confirmar cobro
+  if (acc && sanitizeStoredMoney(acc.pendingCash, MAX_SCOREBOARD_BALANCE) > 0) {
+    let remaining = sanitizeStoredMoney(acc.pendingCash, MAX_SCOREBOARD_BALANCE);
+    let deliveredTotal = 0;
+    while (remaining > 0) {
+      const chunk = Math.min(remaining, MAX_TRANSACTION_AMOUNT);
+      if (!addScore(player, chunk, "offline_transfer_claim")) break;
+      deliveredTotal += chunk;
+      remaining -= chunk;
+    }
+    if (deliveredTotal > 0) {
+      acc.pendingCash = remaining;
+      acc.lastUpdate = Date.now();
+      saveGlobalAccountRegistry(registry, true);
+      player.sendMessage(`§b§l[§6Banco§b§l]§r §aHas recibido §e$${deliveredTotal.toLocaleString("en-US")}§a de pagos/transferencias acumuladas mientras estabas desconectado.`);
+    }
+  }
+
+  // Migración segura sin Math.max rollback: solo heredar registry.savings si bank_savings_v1 nunca existió aún.
+  const rawSavings = globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY);
+  const rawLoan = globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY);
+
+  let resolvedSavings = sanitizeStoredMoney(rawSavings, MAX_OPERATIONAL_BALANCE);
+  if (rawSavings === undefined && acc && sanitizeStoredMoney(acc.savings, MAX_OPERATIONAL_BALANCE) > 0) {
+    resolvedSavings = sanitizeStoredMoney(acc.savings, MAX_OPERATIONAL_BALANCE);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY, resolvedSavings, { immediate: true });
+  }
+
+  let resolvedLoan = sanitizeStoredMoney(rawLoan, MAX_OPERATIONAL_BALANCE);
+  if (rawLoan === undefined && acc && sanitizeStoredMoney(acc.loan, MAX_OPERATIONAL_BALANCE) > 0) {
+    resolvedLoan = sanitizeStoredMoney(acc.loan, MAX_OPERATIONAL_BALANCE);
+    globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY, resolvedLoan, { immediate: true });
+  }
+
+  syncSavingsToScoreboard(player, resolvedSavings);
+  updateGlobalAccountRegistry(player.name, resolvedSavings, resolvedLoan, null, { immediate: true });
+  syncPlayerWealthSnapshot(player, { immediate: true });
+  refreshTopMoneySidebar();
+}
+
+// Reconciliación tras hidratación SQLite completa
+try {
+  globalThis.__sqlite_on_hydrated_v3__?.("currency_addon", () => {
+    system.run(() => {
+      try {
+        const dpVault = globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds");
+        if (dpVault !== undefined && Number.isFinite(Number(dpVault))) {
+          setVaultFunds(sanitizeStoredMoney(dpVault, MAX_SCOREBOARD_BALANCE));
+        }
+        for (const p of world.getAllPlayers()) {
+          if (p?.isValid) applyPlayerSpawnBankSync(p, 24);
+        }
+      } catch (e) {}
+    });
+  });
+} catch (e) {}
+
+// Sincronización al entrar al juego (espera hidratación real de SQLite)
 world.afterEvents.playerSpawn.subscribe((event) => {
   const player = event.player;
   if (!player || !player.isValid) return;
-  
-  const registry = getGlobalAccountRegistry();
-  const name = player.name;
-  
-  if (registry[name]) {
-    // Si hay transferencias o pagos acumulados mientras estuvo offline
-    if (registry[name].cash && Number(registry[name].cash) > 0) {
-      const pendingCash = Number(registry[name].cash);
-      delete registry[name].cash;
-      globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
-      addScore(player, pendingCash, "offline_transfer_claim");
-      player.sendMessage(`§b§l[§6Banco§b§l]§r §aHas recibido §e$${pendingCash}§a de pagos/transferencias acumuladas mientras estabas desconectado.`);
-    }
-    // Si los datos globales difieren, resolver manteniendo el valor válido de ahorros
-    const targetSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-    const targetLoan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
-    const registrySavings = Number(registry[name].savings ?? 0);
-    const resolvedSavings = Math.max(targetSavings, registrySavings);
-    const resolvedLoan = registry[name].loan !== undefined ? Number(registry[name].loan) : targetLoan;
-    
-    if (resolvedSavings !== targetSavings || resolvedLoan !== targetLoan) {
-      globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY, resolvedSavings);
-      globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY, resolvedLoan);
-    }
-    updateGlobalAccountRegistry(name, resolvedSavings, resolvedLoan, getScore(player));
-  } else {
-    // Si es nuevo, inicializar en el registro
-    const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-    const loan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
-    updateGlobalAccountRegistry(name, savings, loan);
-  }
+  system.run(() => applyPlayerSpawnBankSync(player, 0));
 });
 
 // Mapa para rastrear el dinero en mano y deducir préstamos automáticamente
 const playerLastMoneyMap = new Map();
 
-// Bucle periódico: Deducir préstamos e interés diario
+// Bucle periódico: Deducir préstamos, interés diario y refresco escalonado del índice de riqueza
 system.runInterval(() => {
   const interestRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", GLOBAL_INTEREST_RATE_PROPERTY) ?? 1.5);
   const now = Date.now();
-  
+  const ready = isCurrencyStorageReady();
+  const registrySnapshot = ready ? getGlobalAccountRegistry() : null;
+  const pendingMapSnapshot = ready ? getOfflinePendingMap(registrySnapshot) : null;
+
   for (const player of world.getAllPlayers()) {
     try {
       if (!player.isValid) continue;
-      
-      const nameLower = player.name.toLowerCase();
+
+      const nameLower = normalizeAccountKey(player.name);
+      if (!nameLower) continue;
       const handBal = getScore(player);
-      
-      // Sincronizar saldo en el registro global
-      const tempSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-      const tempLoan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
-      updateGlobalAccountRegistry(player.name, tempSavings, tempLoan, handBal);
-      
+
+      const tempSavings = readLiveSavings(player);
+      const tempLoan = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE);
+      syncSavingsToScoreboard(player, tempSavings);
+      if (ready) {
+        updateGlobalAccountRegistry(player.name, tempSavings, tempLoan, null, { immediate: false });
+        syncPlayerWealthSnapshot(player, { immediate: false, registryOverride: registrySnapshot, pendingMapOverride: pendingMapSnapshot });
+      }
+
       // 1. Detección automática de ingresos y deducción de préstamos (20% de ganancia)
       const lastBal = playerLastMoneyMap.get(nameLower) ?? handBal;
       playerLastMoneyMap.set(nameLower, handBal);
-      
+
       const skipUntil = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_skip_repay_until") ?? 0);
-      const loan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
-      
+      const loan = tempLoan;
+
       if (loan > 0 && handBal > lastBal) {
         if (now >= skipUntil) {
           const gain = handBal - lastBal;
           const payment = Math.min(loan, Math.floor(gain * 0.20));
           if (payment > 0) {
-            // Amortizar
             const nextHandBal = handBal - payment;
             setScore(player, nextHandBal, "bank_loan_repayment_auto");
-            playerLastMoneyMap.set(nameLower, nextHandBal); // Actualizar para evitar bucles
-            
+            playerLastMoneyMap.set(nameLower, nextHandBal);
+
             const nextLoan = loan - payment;
-            setPlayerBankDetails(player, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0), nextLoan);
+            setPlayerBankDetails(player, readLiveSavings(player), nextLoan);
             releaseLoanTransferLock(player, payment, nextLoan);
             logPlayerTransaction(player.name, "Deducción Préstamo (Auto)", payment, "Deducción automática de 20% de ganancias");
-            
-            // Depositar el cobro de la deuda en la bóveda del banco
-            try {
-              const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-              globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + payment);
-            } catch (e) {}
-            
+
+            setVaultFunds(getVaultFunds() + payment);
+
             player.sendMessage(`§b§l[§6Banco§b§l]§r §eSe ha descontado §c$${payment}§e (20% de tus ingresos) para abonar a tu préstamo. Deuda restante: §c$${nextLoan}§e.`);
           }
         } else {
-          // Grace period check (eg: after withdrawal) -> skip collection and update base balance
           playerLastMoneyMap.set(nameLower, handBal);
         }
       }
-      
+
       // 2. Interés Diario sobre Ahorros (cada 24 horas = 86400000 ms) basado en el saldo mínimo
-      const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+      const savings = readLiveSavings(player);
       if (savings > 0) {
         let minSavings = globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_min_savings_v1");
         if (minSavings === undefined || minSavings === null) {
           minSavings = savings;
           globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", minSavings);
         } else {
-          minSavings = Number(minSavings);
+          minSavings = sanitizeStoredMoney(minSavings, MAX_OPERATIONAL_BALANCE);
           if (savings < minSavings) {
             minSavings = savings;
             globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", minSavings);
@@ -2215,21 +2729,19 @@ system.runInterval(() => {
 
         const lastInterest = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_INTEREST_COOLDOWN_PROPERTY) ?? 0);
         if (now - lastInterest >= 24 * 60 * 60 * 1000) {
-          const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
+          const vaultFunds = getVaultFunds();
           const maxInterestAllowed = Math.min(vaultFunds, Math.min(5000, Math.floor(minSavings * (interestRate / 100))));
-          
+
           if (maxInterestAllowed > 0) {
-            setPlayerBankDetails(player, savings + maxInterestAllowed, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0));
+            setPlayerBankDetails(player, savings + maxInterestAllowed, sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE));
             logPlayerTransaction(player.name, "Interés", maxInterestAllowed, "Interés diario ganado en ahorros");
-            try {
-              globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", Math.max(0, vaultFunds - maxInterestAllowed));
-            } catch (e) {}
+            setVaultFunds(Math.max(0, vaultFunds - maxInterestAllowed));
             player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Has recibido §e$${maxInterestAllowed}§a de interés diario (${interestRate}%) basado en tu saldo mínimo de $${minSavings} de las últimas 24 horas!`);
           } else if (minSavings > 0 && vaultFunds <= 0) {
             player.sendMessage("§b§l[§6Banco§b§l]§r §cEl Banco General no pudo pagarte tus intereses hoy por falta de liquidez en sus fondos de reserva.");
           }
           globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_INTEREST_COOLDOWN_PROPERTY, now);
-          globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", savings + maxInterestAllowed); // Reset minimum savings for the next period
+          globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", savings + maxInterestAllowed);
         }
       } else {
         globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", 0);
@@ -2387,14 +2899,15 @@ function openBankFixedDepositDialog(player) {
 
     modal.show(player).then((res) => {
       if (res.canceled) return;
-      const amount = Math.floor(Number(res.formValues[0]) || 0);
+      const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
       const planIdx = Number(res.formValues[1]) || 0;
       const currentHandBal = getScore(player);
 
-      if (amount <= 0 || isNaN(amount) || amount > currentHandBal) {
+      if (!amtCheck.ok || amtCheck.amount > currentHandBal) {
         playBankSound(player, "error", "§cMonto de inversión inválido o saldo insuficiente.");
         return;
       }
+      const amount = amtCheck.amount;
       if (getFixedDeposit(player)) {
         playBankSound(player, "error", "§cYa tienes una inversión activa.");
         return;
@@ -2457,12 +2970,13 @@ function openBankClanMenu(player) {
 
       modal.show(player).then((r) => {
         if (r.canceled) return;
-        const val = Math.floor(Number(r.formValues[0]) || 0);
+        const amtCheck = validateStrictMoneyAmount(r.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
         const currentHandBal = getScore(player);
-        if (val <= 0 || isNaN(val) || val > currentHandBal) {
+        if (!amtCheck.ok || amtCheck.amount > currentHandBal) {
           playBankSound(player, "error", "§cMonto inválido o saldo insuficiente en mano.");
           return;
         }
+        const val = amtCheck.amount;
         if (setScore(player, currentHandBal - val, "clan_deposit")) {
           const freshRegistry = getClanAccountRegistry();
           const targetClan = freshRegistry[clanName] || { balance: 0, history: [] };
@@ -2487,13 +3001,14 @@ function openBankClanMenu(player) {
 
       modal.show(player).then((r) => {
         if (r.canceled) return;
-        const val = Math.floor(Number(r.formValues[0]) || 0);
+        const amtCheck = validateStrictMoneyAmount(r.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
         const freshRegistry = getClanAccountRegistry();
         const targetClan = freshRegistry[clanName] || { balance: 0, history: [] };
-        if (val <= 0 || isNaN(val) || val > targetClan.balance) {
+        if (!amtCheck.ok || amtCheck.amount > targetClan.balance) {
           playBankSound(player, "error", "§cMonto inválido o fondos insuficientes en el clan.");
           return;
         }
+        const val = amtCheck.amount;
         if (addScore(player, val, "clan_withdraw")) {
           targetClan.balance -= val;
           targetClan.history.unshift({ timestamp: Date.now(), player: player.name, amount: val, type: "withdraw" });
@@ -2560,7 +3075,7 @@ function openBankStockMarketDialog(player) {
       system.run(() => {
         if (!player || !player.isValid) return;
         const handCash = getScore(player);
-        const bankSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+        const bankSavings = readLiveSavings(player);
         const totalAvailable = handCash + bankSavings;
         const modal = new ModalFormData()
           .title("🛒 Comprar Acciones")
@@ -2578,13 +3093,13 @@ function openBankStockMarketDialog(player) {
           const unitPrice = currentMarket[sectorKey].price;
           const totalCost = qty * unitPrice;
 
-          if (isNaN(qty) || qty <= 0) {
+          if (!Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(totalCost) || totalCost <= 0 || totalCost > MAX_OPERATIONAL_BALANCE) {
             playBankSound(player, "error", "§cIngresa una cantidad válida (Ej: 100, 100k, 1m).");
             return;
           }
 
           const handCash = getScore(player);
-          const bankSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+          const bankSavings = readLiveSavings(player);
           const totalAvailable = handCash + bankSavings;
 
           if (totalCost > totalAvailable) {
@@ -2609,6 +3124,7 @@ function openBankStockMarketDialog(player) {
             const freshPortfolio = getPlayerPortfolio(player);
             freshPortfolio[sectorKey] = (freshPortfolio[sectorKey] || 0) + qty;
             setPlayerPortfolio(player, freshPortfolio);
+            syncPlayerWealthSnapshot(player, { immediate: true });
             playBankSound(player, "upgrade", `§aCompraste ${qty.toLocaleString()} acciones de ${currentMarket[sectorKey].name} por $${totalCost.toLocaleString()}.`);
             logPlayerTransaction(player.name, "Bolsa", totalCost, `Compra de ${qty} acc. (${sectorKey})`);
           } else {
@@ -2636,10 +3152,11 @@ function openBankStockMarketDialog(player) {
           const qty = parseQuantityHelper(r.formValues[1]);
           const freshPortfolio = getPlayerPortfolio(player);
           const currentOwned = freshPortfolio[sectorKey] || 0;
-          const unitPrice = market[sectorKey].price;
+          const currentMarket = getStockMarketData();
+          const unitPrice = currentMarket[sectorKey].price;
           const totalEarnings = qty * unitPrice;
 
-          if (isNaN(qty) || qty <= 0) {
+          if (!Number.isSafeInteger(qty) || qty <= 0 || !Number.isSafeInteger(totalEarnings) || totalEarnings <= 0 || totalEarnings > MAX_OPERATIONAL_BALANCE) {
             playBankSound(player, "error", "§cIngresa una cantidad válida (Ej: 100, 100k, 1m).");
             return;
           }
@@ -2649,11 +3166,18 @@ function openBankStockMarketDialog(player) {
             return;
           }
 
+          const handBefore = getScore(player);
+          if (handBefore + totalEarnings > MAX_OPERATIONAL_BALANCE) {
+            playBankSound(player, "error", "§cEsta venta excedería el tope máximo de efectivo permitido.");
+            return;
+          }
+
           freshPortfolio[sectorKey] = currentOwned - qty;
           setPlayerPortfolio(player, freshPortfolio);
 
           if (addScore(player, totalEarnings, "sell_stocks")) {
-            playBankSound(player, "income", `§aVendiste ${qty.toLocaleString()} acciones de ${market[sectorKey].name} por $${totalEarnings.toLocaleString()}.`);
+            syncPlayerWealthSnapshot(player, { immediate: true });
+            playBankSound(player, "income", `§aVendiste ${qty.toLocaleString()} acciones de ${currentMarket[sectorKey].name} por $${totalEarnings.toLocaleString()}.`);
             logPlayerTransaction(player.name, "Bolsa", totalEarnings, `Venta de ${qty} acc. (${sectorKey})`);
           } else {
             freshPortfolio[sectorKey] = currentOwned;
@@ -2716,12 +3240,13 @@ function openBankCheckDialog(player) {
 
       modal.show(player).then((r) => {
         if (r.canceled) return;
-        const val = Math.floor(Number(r.formValues[0]) || 0);
+        const amtCheck = validateStrictMoneyAmount(r.formValues[0], { min: 1, max: MAX_TRANSACTION_AMOUNT });
         const currentHandBal = getScore(player);
-        if (val <= 0 || isNaN(val) || val > currentHandBal) {
-          playBankSound(player, "error", "§cMonto inválido o dinero insuficiente.");
+        if (!amtCheck.ok || amtCheck.amount > currentHandBal) {
+          playBankSound(player, "error", "§cMonto inválido (1-$1,000,000) o dinero insuficiente.");
           return;
         }
+        const val = amtCheck.amount;
         const transferable = getAvailableTransferBalance(player);
         if (val > transferable) {
           playBankSound(player, "error", `§cNo puedes emitir un cheque con dinero prestado. Disponible: $${transferable}.`);
@@ -2798,12 +3323,13 @@ function openBankPayrollDialog(player) {
       modal.show(player).then((r) => {
         if (r.canceled) return;
         const targetName = playerNames[r.formValues[0]];
-        const amount = Math.floor(Number(r.formValues[1]) || 0);
+        const amtCheck = validateStrictMoneyAmount(r.formValues[1], { min: 1, max: MAX_TRANSACTION_AMOUNT });
 
-        if (amount <= 0 || isNaN(amount)) {
+        if (!amtCheck.ok) {
           playBankSound(player, "error", "§cMonto de sueldo inválido.");
           return;
         }
+        const amount = amtCheck.amount;
         payrolls.push({
           id: Date.now().toString(),
           employer: player.name,
@@ -2838,47 +3364,56 @@ function openBankPayrollDialog(player) {
   }).catch(() => {});
 }
 
-// Diálogo: Clasificación Financiera y Privacidad (Leaderboard)
+// Diálogo: Clasificación Financiera y Privacidad (Leaderboard Real Unificado)
 function openBankLeaderboardDialog(player) {
-  const registry = getGlobalAccountRegistry();
+  const rankedAll = getLiveRankedWealthRows(0);
   const isHidden = isPlayerHiddenFromLeaderboard(player);
+  const selfKey = normalizeAccountKey(player.name);
+  const top10 = rankedAll.slice(0, 10);
 
-  const list = [];
-  for (const name of Object.keys(registry)) {
-    if (name === "commands.scoreboard.players.offlinePlayerName") continue;
-    const acc = registry[name];
-    const totalAssets = (acc.savings ?? 0) + (acc.cash ?? 0);
-    
-    let hidden = isPlayerHiddenFromLeaderboard(world.getAllPlayers().find(pl => pl.name === name) || name);
-
-    list.push({ name, totalAssets, hidden });
+  let body = `§l§6TOP 10 MAGNATES DEL SERVIDOR\n§8(Patrimonio Total: Efectivo + Ahorros + Inversiones + Pendiente)\n\n`;
+  if (top10.length === 0) {
+    body += `§7Aún no hay cuentas registradas.\n`;
+  } else {
+    for (let i = 0; i < top10.length; i++) {
+      const item = top10[i];
+      const rank = i + 1;
+      const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "👤";
+      const isSelf = item.key === selfKey;
+      const displayName = item.hidden ? (isSelf ? "§7[Anónimo] (Tú)" : "§7[Anónimo]") : (isSelf ? `§b${item.lastName} (Tú)` : `§e${item.lastName}`);
+      const inv = item.fixedDeposit + item.stocksValue + item.offlinePending;
+      body += `${medal} §7#${rank} ${displayName}§7: §a$${item.totalWealth.toLocaleString("en-US")}\n` +
+              `§8   Efec: $${item.cash.toLocaleString("en-US")} | Bco: $${item.savings.toLocaleString("en-US")}${inv > 0 ? ` | Inv/Pend: $${inv.toLocaleString("en-US")}` : ""}\n`;
+    }
   }
 
-  list.sort((a, b) => b.totalAssets - a.totalAssets);
-  const top5 = list.slice(0, 5);
-
-  let body = `§l§6TOP 5 MAGNATES DEL SERVIDOR\n\n`;
-  let rank = 1;
-  for (const item of top5) {
-    const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "👤";
-    const isSelf = item.name === player.name;
-    const displayName = item.hidden ? (isSelf ? "§7[Anónimo] (Tú)" : "§7[Anónimo]") : `§e${item.name}`;
-    body += `${medal} §7#${rank} ${displayName}§7: §a$${item.totalAssets}\n`;
-    rank++;
+  const selfIdx = rankedAll.findIndex((entry) => entry.key === selfKey);
+  if (selfIdx !== -1) {
+    const me = rankedAll[selfIdx];
+    const myInv = me.fixedDeposit + me.stocksValue + me.offlinePending;
+    body += `\n§6📌 Tu Posición: §e#${selfIdx + 1} §7de §e${rankedAll.length} §8(Total: §a$${me.totalWealth.toLocaleString("en-US")}§8)`;
+    if (myInv > 0 || me.loan > 0) {
+      body += `\n§8   Desglose: Efec $${me.cash.toLocaleString("en-US")} | Bco $${me.savings.toLocaleString("en-US")} | Inv/Pend $${myInv.toLocaleString("en-US")}${me.loan > 0 ? ` | Deuda $${me.loan.toLocaleString("en-US")}` : ""}`;
+    }
   }
-  body += `\n§7Tu Privacidad: ${isHidden ? "§cANÓNIMO" : "§aVISIBLE"}\n` +
+
+  body += `\n\n§7Tu Privacidad: ${isHidden ? "§cANÓNIMO" : "§aVISIBLE"}\n` +
           `§8En modo Anónimo, tu posición y saldo permanecen en el ranking pero tu nombre se oculta.`;
 
   const form = new ActionFormData()
     .title("🏆 Ranking de Riqueza")
     .body(body)
     .button(`👁️ Privacidad: ${isHidden ? "§aMostrar mi Nombre" : "§cOcultar como Anónimo"}`)
+    .button("🔄 Actualizar Ranking")
     .button("🔙 Volver");
 
   form.show(player).then((res) => {
     if (res.canceled) return;
     if (res.selection === 0) {
       toggleLeaderboardPrivacy(player);
+      openBankLeaderboardDialog(player);
+    } else if (res.selection === 1) {
+      syncPlayerWealthSnapshot(player, { immediate: true, force: true });
       openBankLeaderboardDialog(player);
     } else {
       openGeneralBankMenu(player);
@@ -2900,10 +3435,10 @@ function openGeneralBankMenu(player) {
 
   try {
     const interestRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", GLOBAL_INTEREST_RATE_PROPERTY) ?? 1.5);
-    const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
+    const vaultFunds = getVaultFunds();
     const handBal = getScore(player);
-    const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-    const loan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
+    const savings = readLiveSavings(player);
+    const loan = sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE);
     const tier = getAccountTier(player);
     const isDebitOn = isDebitCardEnabled(player);
     const cd = getFixedDeposit(player);
@@ -3009,37 +3544,38 @@ function openPlayerSavingsInfoDialog(player) {
 
 // Diálogo: Estadísticas Generales de la Economía
 function openBankStatsDialog(player) {
-  const registry = getGlobalAccountRegistry();
-  const playerNames = Object.keys(registry);
-  
+  const ranked = getLiveRankedWealthRows(0);
+
   let totalSavings = 0;
   let totalLoans = 0;
   let totalCash = 0;
-  
-  for (const name of playerNames) {
-    const acc = registry[name];
-    totalSavings += (acc.savings ?? 0);
-    totalLoans += (acc.loan ?? 0);
-    totalCash += (acc.cash ?? 0);
+  let totalInvestments = 0;
+
+  for (const row of ranked) {
+    totalCash += row.cash;
+    totalSavings += row.savings;
+    totalLoans += row.loan;
+    totalInvestments += (row.fixedDeposit + row.stocksValue + row.offlinePending);
   }
-  
-  const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
+
+  const vaultFunds = getVaultFunds();
   const interestRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", GLOBAL_INTEREST_RATE_PROPERTY) ?? 1.5);
-  
+
   const body = `§l§6ESTADÍSTICAS FINANCIERAS\n\n` +
-               `§7- Cuentas: §e${playerNames.length}\n` +
-               `§7- En Circulación: §a$${totalCash}\n` +
-               `§7- Ahorros Totales: §b$${totalSavings}\n` +
-               `§7- Deuda Total: §c$${totalLoans}\n` +
-               `§7- Bóveda Banco: §d$${vaultFunds}\n` +
+               `§7- Cuentas: §e${ranked.length}\n` +
+               `§7- Efectivo en Circulación: §a$${totalCash.toLocaleString("en-US")}\n` +
+               `§7- Ahorros Totales: §b$${totalSavings.toLocaleString("en-US")}\n` +
+               `§7- Inversiones / Pendientes: §e$${totalInvestments.toLocaleString("en-US")}\n` +
+               `§7- Deuda Total: §c$${totalLoans.toLocaleString("en-US")}\n` +
+               `§7- Bóveda Banco: §d$${vaultFunds.toLocaleString("en-US")}\n` +
                `§7- Interés Ahorros: §e${interestRate}% diario\n\n` +
                `§8Reservas financiadas con impuestos y tienda.`;
-               
+
   const form = new ActionFormData()
     .title("📊 Estadísticas de la Economía")
     .body(body)
     .button("🔙 Volver");
-    
+
   form.show(player).then(() => openGeneralBankMenu(player)).catch(() => {});
 }
 
@@ -3071,7 +3607,7 @@ function openPlayerTaxesInfoDialog(player) {
 // Diálogo: Ver Historial de Transacciones Propias
 function openPlayerTransactionHistoryDialog(player) {
   const registry = getGlobalAccountRegistry();
-  const account = registry[player.name];
+  const account = registry[findAccountEntryKey(registry, player.name)];
   
   const historyList = account && account.history && account.history.length > 0
     ? account.history.map(tx => {
@@ -3178,7 +3714,7 @@ function setPlayerAlias(player, newAlias) {
   }
 
   globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_alias_v1", cleaned);
-  updateGlobalAccountRegistry(player.name, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0), Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0), getScore(player));
+  updateGlobalAccountRegistry(player.name, readLiveSavings(player), sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE), getScore(player));
   return { success: true, alias: cleaned };
 }
 
@@ -3188,16 +3724,17 @@ function findAccountByCBUOrAlias(query) {
 
   const registry = getGlobalAccountRegistry();
 
-  for (const name of Object.keys(registry)) {
-    const acc = registry[name];
-    if (name.toLowerCase() === q || String(acc.cbu) === q || String(acc.alias).toLowerCase() === q) {
-      return { name, acc };
+  for (const regKey of Object.keys(registry)) {
+    const acc = registry[regKey];
+    const disp = String(acc.displayName || regKey);
+    if (normalizeAccountKey(disp) === q || normalizeAccountKey(regKey) === q || String(acc.cbu) === q || String(acc.alias || "").toLowerCase() === q) {
+      return { name: disp, acc };
     }
   }
 
   for (const p of world.getAllPlayers()) {
-    if (p.name.toLowerCase() === q || getPlayerCBU(p) === q || getPlayerAlias(p) === q) {
-      return { name: p.name, acc: { cash: getScore(p), savings: Number(globalThis.__sqlite_get_prop_v2__("currency_addon", p, BANK_SAVINGS_PROPERTY) ?? 0), cbu: getPlayerCBU(p), alias: getPlayerAlias(p) } };
+    if (normalizeAccountKey(p.name) === q || getPlayerCBU(p) === q || getPlayerAlias(p) === q) {
+      return { name: p.name, acc: { cash: getScore(p), savings: readLiveSavings(p), cbu: getPlayerCBU(p), alias: getPlayerAlias(p) } };
     }
   }
 
@@ -3261,12 +3798,12 @@ function openQuickTransferByCBUDialog(player) {
   modal.show(player).then((res) => {
     if (res.canceled) return;
     const query = res.formValues[0];
-    const amount = Math.floor(Number(res.formValues[1]) || 0);
-
-    if (amount <= 0 || isNaN(amount)) {
-      player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de transferencia inválido.");
+    const amtCheck = validateStrictMoneyAmount(res.formValues[1], { min: 1, max: MAX_TRANSACTION_AMOUNT });
+    if (!amtCheck.ok) {
+      player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de transferencia inválido (debe ser un entero entre $1 y $1,000,000).");
       return;
     }
+    const amount = amtCheck.amount;
     const currentHandBal = getScore(player);
     if (currentHandBal < amount) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficiente dinero en mano.");
@@ -3284,7 +3821,7 @@ function openQuickTransferByCBUDialog(player) {
       return;
     }
 
-    if (targetAccount.name.toLowerCase() === player.name.toLowerCase()) {
+    if (normalizeAccountKey(targetAccount.name) === normalizeAccountKey(player.name)) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cNo puedes transferirte dinero a ti mismo.");
       return;
     }
@@ -3295,22 +3832,16 @@ function openQuickTransferByCBUDialog(player) {
     if (setScore(player, currentHandBal - amount, "transfer_cbu")) {
       if (tax > 0) depositTaxRevenue(tax);
 
-      const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === targetAccount.name.toLowerCase());
+      const targetPlayer = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === normalizeAccountKey(targetAccount.name));
       if (targetPlayer) {
         setScore(targetPlayer, getScore(targetPlayer) + recipientAmount, "transfer_cbu_receive");
         playBankSound(targetPlayer, "income", `§a¡Recibiste $${recipientAmount} por CBU/Alias de ${player.name}!`);
       } else {
-        const registry = getGlobalAccountRegistry();
-        if (!registry[targetAccount.name]) {
-          registry[targetAccount.name] = { cash: recipientAmount, savings: 0, loan: 0, history: [] };
-        } else {
-          registry[targetAccount.name].cash = (registry[targetAccount.name].cash ?? 0) + recipientAmount;
-        }
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+        creditOfflineCashToRegistry(targetAccount.name, recipientAmount, "Recibo CBU", `Recibido de ${player.name}`);
       }
 
       logPlayerTransaction(player.name, "Transferencia CBU", amount, `Enviado a ${targetAccount.name} (${query})`);
-      logPlayerTransaction(targetAccount.name, "Recibo CBU", recipientAmount, `Recibido de ${player.name}`);
+      if (targetPlayer) logPlayerTransaction(targetAccount.name, "Recibo CBU", recipientAmount, `Recibido de ${player.name}`);
       playBankSound(player, "withdraw", `§aTransferidos $${amount} a ${targetAccount.name}`);
       player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Transferencia exitosa! Enviados §e$${recipientAmount}§a a §b${targetAccount.name}§a (Impuesto ITF: §c$${tax}§a).`);
     } else {
@@ -3327,7 +3858,8 @@ function getInvoicesRegistry() {
 
 function setInvoicesRegistry(invoices) {
   try {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_invoices_registry_v1", JSON.stringify(invoices));
+    const clean = Array.isArray(invoices) ? invoices : [];
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_invoices_registry_v1", JSON.stringify(clean), { immediate: true, intentional: clean.length === 0 });
   } catch (e) {}
 }
 
@@ -3423,10 +3955,11 @@ function openCreateInvoiceDialog(player) {
   modal.show(player).then((res) => {
     if (res.canceled) return;
     const targetName = playerNames[res.formValues[0]];
-    const amount = Math.floor(Number(res.formValues[1]) || 0);
+    const checkAmt = validateStrictMoneyAmount(res.formValues[1], { min: 1, max: MAX_TRANSACTION_AMOUNT });
+    const amount = checkAmt.ok ? checkAmt.amount : 0;
     const concept = String(res.formValues[2] || "Servicio comercial").trim();
 
-    if (amount <= 0 || isNaN(amount)) {
+    if (!checkAmt.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de factura inválido.");
       return;
     }
@@ -3543,22 +4076,16 @@ function openInvoiceDetailDialog(player, invoiceId) {
         currentInv.resolvedAt = Date.now();
         setInvoicesRegistry(currentInvoices);
 
-        const senderPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === currentInv.senderName.toLowerCase());
+        const senderPlayer = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === normalizeAccountKey(currentInv.senderName));
         if (senderPlayer) {
           setScore(senderPlayer, getScore(senderPlayer) + currentInv.amount, "invoice_receive");
           playBankSound(senderPlayer, "upgrade", `§a¡Factura pagada por ${player.name}! Recibes $${currentInv.amount}`);
+          logPlayerTransaction(currentInv.senderName, "Cobro Factura", currentInv.amount, `Cobrado a ${player.name}`);
         } else {
-          const registry = getGlobalAccountRegistry();
-          if (!registry[currentInv.senderName]) {
-            registry[currentInv.senderName] = { cash: currentInv.amount, savings: 0, loan: 0, history: [] };
-          } else {
-            registry[currentInv.senderName].cash = (registry[currentInv.senderName].cash ?? 0) + currentInv.amount;
-          }
-          globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+          creditOfflineCashToRegistry(currentInv.senderName, currentInv.amount, "Cobro Factura", `Cobrado a ${player.name}`);
         }
 
         logPlayerTransaction(player.name, "Pago Factura", currentInv.amount, `Pago a ${currentInv.senderName}: ${currentInv.concept}`);
-        logPlayerTransaction(currentInv.senderName, "Cobro Factura", currentInv.amount, `Cobrado a ${player.name}`);
         playBankSound(player, "income", `§aFactura pagada exitosamente`);
         player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Factura pagada! Se entregaron §e$${currentInv.amount}§a a §b${currentInv.senderName}§a.`);
       }
@@ -3606,7 +4133,8 @@ function getGiftCardsRegistry() {
 
 function setGiftCardsRegistry(cards) {
   try {
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_gift_cards_registry_v1", JSON.stringify(cards));
+    const clean = Array.isArray(cards) ? cards : [];
+    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_gift_cards_registry_v1", JSON.stringify(clean), { immediate: true, intentional: clean.length === 0 });
   } catch (e) {}
 }
 
@@ -3638,18 +4166,20 @@ function openCreateGiftCardDialog(player) {
 
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const amount = Math.floor(Number(res.formValues[0]) || 0);
+    const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_TRANSACTION_AMOUNT });
 
-    if (amount <= 0 || isNaN(amount)) {
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de tarjeta inválido.");
       return;
     }
-    if (handBal < amount) {
+    const amount = amtCheck.amount;
+    const liveHand = getScore(player);
+    if (liveHand < amount) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficiente dinero en mano.");
       return;
     }
 
-    if (setScore(player, handBal - amount, "giftcard_create")) {
+    if (setScore(player, liveHand - amount, "giftcard_create")) {
       const code = `GIFT-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
       const newCard = {
         code,
@@ -3708,25 +4238,25 @@ function openRedeemGiftCardDialog(player) {
 
 // === SALUD ECONÓMICA E ÍNDICE DE INFLACIÓN (Feature 6) ===
 function calculateEconomicHealth() {
-  const registry = getGlobalAccountRegistry();
-  const playerNames = Object.keys(registry);
+  const ranked = getLiveRankedWealthRows(0);
   const onlineCount = world.getAllPlayers().length;
 
   let totalCash = 0;
   let totalSavings = 0;
   let totalLoans = 0;
+  let totalInvestments = 0;
 
-  for (const name of playerNames) {
-    const acc = registry[name];
-    totalCash += (acc.cash ?? 0);
-    totalSavings += (acc.savings ?? 0);
-    totalLoans += (acc.loan ?? 0);
+  for (const row of ranked) {
+    totalCash += row.cash;
+    totalSavings += row.savings;
+    totalLoans += row.loan;
+    totalInvestments += (row.fixedDeposit + row.stocksValue + row.offlinePending);
   }
 
   const vaultFunds = getVaultFunds();
   const designatedFunds = getTotalDesignatedFunds();
-  const totalMoneySupply = totalCash + totalSavings + vaultFunds + designatedFunds;
-  const accountsCount = Math.max(1, playerNames.length);
+  const totalMoneySupply = totalCash + totalSavings + totalInvestments + vaultFunds + designatedFunds;
+  const accountsCount = Math.max(1, ranked.length);
   const avgWealthPerCapita = Math.floor(totalMoneySupply / accountsCount);
 
   const inflationRiskPercent = Math.min(100, Math.floor((avgWealthPerCapita / 200000) * 100));
@@ -3813,7 +4343,7 @@ function executeContractorSinglePayment(contract, isManual = false) {
 
   setDesignatedFundAmount(fundKey, currentFundBal - amount);
 
-  const onlinePlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === contract.contractorName.toLowerCase());
+  const onlinePlayer = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === normalizeAccountKey(contract.contractorName));
   if (onlinePlayer) {
     const currentScore = getScore(onlinePlayer);
     setScore(onlinePlayer, currentScore + amount, "contractor_payment");
@@ -3821,15 +4351,7 @@ function executeContractorSinglePayment(contract, isManual = false) {
     playBankSound(onlinePlayer, "income", `§a¡Cobro de contrato! Recibes $${amount} (${currentPaymentIndex}/${contract.totalPayments})`);
     onlinePlayer.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Pago de contrato recibido! Se acreditan §e$${amount}§a por §e"${contract.title}"§a (${currentPaymentIndex}/${contract.totalPayments}).`);
   } else {
-    const registry = getGlobalAccountRegistry();
-    const contractorName = contract.contractorName;
-    if (!registry[contractorName]) {
-      registry[contractorName] = { cash: amount, savings: 0, loan: 0, history: [] };
-    } else {
-      registry[contractorName].cash = (registry[contractorName].cash ?? 0) + amount;
-    }
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
-    logPlayerTransaction(contractorName, "Pago Contrato (Offline)", amount, `Cuota ${currentPaymentIndex}/${contract.totalPayments}: ${contract.title}`);
+    creditOfflineCashToRegistry(contract.contractorName, amount, "Pago Contrato (Offline)", `Cuota ${currentPaymentIndex}/${contract.totalPayments}: ${contract.title}`);
   }
 
   logPublicStateTransaction("Pago de Contrato", amount, contract.contractorName, `Cuota ${currentPaymentIndex}/${contract.totalPayments} del proyecto: ${contract.title}`);
@@ -3991,21 +4513,24 @@ function openDonateToDesignatedFundDialog(player) {
       if (res.canceled) return;
       const fundIndex = res.formValues[0];
       const fundKey = fundKeys[fundIndex];
-      const val = Math.floor(Number(res.formValues[1]) || 0);
+      const checkVal = validateStrictMoneyAmount(res.formValues[1], { min: 1, max: MAX_TRANSACTION_AMOUNT });
 
-      if (val <= 0 || isNaN(val)) {
+      if (!checkVal.ok) {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de aportación inválido.");
         return;
       }
-      if (handBal < val) {
+      const val = checkVal.amount;
+      const liveHandBal = getScore(player);
+      if (liveHandBal < val) {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficiente dinero en mano.");
         return;
       }
 
-      if (setScore(player, handBal - val, "donate_designated_fund")) {
+      if (setScore(player, liveHandBal - val, "donate_designated_fund")) {
         const current = getDesignatedFundAmount(fundKey);
         const next = current + val;
         setDesignatedFundAmount(fundKey, next);
+        syncPlayerWealthSnapshot(player, { immediate: true });
         logPlayerTransaction(player.name, "Aporte Fondo", val, `Aporte voluntario al ${DESIGNATED_FUNDS[fundKey].name}`);
         playBankSound(player, "upgrade", `§a¡Gracias por tu aporte de $${val} al ${DESIGNATED_FUNDS[fundKey].name}!`);
         player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Aporte realizado con éxito! El nuevo balance del ${DESIGNATED_FUNDS[fundKey].name} es §e$${next}§a.`);
@@ -4098,20 +4623,22 @@ function openAdminCreateContractDialog(player) {
       if (res.canceled) return;
       const contractorName = playerNames[res.formValues[0]];
       const fundKey = fundKeys[res.formValues[1]];
-      const amount = Math.floor(Number(res.formValues[2]) || 0);
+      const checkAmt = validateStrictMoneyAmount(res.formValues[2], { min: 1, max: MAX_TRANSACTION_AMOUNT });
       const intervalMinutes = intervals[res.formValues[3]].min;
-      const totalPayments = Math.floor(Number(res.formValues[4]) || 0);
+      const checkTotal = validateStrictMoneyAmount(res.formValues[4], { min: 1, max: 1000 });
       const escrowReleaseOnFinish = Boolean(res.formValues[5]);
       const title = String(res.formValues[6] || "Proyecto de Contratación Pública").trim();
 
-      if (amount <= 0 || isNaN(amount)) {
+      if (!checkAmt.ok) {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto por cuota inválido.");
         return;
       }
-      if (totalPayments <= 0 || isNaN(totalPayments)) {
-        player.sendMessage("§b§l[§6Banco§b§l]§r §cTotal de cuotas inválido.");
+      if (!checkTotal.ok) {
+        player.sendMessage("§b§l[§6Banco§b§l]§r §cTotal de cuotas inválido (1-1000).");
         return;
       }
+      const amount = checkAmt.amount;
+      const totalPayments = checkTotal.amount;
 
       const newContract = {
         id: `contract_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
@@ -4306,19 +4833,14 @@ function openAdminContractDetailDialog(player, contractId) {
           c.status = "completed";
           setContractorContractsRegistry(contracts);
 
-          const onlinePlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === c.contractorName.toLowerCase());
+          const onlinePlayer = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === normalizeAccountKey(c.contractorName));
           if (onlinePlayer) {
             setScore(onlinePlayer, getScore(onlinePlayer) + amount, "escrow_release");
             playBankSound(onlinePlayer, "upgrade", `§a¡Garantía aprobada! Recibes la cuota final de $${amount} de: ${c.title}`);
+            logPlayerTransaction(c.contractorName, "Garantía Liberada", amount, `Aprobación final de obra: ${c.title}`);
           } else {
-            const registry = getGlobalAccountRegistry();
-            if (!registry[c.contractorName]) {
-              registry[c.contractorName] = { cash: amount, savings: 0, loan: 0, history: [] };
-            } else {
-              registry[c.contractorName].cash = (registry[c.contractorName].cash ?? 0) + amount;
-            }
+            creditOfflineCashToRegistry(c.contractorName, amount, "Garantía Liberada", `Aprobación final de obra: ${c.title}`);
           }
-          logPlayerTransaction(c.contractorName, "Garantía Liberada", amount, `Aprobación final de obra: ${c.title}`);
           logPublicStateTransaction("Garantía Liberada", amount, player.name, `Obra aprobada: ${c.title} para ${c.contractorName}`);
           broadcastPublicFinancialEvent("Garantía de Obra Liberada", `Inspección aprobada y pago final de $${amount} entregado a ${c.contractorName} por: "${c.title}".`);
           player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Garantía aprobada y desembolsada exitosamente a ${c.contractorName}!`);
@@ -4367,18 +4889,20 @@ function openAdminTransferVaultToFundDialog(player) {
     if (res.canceled) return;
     const fundIndex = res.formValues[0];
     const fundKey = fundKeys[fundIndex];
-    const val = Math.floor(Number(res.formValues[1]) || 0);
+    const checkVal = validateStrictMoneyAmount(res.formValues[1], { min: 1, max: MAX_TRANSACTION_AMOUNT });
 
-    if (val <= 0 || isNaN(val)) {
+    if (!checkVal.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto inválido.");
       return;
     }
-    if (vaultFunds < val) {
+    const val = checkVal.amount;
+    const liveVault = getVaultFunds();
+    if (liveVault < val) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cLa Bóveda Central no tiene suficientes fondos libres.");
       return;
     }
 
-    setVaultFunds(vaultFunds - val);
+    setVaultFunds(liveVault - val);
     const current = getDesignatedFundAmount(fundKey);
     setDesignatedFundAmount(fundKey, current + val);
     logPublicStateTransaction("Asignación Bóveda", val, player.name, `Asignado al ${DESIGNATED_FUNDS[fundKey].name}`);
@@ -4411,7 +4935,7 @@ function openAdminDisburseFundDialog(player) {
     if (res.canceled) return;
     const fundKey = fundKeys[res.formValues[0]];
     const targetPlayerName = playerNames[res.formValues[1]];
-    const val = Math.floor(Number(res.formValues[2]) || 0);
+    const checkVal = validateStrictMoneyAmount(res.formValues[2], { min: 1, max: MAX_TRANSACTION_AMOUNT });
     const reason = String(res.formValues[3] || "Desembolso de fondo público").trim();
 
     const targetPlayer = players.find(p => p.name === targetPlayerName);
@@ -4420,19 +4944,25 @@ function openAdminDisburseFundDialog(player) {
       return;
     }
 
-    const currentFund = getDesignatedFundAmount(fundKey);
-    if (val <= 0 || isNaN(val)) {
+    if (!checkVal.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto inválido.");
       return;
     }
+    const val = checkVal.amount;
+    const currentFund = getDesignatedFundAmount(fundKey);
     if (currentFund < val) {
       player.sendMessage(`§b§l[§6Banco§b§l]§r §cEl ${DESIGNATED_FUNDS[fundKey].name} no dispone de $${val} (Disponible: $${currentFund}).`);
       return;
     }
 
     const targetBal = getScore(targetPlayer);
+    if (targetBal + val > MAX_OPERATIONAL_BALANCE) {
+      player.sendMessage("§b§l[§6Banco§b§l]§r §cEl desembolso excedería el tope máximo permitido del jugador.");
+      return;
+    }
     if (setScore(targetPlayer, targetBal + val, "fund_disbursement")) {
       setDesignatedFundAmount(fundKey, currentFund - val);
+      syncPlayerWealthSnapshot(targetPlayer, { immediate: true });
       logPlayerTransaction(targetPlayer.name, "Pago de Fondo", val, `Concepto: ${reason} (Origen: ${DESIGNATED_FUNDS[fundKey].name})`);
       logPublicStateTransaction("Desembolso Público", val, player.name, `Pago a ${targetPlayer.name}: ${reason}`);
       broadcastPublicFinancialEvent("Desembolso Público", `Pago de $${val} entregado a ${targetPlayer.name} (Concepto: ${reason}).`);
@@ -4457,13 +4987,14 @@ function openAdminAdjustFundDialog(player) {
   modal.show(player).then((res) => {
     if (res.canceled) return;
     const fundKey = fundKeys[res.formValues[0]];
-    const val = Math.floor(Number(res.formValues[1]) || 0);
+    const checkVal = validateStrictMoneyAmount(res.formValues[1], { min: 0, max: MAX_OPERATIONAL_BALANCE });
 
-    if (val < 0 || isNaN(val)) {
+    if (!checkVal.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto inválido.");
       return;
     }
 
+    const val = checkVal.amount;
     setDesignatedFundAmount(fundKey, val);
     player.sendMessage(`§b§l[§6Banco§b§l]§r §aEl saldo del ${DESIGNATED_FUNDS[fundKey].name} se ajustó manualmente a §e$${val}§a.`);
   }).catch(() => {});
@@ -4472,49 +5003,49 @@ function openAdminAdjustFundDialog(player) {
 // Diálogo: Depositar Ahorros
 function openBankDepositDialog(player) {
   const handBal = getScore(player);
-  
+
   const modal = new ModalFormData()
     .title("📥 Depositar Ahorros")
     .textField(`Saldo disponible: $${handBal}\nIngresa el monto a depositar:`, "Monto entero positivo");
-    
+
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const val = Math.floor(Number(res.formValues[0]) || 0);
-    if (val <= 0 || isNaN(val)) {
+    const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de depósito inválido.");
       return;
     }
+    const val = amtCheck.amount;
     const currentHandBal = getScore(player);
-    const currentSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+    const currentSavings = readLiveSavings(player);
     if (currentHandBal < val) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficiente dinero en mano.");
       return;
     }
-    
+
+    if (currentSavings + val > MAX_OPERATIONAL_BALANCE) {
+      player.sendMessage("§b§l[§6Banco§b§l]§r §cEl depósito excede el límite operativo de ahorros.");
+      return;
+    }
+
     // Deducción y depósito
     if (setScore(player, currentHandBal - val, "bank_deposit")) {
       const nextSavings = currentSavings + val;
-      setPlayerBankDetails(player, nextSavings, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0));
+      setPlayerBankDetails(player, nextSavings, sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE));
       logPlayerTransaction(player.name, "Depósito", val, "Depósito manual en ahorros");
-      // Iniciar el cooldown de intereses en este momento si era la primera vez
       if (globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_INTEREST_COOLDOWN_PROPERTY) === undefined || globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_INTEREST_COOLDOWN_PROPERTY) === null) {
         globalThis.__sqlite_set_prop_v2__("currency_addon", player, BANK_INTEREST_COOLDOWN_PROPERTY, Date.now());
       }
-      
-      // Actualizar saldo mínimo del período
+
       let minSavings = globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_min_savings_v1");
       if (minSavings === undefined || minSavings === null) {
         globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", nextSavings);
       } else {
-        globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", Math.min(Number(minSavings), nextSavings));
+        globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", Math.min(sanitizeStoredMoney(minSavings, MAX_OPERATIONAL_BALANCE), nextSavings));
       }
-      
-      // Añadir depósito a la bóveda
-      try {
-        const currentVault = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", currentVault + val);
-      } catch (e) {}
-      
+
+      setVaultFunds(getVaultFunds() + val);
+
       player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Depósito exitoso! Has guardado §e$${val}§a. Saldo en ahorros: §b$${nextSavings}§a.`);
     } else {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cError al realizar la transacción.");
@@ -4524,22 +5055,23 @@ function openBankDepositDialog(player) {
 
 // Diálogo: Retirar Ahorros
 function openBankWithdrawDialog(player) {
-  const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-  
+  const savings = readLiveSavings(player);
+
   const modal = new ModalFormData()
     .title("📤 Retirar Ahorros")
     .textField(`Ahorros disponibles: $${savings}\nIngresa el monto a retirar:`, "Monto entero positivo");
-    
+
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const val = Math.floor(Number(res.formValues[0]) || 0);
-    if (val <= 0 || isNaN(val)) {
+    const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de retiro inválido.");
       return;
     }
+    const val = amtCheck.amount;
     const currentHandBal = getScore(player);
-    const currentSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
-    const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
+    const currentSavings = readLiveSavings(player);
+    const vaultFunds = getVaultFunds();
     if (vaultFunds < val) {
       player.sendMessage(`§b§l[§6Banco§b§l]§r §cEl banco no dispone de suficiente liquidez en sus reservas en este momento para procesar tu retiro. Reservas del banco: §d$${vaultFunds}§c.`);
       return;
@@ -4548,27 +5080,27 @@ function openBankWithdrawDialog(player) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficientes ahorros para retirar ese monto.");
       return;
     }
-    
+    if (currentHandBal + val > MAX_SCOREBOARD_BALANCE) {
+      player.sendMessage("§b§l[§6Banco§b§l]§r §cEl retiro excede el límite operativo de efectivo.");
+      return;
+    }
+
     // Transacción
     if (setScore(player, currentHandBal + val, "bank_withdraw")) {
       const nextSavings = currentSavings - val;
-      setPlayerBankDetails(player, nextSavings, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0));
+      setPlayerBankDetails(player, nextSavings, sanitizeStoredMoney(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY), MAX_OPERATIONAL_BALANCE));
       logPlayerTransaction(player.name, "Retiro", val, "Retiro manual de ahorros");
-      globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_skip_repay_until", Date.now() + 3000); // 3 segundos de período de gracia
-      
-      // Actualizar saldo mínimo del período
+      globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_skip_repay_until", Date.now() + 3000);
+
       let minSavings = globalThis.__sqlite_get_prop_v2__("currency_addon", player, "bank_min_savings_v1");
       if (minSavings === undefined || minSavings === null) {
         globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", nextSavings);
       } else {
-        globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", Math.min(Number(minSavings), nextSavings));
+        globalThis.__sqlite_set_prop_v2__("currency_addon", player, "bank_min_savings_v1", Math.min(sanitizeStoredMoney(minSavings, MAX_OPERATIONAL_BALANCE), nextSavings));
       }
-      
-      // Deducir del banco
-      try {
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", Math.max(0, vaultFunds - val));
-      } catch (e) {}
-      
+
+      setVaultFunds(Math.max(0, vaultFunds - val));
+
       player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Retiro exitoso! Has retirado §e$${val}§a. Ahorros restantes: §b$${nextSavings}§a.`);
     } else {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cError al realizar la transacción.");
@@ -4641,12 +5173,13 @@ function openBankLoanRequestDialog(player) {
 
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const val = Math.floor(Number(res.formValues[0]) || 0);
+    const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_LOAN_AMOUNT * 2 });
 
-    if (val <= 0 || isNaN(val)) {
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto de préstamo inválido.");
       return;
     }
+    const val = amtCheck.amount;
     // Revalidación atómica: saldo, deuda y límite pudieron cambiar con el modal abierto.
     if (!player.isValid) return;
     const currentLoan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
@@ -4666,7 +5199,7 @@ function openBankLoanRequestDialog(player) {
     }
 
     const currentHandBal = getScore(player);
-    const currentSavings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+    const currentSavings = readLiveSavings(player);
     const debtAmount = Math.floor(val * LOAN_INTEREST_RATE);
     const dueDate = Date.now() + 7 * 24 * 60 * 60 * 1000;
 
@@ -4785,11 +5318,12 @@ function openBankLoanPaybackDialog(player) {
 
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const val = Math.floor(Number(res.formValues[0]) || 0);
-    if (val <= 0 || isNaN(val)) {
+    const amtCheck = validateStrictMoneyAmount(res.formValues[0], { min: 1, max: MAX_OPERATIONAL_BALANCE });
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto a pagar inválido.");
       return;
     }
+    const val = amtCheck.amount;
     if (!player.isValid) return;
     const currentHandBal = getScore(player);
     const currentLoan = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_LOAN_PROPERTY) ?? 0);
@@ -4805,7 +5339,7 @@ function openBankLoanPaybackDialog(player) {
     const payment = Math.min(currentLoan, val);
     if (setScore(player, currentHandBal - payment, "bank_loan_payback_manual")) {
       const nextLoan = currentLoan - payment;
-      const savings = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", player, BANK_SAVINGS_PROPERTY) ?? 0);
+      const savings = readLiveSavings(player);
       setPlayerBankDetails(player, savings, nextLoan);
       releaseLoanTransferLock(player, payment, nextLoan);
       logPlayerTransaction(player.name, "Pago Préstamo", payment, "Abono manual realizado");
@@ -4866,17 +5400,19 @@ function openAdminLoanManagementDialog(player) {
 
 function openAdminPlayerLoanDetailDialog(player, targetName) {
   const registry = getGlobalAccountRegistry();
-  const acc = registry[targetName];
+  const regKey = findAccountEntryKey(registry, targetName);
+  const acc = regKey ? registry[regKey] : null;
   if (!acc) return;
+  const displayName = acc.displayName || targetName;
 
   const body = `§l§eDETALLES DE DEUDA DEL JUGADOR\n\n` +
-               `§7- Jugador: §b${targetName}\n` +
+               `§7- Jugador: §b${displayName}\n` +
                `§7- Deuda Registrada: §c$${acc.loan}\n` +
                `§7- Ahorros Guardados: §b$${acc.savings}\n` +
-               `§7- Efectivo Estimado: §a$${acc.cash ?? 0}`;
+               `§7- Pagos Pendientes Offline: §a$${acc.pendingCash ?? 0}`;
 
   const form = new ActionFormData()
-    .title(`👤 Deuda de ${targetName}`)
+    .title(`👤 Deuda de ${displayName}`)
     .body(body)
     .button("🕊️ Condonar / Perdonar Deuda Completa")
     .button("✏️ Fijar Monto de Deuda Manualmente")
@@ -4886,15 +5422,21 @@ function openAdminPlayerLoanDetailDialog(player, targetName) {
     if (res.canceled) return;
     if (res.selection === 0) {
       const forgivenLoan = acc.loan;
-      const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === targetName.toLowerCase());
+      const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === displayName.toLowerCase());
       if (targetPlayer) {
-        setPlayerBankDetails(targetPlayer, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", targetPlayer, BANK_SAVINGS_PROPERTY) ?? 0), 0);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", targetPlayer, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", targetPlayer, "bank_loan_due_date_v1", undefined);
+        setPlayerBankDetails(targetPlayer, readLiveSavings(targetPlayer), 0);
+        globalThis.__sqlite_set_prop_v2__("currency_addon", targetPlayer, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined, { immediate: true, intentional: true });
+        globalThis.__sqlite_set_prop_v2__("currency_addon", targetPlayer, "bank_loan_due_date_v1", undefined, { immediate: true, intentional: true });
+        syncPlayerWealthSnapshot(targetPlayer, { immediate: true });
         targetPlayer.sendMessage("§b§l[§6Banco§b§l]§r §a¡Tu préstamo ha sido condonado/perdonado oficialmente por la administración!");
       } else {
-        registry[targetName].loan = 0;
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+        const freshReg = getGlobalAccountRegistry();
+        const freshKey = findAccountEntryKey(freshReg, displayName);
+        if (freshKey && freshReg[freshKey]) {
+          freshReg[freshKey].loan = 0;
+          freshReg[freshKey].lastUpdate = Date.now();
+          saveGlobalAccountRegistry(freshReg, true);
+        }
       }
 
       logPlayerTransaction(targetName, "Condonación Deuda", forgivenLoan, `Deuda condonada por admin ${player.name}`);
@@ -4912,32 +5454,41 @@ function openAdminPlayerLoanDetailDialog(player, targetName) {
 
 function openAdminSetPlayerLoanDialog(player, targetName) {
   const registry = getGlobalAccountRegistry();
-  const acc = registry[targetName];
+  const regKey = findAccountEntryKey(registry, targetName);
+  const acc = regKey ? registry[regKey] : null;
   if (!acc) return;
+  const displayName = acc.displayName || targetName;
 
   const modal = new ModalFormData()
     .title("✏️ Ajustar Deuda Manualmente")
-    .textField(`Deuda actual de ${targetName}: $${acc.loan}\nIngresa el nuevo monto de deuda ($):`, "Monto entero no negativo");
+    .textField(`Deuda actual de ${displayName}: $${acc.loan}\nIngresa el nuevo monto de deuda ($):`, "Monto entero no negativo");
 
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const newLoan = Math.floor(Number(res.formValues[0]) || 0);
+    const checkLoan = validateStrictMoneyAmount(res.formValues[0], { min: 0, max: MAX_OPERATIONAL_BALANCE });
 
-    if (newLoan < 0 || isNaN(newLoan)) {
+    if (!checkLoan.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto inválido.");
       return;
     }
+    const newLoan = checkLoan.amount;
 
-    const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === targetName.toLowerCase());
+    const targetPlayer = world.getAllPlayers().find(p => p.name.toLowerCase() === displayName.toLowerCase());
     if (targetPlayer) {
-      setPlayerBankDetails(targetPlayer, Number(globalThis.__sqlite_get_prop_v2__("currency_addon", targetPlayer, BANK_SAVINGS_PROPERTY) ?? 0), newLoan);
+      setPlayerBankDetails(targetPlayer, readLiveSavings(targetPlayer), newLoan);
+      syncPlayerWealthSnapshot(targetPlayer, { immediate: true });
     } else {
-      registry[targetName].loan = newLoan;
-      globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_accounts_registry_v2", JSON.stringify(registry));
+      const freshReg = getGlobalAccountRegistry();
+      const freshKey = findAccountEntryKey(freshReg, displayName);
+      if (freshKey && freshReg[freshKey]) {
+        freshReg[freshKey].loan = newLoan;
+        freshReg[freshKey].lastUpdate = Date.now();
+        saveGlobalAccountRegistry(freshReg, true);
+      }
     }
 
-    logPlayerTransaction(targetName, "Ajuste Deuda Admin", newLoan, `Deuda ajustada por ${player.name}`);
-    player.sendMessage(`§b§l[§6Banco§b§l]§r §aDeuda de §b${targetName}§a ajustada a §c$${newLoan}§a.`);
+    logPlayerTransaction(displayName, "Ajuste Deuda Admin", newLoan, `Deuda ajustada por ${player.name}`);
+    player.sendMessage(`§b§l[§6Banco§b§l]§r §aDeuda de §b${displayName}§a ajustada a §c$${newLoan}§a.`);
     openAdminLoanManagementDialog(player);
   }).catch(() => {});
 }
@@ -4945,50 +5496,74 @@ function openAdminSetPlayerLoanDialog(player, targetName) {
 // Diálogo: Panel del Propietario (ElOmar3 / OPs)
 function openBankOwnerPanel(player) {
   const interestRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", GLOBAL_INTEREST_RATE_PROPERTY) ?? 1.5);
-  const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
+  const vaultFunds = getVaultFunds();
   const totalDesignated = getTotalDesignatedFunds();
-  
+
   const form = new ActionFormData()
     .title("🛠️ Panel del Propietario (ElOmar3)")
     .body(`§7Control administrativo y auditoría de la banca general.\n\nTasa de Interés: §e${interestRate}% diario\nBóveda Central: §d$${vaultFunds}\nFondos Destinados: §6$${totalDesignated}`)
     .button("📈 Cambiar Tasa de Interés")
     .button("💰 Inyectar / Retirar Capital de Bóveda")
     .button("🔍 Auditar Cuentas de Jugadores")
+    .button("🔄 Auditar / Recalcular Top de Más Ricos")
     .button("🕵️ Detectar Lavado / Anomalías")
     .button("⚖️ Administrar Impuestos")
     .button("🏛️ Presupuestos y Fondos Destinados")
     .button("⚖️ Gestión Administrativa de Deudas")
     .button("🔙 Volver");
-    
+
   form.show(player).then((res) => {
     if (res.canceled) return;
     switch (res.selection) {
-      case 0: // Cambiar tasa
+      case 0:
         openBankChangeInterestRateDialog(player);
         break;
-      case 1: // Inyectar/Retirar capital
+      case 1:
         openBankAdjustReservesDialog(player);
         break;
-      case 2: // Auditar cuentas
+      case 2:
         openBankAuditPlayersDialog(player);
         break;
-      case 3: // Detectar lavado/anomalías
+      case 3:
+        openAdminRecalculateWealthDialog(player);
+        break;
+      case 4:
         openBankDetectMoneyLaunderingDialog(player);
         break;
-      case 4: // Administrar impuestos
+      case 5:
         openBankTaxManagementDialog(player);
         break;
-      case 5: // Presupuestos y Fondos Destinados
+      case 6:
         openAdminDesignatedFundsDialog(player);
         break;
-      case 6: // Gestión Administrativa de Deudas
+      case 7:
         openAdminLoanManagementDialog(player);
         break;
-      case 7: // Volver
+      case 8:
         openGeneralBankMenu(player);
         break;
     }
   }).catch(() => {});
+}
+
+function openAdminRecalculateWealthDialog(player) {
+  const audit = recalculateAndAuditWealthIndex(true);
+  const topLines = audit.ranked.slice(0, 10).map((r, i) => {
+    const inv = r.fixedDeposit + r.stocksValue + r.offlinePending;
+    return `§7#${i + 1} §e${r.lastName}§7: §a$${r.totalWealth.toLocaleString("en-US")} §8(E:$${r.cash} B:$${r.savings}${inv > 0 ? ` I:$${inv}` : ""})`;
+  }).join("\n");
+
+  const form = new ActionFormData()
+    .title("🔄 Auditoría Top Más Ricos")
+    .body(
+      `§a¡Índice de riqueza recalculado y guardado en SQLite V3 sin alterar saldos legítimos!\n\n` +
+      `§7• Cuentas auditadas: §e${audit.totalAccounts}\n` +
+      `§7• Duplicados consolidados: §b${audit.duplicatesMerged}\n\n` +
+      `§6TOP 10 ACTUALIZADO:\n${topLines || "§7Sin cuentas."}`
+    )
+    .button("🔙 Volver");
+
+  form.show(player).then(() => openBankOwnerPanel(player)).catch(() => {});
 }
 
 // Diálogo: Detección automatizada de lavado de dinero, evasión fiscal y riesgos financieros
@@ -5052,12 +5627,12 @@ function openBankDetectMoneyLaunderingDialog(player) {
 
 // Diálogo: Administrar Impuestos de la Economía
 function openBankTaxManagementDialog(player) {
-  const buyTax = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_buy_rate_v1") ?? 5);
-  const sellTax = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_shop_sell_rate_v1") ?? 5);
-  const transferTax = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_transfer_rate_v1") ?? 2);
-  const wealthThreshold = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_wealth_threshold_v1") ?? 100000);
-  const wealthTax = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_wealth_rate_v1") ?? 0.1);
-  const predialRate = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "tax_predial_rate_v1") ?? 0.05);
+  const buyTax = getShopBuyTaxRate();
+  const sellTax = getShopSellTaxRate();
+  const transferTax = getTransferTaxRate();
+  const wealthThreshold = getWealthTaxThreshold();
+  const wealthTax = getWealthTaxRate();
+  const predialRate = getPredialTaxRate();
   
   const modal = new ModalFormData()
     .title("⚖️ Administrar Impuestos")
@@ -5070,29 +5645,29 @@ function openBankTaxManagementDialog(player) {
     
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const newBuyTax = parseFloat(res.formValues[0]);
-    const newSellTax = parseFloat(res.formValues[1]);
-    const newTransferTax = parseFloat(res.formValues[2]);
-    const newWealthThreshold = Math.floor(Number(res.formValues[3]) || 0);
-    const newWealthTax = parseFloat(res.formValues[4]);
-    const newPredialRate = parseFloat(res.formValues[5]);
+    const newBuyTax = Number(res.formValues[0]);
+    const newSellTax = Number(res.formValues[1]);
+    const newTransferTax = Number(res.formValues[2]);
+    const checkThreshold = validateStrictMoneyAmount(res.formValues[3], { min: 0, max: MAX_OPERATIONAL_BALANCE });
+    const newWealthTax = Number(res.formValues[4]);
+    const newPredialRate = Number(res.formValues[5]);
     
-    if (isNaN(newBuyTax) || newBuyTax < 0 || newBuyTax > 50 ||
-        isNaN(newSellTax) || newSellTax < 0 || newSellTax > 50 ||
-        isNaN(newTransferTax) || newTransferTax < 0 || newTransferTax > 50 ||
-        isNaN(newWealthThreshold) || newWealthThreshold < 0 ||
-        isNaN(newWealthTax) || newWealthTax < 0 || newWealthTax > 5 ||
-        isNaN(newPredialRate) || newPredialRate < 0 || newPredialRate > 10) {
+    if (!Number.isFinite(newBuyTax) || newBuyTax < 0 || newBuyTax > 50 ||
+        !Number.isFinite(newSellTax) || newSellTax < 0 || newSellTax > 50 ||
+        !Number.isFinite(newTransferTax) || newTransferTax < 0 || newTransferTax > 50 ||
+        !checkThreshold.ok ||
+        !Number.isFinite(newWealthTax) || newWealthTax < 0 || newWealthTax > 5 ||
+        !Number.isFinite(newPredialRate) || newPredialRate < 0 || newPredialRate > 10) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cValores de impuestos inválidos.");
       return;
     }
     
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_shop_buy_rate_v1", newBuyTax);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_shop_sell_rate_v1", newSellTax);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_transfer_rate_v1", newTransferTax);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_wealth_threshold_v1", newWealthThreshold);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_wealth_rate_v1", newWealthTax);
-    globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "tax_predial_rate_v1", newPredialRate);
+    setSharedValue("tax_shop_buy_rate_v1", Math.round(newBuyTax));
+    setSharedValue("tax_shop_sell_rate_v1", Math.round(newSellTax));
+    setSharedValue("tax_transfer_rate_v1", Math.round(newTransferTax));
+    setSharedValue("tax_wealth_threshold_v1", checkThreshold.amount);
+    setWealthTaxRate(newWealthTax);
+    setPredialTaxRate(newPredialRate);
     
     player.sendMessage("§b§l[§6Banco§b§l]§r §a¡Impuestos actualizados con éxito!");
     openBankOwnerPanel(player);
@@ -5102,45 +5677,44 @@ function openBankTaxManagementDialog(player) {
 // Diálogo: Inyectar/Retirar Capital de Bóveda (Exclusivo ElOmar3 / OPs)
 function openBankAdjustReservesDialog(player) {
   const handBal = getScore(player);
-  const vaultFunds = Number(globalThis.__sqlite_get_prop_v2__("currency_addon", "world", "bank_vault_funds") ?? 0);
-  
+  const vaultFunds = getVaultFunds();
+
   const modal = new ModalFormData()
     .title("💰 Capital de Bóveda")
     .dropdown("Selecciona la acción:", ["Inyectar Capital (mano -> banco)", "Retirar Ganancias (banco -> mano)"])
     .textField(`Dinero en mano: $${handBal}\nFondos en bóveda: $${vaultFunds}\n\nIngresa la cantidad:`, "Cantidad entera positiva");
-    
+
   modal.show(player).then((res) => {
     if (res.canceled) return;
-    const actionIdx = res.formValues[0]; // 0 = Inyectar, 1 = Retirar
-    const val = Math.floor(Number(res.formValues[1]) || 0);
-    
-    if (val <= 0 || isNaN(val)) {
+    const actionIdx = res.formValues[0];
+    const amtCheck = validateStrictMoneyAmount(res.formValues[1], { min: 1, max: MAX_OPERATIONAL_BALANCE });
+
+    if (!amtCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cMonto ingresado inválido.");
       return;
     }
-    
+    const val = amtCheck.amount;
+
     if (actionIdx === 0) {
-      // Inyectar
       if (handBal < val) {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cNo tienes suficiente dinero en mano para inyectar.");
         return;
       }
       if (setScore(player, handBal - val, "bank_vault_injection")) {
         const nextVault = vaultFunds + val;
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault);
+        setVaultFunds(nextVault);
         player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Inyección exitosa! Has aportado §e$${val}§a a las reservas del banco. Nuevo saldo de bóveda: §d$${nextVault}§a.`);
       } else {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cError al procesar la inyección.");
       }
     } else {
-      // Retirar
       if (vaultFunds < val) {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cLa bóveda no tiene suficientes fondos para ese retiro.");
         return;
       }
       if (setScore(player, handBal + val, "bank_vault_withdrawal")) {
         const nextVault = Math.max(0, vaultFunds - val);
-        globalThis.__sqlite_set_prop_v2__("currency_addon", "world", "bank_vault_funds", nextVault);
+        setVaultFunds(nextVault);
         player.sendMessage(`§b§l[§6Banco§b§l]§r §a¡Retiro de reservas exitoso! Recibes §e$${val}§a de la bóveda. Reservas restantes: §d$${nextVault}§a.`);
       } else {
         player.sendMessage("§b§l[§6Banco§b§l]§r §cError al procesar el retiro.");
@@ -5170,39 +5744,33 @@ function openBankChangeInterestRateDialog(player) {
 
 // Diálogo: Auditar todas las cuentas del banco (online y offline)
 function openBankAuditPlayersDialog(player) {
-  const registry = getGlobalAccountRegistry();
-  const playerNames = Object.keys(registry);
-  
-  if (playerNames.length === 0) {
+  const ranked = getLiveRankedWealthRows(0);
+
+  if (ranked.length === 0) {
     player.sendMessage("§b§l[§6Banco§b§l]§r §cNo hay cuentas registradas en el banco aún.");
     return;
   }
-  
-  // Ordenar alfabéticamente
-  playerNames.sort();
-  
+
   const form = new ActionFormData()
     .title("🔍 Auditar Cuentas de Jugadores")
-    .body(`§7Auditoría general de la banca (online y offline).\nTotal de cuentas registradas: §e${playerNames.length}`);
-    
-  for (const name of playerNames) {
-    const data = registry[name];
-    form.button(`👤 ${name}\n§7Ahorros: $${data.savings} | Deuda: $${data.loan}`);
+    .body(`§7Auditoría general de la banca (online y offline).\nTotal de cuentas registradas: §e${ranked.length}`);
+
+  for (const row of ranked) {
+    form.button(`👤 ${row.lastName}\n§7Total: $${row.totalWealth.toLocaleString("en-US")} | Ahorros: $${row.savings.toLocaleString("en-US")} | Deuda: $${row.loan.toLocaleString("en-US")}`);
   }
-  
+
   form.button("🔙 Volver");
-  
+
   form.show(player).then((res) => {
     if (res.canceled) return;
-    if (res.selection === playerNames.length) {
-      // Volver
+    if (res.selection === ranked.length) {
       openBankOwnerPanel(player);
       return;
     }
-    
-    const selectedName = playerNames[res.selection];
-    if (selectedName) {
-      openBankAuditTargetPlayerDialog(player, selectedName);
+
+    const selected = ranked[res.selection];
+    if (selected) {
+      openBankAuditTargetPlayerDialog(player, selected.lastName);
     }
   }).catch(() => {});
 }
@@ -5210,17 +5778,27 @@ function openBankAuditPlayersDialog(player) {
 // Diálogo: Auditar jugador específico (online u offline)
 function openBankAuditTargetPlayerDialog(player, targetName) {
   const registry = getGlobalAccountRegistry();
-  const account = registry[targetName];
-  if (!account) {
+  const targetKey = normalizeAccountKey(targetName);
+  const account = registry[findAccountEntryKey(registry, targetKey)];
+  const ranked = getLiveRankedWealthRows(0);
+  const wealthRow = ranked.find((r) => r.key === targetKey);
+  if (!account && !wealthRow) {
     player.sendMessage("§b§l[§6Banco§b§l]§r §cNo se encontró la cuenta de ese jugador.");
     return;
   }
-  
-  const targetOnline = world.getAllPlayers().find(p => p.name.toLowerCase() === targetName.toLowerCase());
+
+  const targetOnline = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === targetKey);
   const statusStr = targetOnline ? "§aEn Línea" : "§cDesconectado";
-  
-  const cash = account.cash ?? 0;
-  const historyList = account.history && account.history.length > 0
+  const displayName = wealthRow?.lastName || account?.displayName || targetName;
+
+  const cash = wealthRow?.cash ?? 0;
+  const savings = wealthRow?.savings ?? account?.savings ?? 0;
+  const loan = wealthRow?.loan ?? account?.loan ?? 0;
+  const investments = (wealthRow?.fixedDeposit ?? 0) + (wealthRow?.stocksValue ?? 0);
+  const offlinePending = wealthRow?.offlinePending ?? account?.pendingCash ?? 0;
+  const totalWealth = wealthRow?.totalWealth ?? (cash + savings + investments + offlinePending);
+
+  const historyList = account && account.history && account.history.length > 0
     ? account.history.map(tx => {
         let timeStr = "";
         try {
@@ -5230,36 +5808,41 @@ function openBankAuditTargetPlayerDialog(player, targetName) {
         return `§e${timeStr}§b${tx.type} §e$${tx.amount}§7: ${tx.details}`;
       }).join("\n")
     : "§7Sin transacciones recientes.";
-  
+
   const form = new ActionFormData()
-    .title(`🔍 Auditar: ${targetName}`)
-    .body(`§7Estado actual de la cuenta de §e${targetName}§7 (${statusStr}):\n\n` +
-          `§7- Efectivo (Mano): §a$${cash}\n` +
-          `§7- Ahorros (Cuenta): §b$${account.savings}\n` +
-          `§7- Préstamo Activo: §c$${account.loan}\n\n` +
+    .title(`🔍 Auditar: ${displayName}`)
+    .body(`§7Estado actual de la cuenta de §e${displayName}§7 (${statusStr}):\n\n` +
+          `§7- Patrimonio Total: §6$${totalWealth.toLocaleString("en-US")}\n` +
+          `§7- Efectivo (Mano): §a$${cash.toLocaleString("en-US")}\n` +
+          `§7- Ahorros (Cuenta): §b$${savings.toLocaleString("en-US")}\n` +
+          `§7- Inversiones (CD/Bolsa): §e$${investments.toLocaleString("en-US")}\n` +
+          `§7- Pagos Offline Pendientes: §d$${offlinePending.toLocaleString("en-US")}\n` +
+          `§7- Préstamo Activo: §c$${loan.toLocaleString("en-US")}\n\n` +
           `§l§dHistorial Reciente (Gastos y Movimientos):\n${historyList}`)
     .button("❌ Perdonar Préstamo (Fijar en 0)")
     .button("⚙️ Modificar Valores Manualmente")
     .button("🔙 Volver");
-    
+
   form.show(player).then((res) => {
     if (res.canceled) return;
     switch (res.selection) {
-      case 0: // Perdonar préstamo
-        updateGlobalAccountRegistry(targetName, account.savings, 0);
-        logPlayerTransaction(targetName, "Perdón Préstamo", account.loan, "Préstamo perdonado por administrador");
+      case 0:
         if (targetOnline && targetOnline.isValid) {
-          globalThis.__sqlite_set_prop_v2__("currency_addon", targetOnline, BANK_LOAN_PROPERTY, 0);
-          globalThis.__sqlite_set_prop_v2__("currency_addon", targetOnline, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined);
+          setPlayerBankDetails(targetOnline, readLiveSavings(targetOnline), 0);
+          globalThis.__sqlite_set_prop_v2__("currency_addon", targetOnline, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined, { immediate: true, intentional: true });
           targetOnline.sendMessage("§b§l[§6Banco§b§l]§r §a¡Un administrador ha perdonado tu deuda de préstamo! Tu deuda actual es $0.");
+        } else {
+          updateGlobalAccountRegistry(displayName, savings, 0, null, { immediate: true });
+          recalculateAndAuditWealthIndex(true);
         }
-        player.sendMessage(`§b§l[§6Banco§b§l]§r §aHas perdonado el préstamo de §e${targetName}§a.`);
-        openBankAuditTargetPlayerDialog(player, targetName);
+        logPlayerTransaction(displayName, "Perdón Préstamo", loan, "Préstamo perdonado por administrador");
+        player.sendMessage(`§b§l[§6Banco§b§l]§r §aHas perdonado el préstamo de §e${displayName}§a.`);
+        openBankAuditTargetPlayerDialog(player, displayName);
         break;
-      case 1: // Modificar manual
-        openBankModifyTargetValuesDialog(player, targetName);
+      case 1:
+        openBankModifyTargetValuesDialog(player, displayName);
         break;
-      case 2: // Volver
+      case 2:
         openBankAuditPlayersDialog(player);
         break;
     }
@@ -5269,51 +5852,64 @@ function openBankAuditTargetPlayerDialog(player, targetName) {
 // Diálogo: Modificar valores manuales de un jugador (online u offline)
 function openBankModifyTargetValuesDialog(player, targetName) {
   const registry = getGlobalAccountRegistry();
-  const account = registry[targetName];
+  const targetKey = normalizeAccountKey(targetName);
+  const account = registry[findAccountEntryKey(registry, targetKey)];
   if (!account) return;
 
   const modal = new ModalFormData()
-    .title(`⚙️ Modificar: ${targetName}`)
-    .textField("Fijar Ahorros en:", "Monto entero positivo", String(account.savings))
-    .textField("Fijar Préstamo en:", "Monto entero positivo", String(account.loan));
-    
+    .title(`⚙️ Modificar: ${account.displayName || targetName}`)
+    .textField("Fijar Ahorros en:", "Monto entero no negativo", String(account.savings))
+    .textField("Fijar Préstamo en:", "Monto entero no negativo", String(account.loan));
+
   modal.show(player).then((res) => {
     if (res.canceled) return;
     if (!player.isValid) return;
-    const newSavings = Math.floor(Number(res.formValues[0]) || 0);
-    const newLoan = Math.floor(Number(res.formValues[1]) || 0);
+    const savCheck = validateStrictMoneyAmount(res.formValues[0], { min: 0, max: MAX_OPERATIONAL_BALANCE });
+    const loanCheck = validateStrictMoneyAmount(res.formValues[1], { min: 0, max: MAX_OPERATIONAL_BALANCE });
 
-    if (isNaN(newSavings) || newSavings < 0 || isNaN(newLoan) || newLoan < 0) {
+    if (!savCheck.ok || !loanCheck.ok) {
       player.sendMessage("§b§l[§6Banco§b§l]§r §cValores ingresados inválidos.");
       return;
     }
+    const newSavings = savCheck.amount;
+    const newLoan = loanCheck.amount;
 
-    // Revalidación atómica: el saldo y la conexión del objetivo pudieron cambiar con el modal abierto.
-    const previousSavings = Number(getGlobalAccountRegistry()[targetName]?.savings ?? 0);
-    const currentTargetOnline = world.getAllPlayers().find(p => p.name.toLowerCase() === targetName.toLowerCase());
+    const latestReg = getGlobalAccountRegistry();
+    const previousSavings = Number(latestReg[findAccountEntryKey(latestReg, targetKey)]?.savings ?? 0);
+    const currentTargetOnline = world.getAllPlayers().find(p => normalizeAccountKey(p.name) === targetKey);
 
-    updateGlobalAccountRegistry(targetName, newSavings, newLoan);
-    logPlayerTransaction(targetName, "Ajuste Admin", newSavings - previousSavings, `Ahorros fijados a $${newSavings}, Deuda a $${newLoan}`);
+    logPlayerTransaction(account.displayName || targetName, "Ajuste Admin", Math.abs(newSavings - previousSavings), `Ahorros fijados a $${newSavings}, Deuda a $${newLoan}`);
 
     if (currentTargetOnline && currentTargetOnline.isValid) {
-      globalThis.__sqlite_set_prop_v2__("currency_addon", currentTargetOnline, BANK_SAVINGS_PROPERTY, newSavings);
-      globalThis.__sqlite_set_prop_v2__("currency_addon", currentTargetOnline, BANK_LOAN_PROPERTY, newLoan);
-      if (newLoan <= 0) globalThis.__sqlite_set_prop_v2__("currency_addon", currentTargetOnline, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined);
+      setPlayerBankDetails(currentTargetOnline, newSavings, newLoan);
+      if (newLoan <= 0) globalThis.__sqlite_set_prop_v2__("currency_addon", currentTargetOnline, BANK_LOAN_TRANSFER_LOCK_PROPERTY, undefined, { immediate: true, intentional: true });
       else globalThis.__sqlite_set_prop_v2__("currency_addon", currentTargetOnline, BANK_LOAN_TRANSFER_LOCK_PROPERTY, Math.min(getLoanTransferLock(currentTargetOnline), newLoan));
       currentTargetOnline.sendMessage(`§b§l[§6Banco§b§l]§r §eUn administrador ha actualizado tu estado bancario:\n§7- Ahorros: §b$${newSavings}\n§7- Deuda: §c$${newLoan}`);
+    } else {
+      updateGlobalAccountRegistry(account.displayName || targetName, newSavings, newLoan, null, { immediate: true });
+      recalculateAndAuditWealthIndex(true);
     }
-    player.sendMessage(`§b§l[§6Banco§b§l]§r §aValores de §e${targetName}§a actualizados en la base de datos global: Ahorros = $${newSavings}, Deuda = $${newLoan}.`);
-    openBankAuditTargetPlayerDialog(player, targetName);
+    player.sendMessage(`§b§l[§6Banco§b§l]§r §aValores de §e${account.displayName || targetName}§a actualizados en la base de datos global: Ahorros = $${newSavings}, Deuda = $${newLoan}.`);
+    openBankAuditTargetPlayerDialog(player, account.displayName || targetName);
   }).catch(() => {});
 }
 
-// Limpiar el historial de balances de mano al desconectarse para evitar fugas de memoria
+// Limpiar memoria y asegurar guardado inmediato de riqueza al desconectarse
 try {
   const leaveEvent = world.afterEvents.playerLeave;
   if (leaveEvent && typeof leaveEvent.subscribe === "function") {
     leaveEvent.subscribe((event) => {
       if (event?.playerName) {
-        playerLastMoneyMap.delete(String(event.playerName).toLowerCase());
+        const key = normalizeAccountKey(event.playerName);
+        playerLastMoneyMap.delete(key);
+        if (key && isCurrencyStorageReady()) {
+          try {
+            const index = loadWealthIndex();
+            if (index[key]) {
+              saveWealthIndex(index, true);
+            }
+          } catch (e) {}
+        }
       }
     });
   }
