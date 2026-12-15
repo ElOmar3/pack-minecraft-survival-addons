@@ -209,24 +209,64 @@ for (const sk of sndKeys) {
     else uniqueOggFiles.add(ogg);
   }
 }
+const ffprobeCheck = spawnSync("ffprobe", ["-version"], { stdio: "pipe", encoding: "utf8" });
+const hasFfprobe = !ffprobeCheck.error && ffprobeCheck.status === 0;
+const VORBIS_SIG = Buffer.from("vorbis", "ascii");
+let audioErrCount = 0;
+
 for (const oggPath of uniqueOggFiles) {
-  const probe = spawnSync("ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels",
-    "-of", "json", oggPath,
-  ], { stdio: "pipe", encoding: "utf8" });
-  if (probe.status !== 0) {
-    errors.push(`ffprobe falló en ${path.basename(oggPath)}`);
-  } else {
-    try {
-      const pJson = JSON.parse(probe.stdout || "{}");
-      const st = pJson.streams?.[0];
-      if (!st || st.codec_name !== "vorbis" || Number(st.sample_rate) !== 22050 || Number(st.channels) !== 1) {
-        errors.push(`Audio inválido en ${path.basename(oggPath)}: ${JSON.stringify(st)}`);
+  const fileName = path.basename(oggPath);
+  const fileSize = fs.statSync(oggPath).size;
+  if (fileSize <= 0) {
+    errors.push(`Archivo de audio vacío (0 bytes): ${fileName}`);
+    audioErrCount++;
+    continue;
+  }
+
+  if (hasFfprobe) {
+    const probe = spawnSync("ffprobe", [
+      "-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels",
+      "-of", "json", oggPath,
+    ], { stdio: "pipe", encoding: "utf8" });
+    if (probe.status !== 0) {
+      errors.push(`ffprobe falló en ${fileName}`);
+      audioErrCount++;
+    } else {
+      try {
+        const pJson = JSON.parse(probe.stdout || "{}");
+        const st = pJson.streams?.[0];
+        if (!st || st.codec_name !== "vorbis" || Number(st.sample_rate) !== 22050 || Number(st.channels) !== 1) {
+          errors.push(`Audio inválido en ${fileName}: ${JSON.stringify(st)}`);
+          audioErrCount++;
+        }
+      } catch (e) {
+        errors.push(`ffprobe JSON inválido en ${fileName}`);
+        audioErrCount++;
       }
-    } catch (e) {
-      errors.push(`ffprobe JSON inválido en ${path.basename(oggPath)}`);
+    }
+  } else {
+    const fd = fs.openSync(oggPath, "r");
+    try {
+      const head = Buffer.alloc(Math.min(fileSize, 64));
+      fs.readSync(fd, head, 0, head.length, 0);
+      if (head.length < 4 || head.subarray(0, 4).toString("ascii") !== "OggS") {
+        errors.push(`Cabecera OggS inválida en ${fileName}`);
+        audioErrCount++;
+      } else if (!head.includes(VORBIS_SIG)) {
+        errors.push(`Firma vorbis ausente en los primeros 64 bytes de ${fileName}`);
+        audioErrCount++;
+      }
+    } finally {
+      fs.closeSync(fd);
     }
   }
+}
+
+const audioStatus = hasFfprobe
+  ? `ffprobe=ON (${uniqueOggFiles.size} OGG OK)`
+  : `ffprobe=OFF (fallback OggS/Vorbis ${audioErrCount === 0 ? "OK" : "FAIL"})`;
+if (!hasFfprobe) {
+  console.log(`[validate-pyro-combat-pack] Aviso audio: ${audioStatus}`);
 }
 
 // 5. Items, recetas y traducciones duales sin BOM
@@ -492,7 +532,7 @@ if (RUN_MCT) {
   }
 }
 
-console.log(`[validate-pyro-combat-pack] JSONs=${parsedCount} | RP=${rpFiles.length} archivos (${rpKb.toFixed(2)} KB) | mct=${RUN_MCT ? "ON" : "OFF"}`);
+console.log(`[validate-pyro-combat-pack] JSONs=${parsedCount} | RP=${rpFiles.length} archivos (${rpKb.toFixed(2)} KB) | ${audioStatus} | mct=${RUN_MCT ? "ON" : "OFF"}`);
 if (phase3OkCount === PHASE3_MATRIX.length && errors.length === 0) {
   console.log(`[validate-pyro-combat-pack] PHASE3_MATRIX_OK (${phase3OkCount}/${PHASE3_MATRIX.length})`);
 }

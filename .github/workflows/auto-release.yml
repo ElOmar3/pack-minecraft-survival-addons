@@ -25,15 +25,18 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Setup Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Ensure ffmpeg/ffprobe is installed
+        run: which ffprobe || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
 
       - name: Security check — verify OwnerProvisioning.js is not tracked
         run: |
@@ -86,6 +89,7 @@ jobs:
           node tools/validate-christmas-pack.mjs
           node tools/validate-pyro-combat-pack.mjs
           node tools/test-shared-block.js
+          node tools/test-persistence-restart.js
           node tools/audit_security.js
 
       - name: Detect release version and check existing tags
