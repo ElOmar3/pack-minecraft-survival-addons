@@ -1,0 +1,795 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectName": "Pack Minecraft Survival Addons",
+  "repoUrl": "https://github.com/ElOmar3/pack-minecraft-survival-addons",
+  "packVersion": "1.20.0",
+  "bedrockMinVersion": "1.26.0",
+  "generatedAt": "2026-12-15T06:51:23.277Z",
+  "stats": {
+    "totalAddons": 31,
+    "behaviorPacks": 31,
+    "resourcePacks": 3
+  },
+  "categories": [
+    "Supervivencia",
+    "Economía",
+    "RPG",
+    "Combate",
+    "Seguridad",
+    "Utilidades",
+    "Mundo"
+  ],
+  "addons": [
+    {
+      "slug": "core-commands",
+      "name": "Core Commands Addon",
+      "rawName": "Core Commands Addon",
+      "version": "1.0.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Comandos base del servidor para validar chat y scripting.",
+      "uuids": {
+        "bp": "1cb55f74-69ff-4b7f-9b2a-5c9fa0a45e61",
+        "rp": null
+      },
+      "dependencies": [
+        "christmas-event"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/core_commands_addon"
+      ],
+      "detailDoc": "web-catalog/addons/core-commands.md"
+    },
+    {
+      "slug": "currency",
+      "name": "Virtual Currency Addon",
+      "rawName": "Virtual Currency Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Economía",
+      "status": "estable",
+      "summary": "Sistema de Moneda Virtual integrado con Scoreboards",
+      "uuids": {
+        "bp": "c11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e2",
+        "rp": null
+      },
+      "dependencies": [
+        "auction-house",
+        "protection",
+        "survival-world"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/currency_addon"
+      ],
+      "detailDoc": "web-catalog/addons/currency.md"
+    },
+    {
+      "slug": "warps",
+      "name": "Warps Addon",
+      "rawName": "Warps Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Mundo",
+      "status": "estable",
+      "summary": "Sistema de Teletransporte por Warps Visuales",
+      "uuids": {
+        "bp": "d11a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/warps_addon"
+      ],
+      "detailDoc": "web-catalog/addons/warps.md"
+    },
+    {
+      "slug": "shop",
+      "name": "Shop UI Addon",
+      "rawName": "Shop UI Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Economía",
+      "status": "estable",
+      "summary": "Tienda interactiva con Interfaz Gráfica (UI)",
+      "uuids": {
+        "bp": "d86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e2f",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/shop_addon"
+      ],
+      "detailDoc": "web-catalog/addons/shop.md"
+    },
+    {
+      "slug": "ranks",
+      "name": "Ranks & Titles Addon",
+      "rawName": "Ranks & Titles Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema de Títulos y Rangos Cosméticos",
+      "uuids": {
+        "bp": "b31a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [
+        "currency",
+        "rewards"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/ranks_addon"
+      ],
+      "detailDoc": "web-catalog/addons/ranks.md"
+    },
+    {
+      "slug": "quests",
+      "name": "Side Quests Addon",
+      "rawName": "Side Quests Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema de Misiones Secundarias con recompensas monetarias",
+      "uuids": {
+        "bp": "b22e64f8-0b3c-4f8f-95f0-2f4f1f67b5f0",
+        "rp": null
+      },
+      "dependencies": [
+        "currency",
+        "server-boosters"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/quests_addon"
+      ],
+      "detailDoc": "web-catalog/addons/quests.md"
+    },
+    {
+      "slug": "rewards",
+      "name": "Rewards & Kits Addon",
+      "rawName": "Rewards & Kits Addon",
+      "version": "1.0.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema de Kits Diarios y Recompensas por Tiempo de Juego",
+      "uuids": {
+        "bp": "c41a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/rewards_addon"
+      ],
+      "detailDoc": "web-catalog/addons/rewards.md"
+    },
+    {
+      "slug": "camera-follower",
+      "name": "Camera Follower Addon",
+      "rawName": "Camera Follower Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Sigue a jugadores de forma automatica y aleatoria cada cierto tiempo",
+      "uuids": {
+        "bp": "a86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e80",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/camera_follower_addon"
+      ],
+      "detailDoc": "web-catalog/addons/camera-follower.md"
+    },
+    {
+      "slug": "casino",
+      "name": "Casino Addon",
+      "rawName": "Casino Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Economía",
+      "status": "estable",
+      "summary": "Juegos de azar (Tragamonedas y Ruleta) para el servidor",
+      "uuids": {
+        "bp": "841a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/casino_addon"
+      ],
+      "detailDoc": "web-catalog/addons/casino.md"
+    },
+    {
+      "slug": "auction-house",
+      "name": "Auction House Addon",
+      "rawName": "Auction House Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Economía",
+      "status": "estable",
+      "summary": "Sistema de Subastas y Mercado entre jugadores",
+      "uuids": {
+        "bp": "a51a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/auction_house_addon"
+      ],
+      "detailDoc": "web-catalog/addons/auction-house.md"
+    },
+    {
+      "slug": "crates",
+      "name": "Crates Addon",
+      "rawName": "Crates Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema de Cajas de Botín y Llaves",
+      "uuids": {
+        "bp": "5d324a61-15d6-4fb8-b075-4dcd440bec0e",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/crates_addon"
+      ],
+      "detailDoc": "web-catalog/addons/crates.md"
+    },
+    {
+      "slug": "horde-event",
+      "name": "Mob Horde Event Addon",
+      "rawName": "Mob Horde Event Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Combate",
+      "status": "estable",
+      "summary": "Evento de horda de monstruos en el Spawn con recompensas",
+      "uuids": {
+        "bp": "a11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e3",
+        "rp": null
+      },
+      "dependencies": [
+        "currency",
+        "home-spawn"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/horde_event_addon"
+      ],
+      "detailDoc": "web-catalog/addons/horde-event.md"
+    },
+    {
+      "slug": "lag-cleaner",
+      "name": "Lag Cleaner Addon",
+      "rawName": "Lag Cleaner Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Limpiador de lag automatizado para objetos tirados en el suelo",
+      "uuids": {
+        "bp": "f86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e31",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/lag_cleaner_addon"
+      ],
+      "detailDoc": "web-catalog/addons/lag-cleaner.md"
+    },
+    {
+      "slug": "mining-fever",
+      "name": "Mining Fever Event Addon",
+      "rawName": "Mining Fever Event Addon",
+      "version": "1.1.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Mundo",
+      "status": "estable",
+      "summary": "Evento temporal de Fiebre de Minería y recompensas monetarias por minar",
+      "uuids": {
+        "bp": "b11e64f8-0b3c-4f8f-95f0-2f4f1f67b5e4",
+        "rp": null
+      },
+      "dependencies": [
+        "blood-moon",
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/mining_fever_addon"
+      ],
+      "detailDoc": "web-catalog/addons/mining-fever.md"
+    },
+    {
+      "slug": "trade",
+      "name": "Trade UI Addon",
+      "rawName": "Trade UI Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Economía",
+      "status": "estable",
+      "summary": "Intercambio seguro de objetos y dinero entre jugadores",
+      "uuids": {
+        "bp": "e86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e30",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/trade_addon"
+      ],
+      "detailDoc": "web-catalog/addons/trade.md"
+    },
+    {
+      "slug": "home-spawn",
+      "name": "Home and Spawn Addon",
+      "rawName": "Home and Spawn Addon",
+      "version": "1.0.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "Supervivencia",
+      "status": "estable",
+      "summary": "Comandos !home, !sethome, !spawn y !setspawn para teletransporte",
+      "uuids": {
+        "bp": "a86f7881-8b9a-4c9f-8dfa-3f9cfb9f9e1e",
+        "rp": null
+      },
+      "dependencies": [
+        "auction-house",
+        "christmas-event",
+        "currency",
+        "fcx-limited-admin",
+        "protection",
+        "server-boosters",
+        "trade"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/home_spawn_addon"
+      ],
+      "detailDoc": "web-catalog/addons/home-spawn.md"
+    },
+    {
+      "slug": "clans",
+      "name": "Clans Addon",
+      "rawName": "Clans Addon",
+      "version": "1.0.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema nativo de Clanes y prefijos en chat/nametags",
+      "uuids": {
+        "bp": "c21e64f8-0b3c-4f8f-95f0-2f4f1f67b5e5",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/clans_addon"
+      ],
+      "detailDoc": "web-catalog/addons/clans.md"
+    },
+    {
+      "slug": "protection",
+      "name": "Zone Protection Addon",
+      "rawName": "Zone Protection Addon",
+      "version": "1.1.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "Seguridad",
+      "status": "estable",
+      "summary": "Protección de parcelas, bases y safezones administrativas",
+      "uuids": {
+        "bp": "e21a4504-27f2-4be4-970a-a441725b303d",
+        "rp": null
+      },
+      "dependencies": [
+        "clans",
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/protection_addon"
+      ],
+      "detailDoc": "web-catalog/addons/protection.md"
+    },
+    {
+      "slug": "jobs",
+      "name": "Jobs Addon",
+      "rawName": "Jobs Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Sistema de trabajos con NPC y pagos automáticos",
+      "uuids": {
+        "bp": "9f26bb1c-b540-4701-bdb8-d0f0e8f18d81",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/jobs_addon"
+      ],
+      "detailDoc": "web-catalog/addons/jobs.md"
+    },
+    {
+      "slug": "blood-moon",
+      "name": "Blood Moon Event Addon",
+      "rawName": "Blood Moon Event Addon",
+      "version": "1.0.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "Combate",
+      "status": "estable",
+      "summary": "Evento de Luna de Sangre con mobs más fuertes y recompensas",
+      "uuids": {
+        "bp": "f2c41c7e-b6a8-4e1b-94fa-6a84d4369e57",
+        "rp": null
+      },
+      "dependencies": [
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/blood_moon_addon"
+      ],
+      "detailDoc": "web-catalog/addons/blood-moon.md"
+    },
+    {
+      "slug": "newbie",
+      "name": "New Player Experience Addon",
+      "rawName": "New Player Experience Addon",
+      "version": "1.0.2",
+      "packs": [
+        "BP"
+      ],
+      "category": "Supervivencia",
+      "status": "estable",
+      "summary": "Bienvenida para nuevos jugadores y Teletransporte Aleatorio (RTP)",
+      "uuids": {
+        "bp": "2f34567e-a89b-11ec-b909-0242ac120002",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/newbie_addon"
+      ],
+      "detailDoc": "web-catalog/addons/newbie.md"
+    },
+    {
+      "slug": "anticheat",
+      "name": "Anti-Cheat Addon",
+      "rawName": "Anti-Cheat Addon",
+      "version": "1.1.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Seguridad",
+      "status": "estable",
+      "summary": "Anticheat V2 modular, event-driven y ultra-ligero con ventanas de gracia y panel admin.",
+      "uuids": {
+        "bp": "b78e1215-fb8b-4a57-b248-cb580ee4f1ab",
+        "rp": null
+      },
+      "dependencies": [
+        "fcx-limited-admin",
+        "home-spawn",
+        "pyro-combat"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/anticheat_addon"
+      ],
+      "detailDoc": "web-catalog/addons/anticheat.md"
+    },
+    {
+      "slug": "antidupe",
+      "name": "Anti-Dupe Addon",
+      "rawName": "Anti-Dupe Addon",
+      "version": "1.2.1",
+      "packs": [
+        "BP"
+      ],
+      "category": "Seguridad",
+      "status": "estable",
+      "summary": "Deshabilita bundles vulnerables y contiene su uso con pistones e inventarios.",
+      "uuids": {
+        "bp": "14f2e519-9069-45e3-9844-3d607e4c274b",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/antidupe_addon"
+      ],
+      "detailDoc": "web-catalog/addons/antidupe.md"
+    },
+    {
+      "slug": "fcx-limited-admin",
+      "name": "FCX Limited Admin",
+      "rawName": "FCX Limited Admin",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Seguridad",
+      "status": "estable",
+      "summary": "Administracion de privilegio minimo, auditada y denegada por defecto.",
+      "uuids": {
+        "bp": "2ae00a1d-aec0-445e-b286-248150e1ba31",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/fcx_limited_admin"
+      ],
+      "detailDoc": "web-catalog/addons/fcx-limited-admin.md"
+    },
+    {
+      "slug": "block-audit",
+      "name": "Block Audit Addon",
+      "rawName": "Block Audit Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Seguridad",
+      "status": "estable",
+      "summary": "Auditoría acotada de bloques",
+      "uuids": {
+        "bp": "6e34f0a1-5c84-4b16-9e51-0e9b2af7319c",
+        "rp": null
+      },
+      "dependencies": [],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/block_audit_addon"
+      ],
+      "detailDoc": "web-catalog/addons/block-audit.md"
+    },
+    {
+      "slug": "server-boosters",
+      "name": "Server Boosters and Perks Addon",
+      "rawName": "Server Boosters and Perks Addon",
+      "version": "1.0.0",
+      "packs": [
+        "BP"
+      ],
+      "category": "Utilidades",
+      "status": "estable",
+      "summary": "Sistema de potenciadores globales y mejoras personales permanentes",
+      "uuids": {
+        "bp": "7e85984b-78c3-460c-81b0-abcd543543a7",
+        "rp": null
+      },
+      "dependencies": [
+        "currency",
+        "fcx-limited-admin"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/server_boosters_addon"
+      ],
+      "detailDoc": "web-catalog/addons/server-boosters.md"
+    },
+    {
+      "slug": "christmas-event",
+      "name": "FCX Navidad — Evento y Recompensas",
+      "rawName": "FCX Navidad — Evento y Recompensas",
+      "version": "1.11.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Mundo",
+      "status": "estable",
+      "summary": "Evento Navideño FCX: Puesto 3D de Don Cohete (combos y pago dual), 15 bloques 3D, Gran Feria Pirotécnica (16 pirotecnias 3D + Torito), 5 baterías 3D (100-1,000 tiros · 24 diseños · 24+ paletas), Piñata, 5 juguetes y 3 jefes 2.0.",
+      "uuids": {
+        "bp": "b0c9ebbf-946a-4bc3-8f34-8e8f82c983a7",
+        "rp": "d4e4083d-a51a-4e31-944d-287d76d882c7"
+      },
+      "dependencies": [
+        "crates",
+        "currency"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/christmas_event_addon",
+        "resource_packs/christmas_event_rp"
+      ],
+      "detailDoc": "web-catalog/addons/christmas-event.md"
+    },
+    {
+      "slug": "pyro-combat",
+      "name": "FCX Pirotecnia Clandestina — Combate y Explosivos",
+      "rawName": "FCX Pirotecnia Clandestina — Combate y Explosivos",
+      "version": "1.5.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Combate",
+      "status": "estable",
+      "summary": "Pirotecnia Clandestina v1.5.0: Rebalanceo Letal Modo Terror (4 Tiers + Candado Tótem) y Arena PvP Auto-Regenerable (/s:arena) para los 50 explosivos.",
+      "uuids": {
+        "bp": "d30f9799-dc27-46a4-a8ed-08e1afb8a59c",
+        "rp": "b938f693-0823-4619-b21d-ff68f4fd0313"
+      },
+      "dependencies": [
+        "clans",
+        "currency",
+        "home-spawn",
+        "newbie",
+        "protection"
+      ],
+      "minEngineVersion": "1.26.0",
+      "sourcePaths": [
+        "behavior_packs/pyro_combat_addon",
+        "resource_packs/pyro_combat_rp"
+      ],
+      "detailDoc": "web-catalog/addons/pyro-combat.md"
+    },
+    {
+      "slug": "survival-utility",
+      "name": "FCX Survival+ Utilidades QoL",
+      "rawName": "FCX Survival+ Utilidades QoL",
+      "version": "1.0.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Supervivencia",
+      "status": "estable",
+      "summary": "Survival+ Paso 1 v1.0.0: Tala Inteligente con replanteo, Minería en Veta, Cosecha Rápida, Mochilas Tácticas (4 niveles en SQLite V3) y Silbato de Mascotas.",
+      "uuids": {
+        "bp": "4fe8728e-6fb3-40ab-a1f7-eae837af06f7",
+        "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
+      },
+      "dependencies": [
+        "currency",
+        "home-spawn",
+        "protection"
+      ],
+      "minEngineVersion": "1.21.50",
+      "sourcePaths": [
+        "behavior_packs/survival_utility_addon",
+        "resource_packs/survival_plus_rp"
+      ],
+      "detailDoc": "web-catalog/addons/survival-utility.md"
+    },
+    {
+      "slug": "survival-world",
+      "name": "FCX Survival+ Mundo (Tiendas 3D, Waystones y Cocina Gourmet)",
+      "rawName": "FCX Survival+ Mundo (Tiendas 3D, Waystones y Cocina Gourmet)",
+      "version": "1.1.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "Mundo",
+      "status": "estable",
+      "summary": "Survival+ v1.1.0: Tiendas Físicas 3D offline 24/7, Red de Obeliscos / Waystones 3D y Estación de Cocina Gourmet 3D con 12 platillos y buffs útiles en SQLite V3.",
+      "uuids": {
+        "bp": "cdaec7d3-d4ef-48ba-823f-6413a747df8b",
+        "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
+      },
+      "dependencies": [
+        "clans",
+        "currency",
+        "home-spawn",
+        "protection",
+        "survival-rpg"
+      ],
+      "minEngineVersion": "1.21.50",
+      "sourcePaths": [
+        "behavior_packs/survival_world_addon",
+        "resource_packs/survival_plus_rp"
+      ],
+      "detailDoc": "web-catalog/addons/survival-world.md"
+    },
+    {
+      "slug": "survival-rpg",
+      "name": "FCX Survival+ RPG y Mesa Arcana",
+      "rawName": "FCX Survival+ RPG y Mesa Arcana",
+      "version": "1.0.0",
+      "packs": [
+        "BP",
+        "RP"
+      ],
+      "category": "RPG",
+      "status": "estable",
+      "summary": "Survival+ Paso 3 v1.0.0: Mesa Arcana & Desencantador 3D, 10 Encantamientos Custom (incluyendo Blindaje Anti-Pólvora para pyro_combat_addon) y Árbol de 6 Habilidades Pasivas RPG en SQLite V3.",
+      "uuids": {
+        "bp": "8ddedbd2-3760-43ca-8ddd-93218d76f16b",
+        "rp": "f31d8843-a973-4ab8-9390-ee5736f114d2"
+      },
+      "dependencies": [
+        "currency",
+        "home-spawn",
+        "protection",
+        "pyro-combat",
+        "survival-utility"
+      ],
+      "minEngineVersion": "1.21.50",
+      "sourcePaths": [
+        "behavior_packs/survival_rpg_addon",
+        "resource_packs/survival_plus_rp"
+      ],
+      "detailDoc": "web-catalog/addons/survival-rpg.md"
+    }
+  ]
+}
