@@ -13,11 +13,13 @@
         "shop_classic": "geometry.fcx_sp_shop_classic",
         "shop_gold": "geometry.fcx_sp_shop_gold",
         "waystone_stone": "geometry.fcx_sp_waystone_stone",
-        "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian"
+        "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian",
+        "arcane_table": "geometry.fcx_sp_arcane_table"
       },
       "animations": {
         "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
-        "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float"
+        "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float",
+        "arcane_book_float": "animation.fcx_survival_prop.arcane_book_float"
       },
       "scripts": {
         "animate": [
@@ -26,6 +28,9 @@
           },
           {
             "waystone_crystal_float": "query.variant == 2 || query.variant == 3"
+          },
+          {
+            "arcane_book_float": "query.variant == 4"
           }
         ]
       },

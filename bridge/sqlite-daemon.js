@@ -49,7 +49,7 @@ const KNOWN_ADDONS = new Set([
   'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'jobs_addon',
   'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon', 'protection_addon',
   'pyro_combat_addon', 'quests_addon', 'ranks_addon', 'rewards_addon',
-  'server_boosters_addon', 'shop_addon', 'survival_utility_addon', 'survival_world_addon', 'trade_addon', 'warps_addon'
+  'server_boosters_addon', 'shop_addon', 'survival_rpg_addon', 'survival_utility_addon', 'survival_world_addon', 'trade_addon', 'warps_addon'
 ]);
 
 // El slice debe dejar margen para el escapado JSON y la cabecera del comando:
@@ -65,7 +65,8 @@ const SAVE_CHUNK_TTL_MS = 30000;
 const CRITICAL_LOG_KEYS = new Set([
   'protecciones_db', 'bans_db', 'players_history_db', 'boundary_markers_db',
   'clans_db', 'warps_db', 'active_graves_registry',
-  'player_shops_db', 'waystones_db', 'offline_payouts_db'
+  'player_shops_db', 'waystones_db', 'offline_payouts_db',
+  'rpg_skills_db', 'arcane_tables_db'
 ]);
 
 function isCriticalLogKey(key) {

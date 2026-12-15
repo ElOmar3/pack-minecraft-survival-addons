@@ -43,6 +43,15 @@
           "width": 1.0,
           "height": 2.35
         }
+      },
+      "fcx:var_4": {
+        "minecraft:variant": {
+          "value": 4
+        },
+        "minecraft:collision_box": {
+          "width": 1.15,
+          "height": 1.25
+        }
       }
     },
     "components": {
@@ -108,7 +117,8 @@
           "component_groups": [
             "fcx:var_1",
             "fcx:var_2",
-            "fcx:var_3"
+            "fcx:var_3",
+            "fcx:var_4"
           ]
         },
         "add": {
@@ -122,7 +132,8 @@
           "component_groups": [
             "fcx:var_0",
             "fcx:var_2",
-            "fcx:var_3"
+            "fcx:var_3",
+            "fcx:var_4"
           ]
         },
         "add": {
@@ -136,7 +147,8 @@
           "component_groups": [
             "fcx:var_0",
             "fcx:var_1",
-            "fcx:var_3"
+            "fcx:var_3",
+            "fcx:var_4"
           ]
         },
         "add": {
@@ -150,12 +162,28 @@
           "component_groups": [
             "fcx:var_0",
             "fcx:var_1",
-            "fcx:var_2"
+            "fcx:var_2",
+            "fcx:var_4"
           ]
         },
         "add": {
           "component_groups": [
             "fcx:var_3"
+          ]
+        }
+      },
+      "fcx:set_var_4": {
+        "remove": {
+          "component_groups": [
+            "fcx:var_0",
+            "fcx:var_1",
+            "fcx:var_2",
+            "fcx:var_3"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "fcx:var_4"
           ]
         }
       }

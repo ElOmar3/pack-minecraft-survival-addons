@@ -1538,7 +1538,10 @@ CATEGORIES.push({
     { name: "Mochila Táctica de Cuero", id: "fcx:mochila_cuero", buyPrice: 1200, sellPrice: 0, searchAliases: "mochila tactica cuero backpack almacenamiento survival+" },
     { name: "Silbato de Mascotas", id: "fcx:silbato_mascotas", buyPrice: 900, sellPrice: 0, searchAliases: "silbato mascotas pet whistle guardar invocar revivir survival+" },
     { name: "Puesto de Tienda 3D", id: "fcx:tienda_jugador", buyPrice: 1800, sellPrice: 0, searchAliases: "tienda jugador 3d mostrador comercio offline survival+" },
-    { name: "Obelisco Waystone 3D", id: "fcx:obelisco_waystone", buyPrice: 3500, sellPrice: 0, searchAliases: "obelisco waystone 3d teletransporte clan peaje survival+" }
+    { name: "Obelisco Waystone 3D", id: "fcx:obelisco_waystone", buyPrice: 3500, sellPrice: 0, searchAliases: "obelisco waystone 3d teletransporte clan peaje survival+" },
+    { name: "Mesa Arcana 3D", id: "fcx:mesa_arcana", buyPrice: 4500, sellPrice: 0, searchAliases: "mesa arcana desencantador 3d encantamientos custom survival+" },
+    { name: "Pergamino Arcano", id: "fcx:pergamino_arcano", buyPrice: 650, sellPrice: 0, searchAliases: "pergamino arcano encantamiento extraer transferir survival+" },
+    { name: "Esencia Arcana", id: "fcx:esencia_arcana", buyPrice: 250, sellPrice: 0, searchAliases: "esencia arcana descuento encantamiento xp survival+" }
   ]
 });
 

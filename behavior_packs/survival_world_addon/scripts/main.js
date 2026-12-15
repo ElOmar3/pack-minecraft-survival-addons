@@ -2240,6 +2240,9 @@ world.afterEvents.playerInteractWithEntity.subscribe((event) => {
     if (!Boolean(player?.isValid) || !Boolean(target?.isValid)) return;
     if (target.typeId !== PROP_ENTITY_ID) return;
 
+    // Variante 4 (Mesa Arcana & Desencantador 3D) pertenece a survival_rpg_addon: ignorar limpiamente
+    if (target.getComponent?.("minecraft:variant")?.value === PROP_VARIANTS.ARCANE_TABLE) return;
+
     const now = Date.now();
     const prev = interactCooldowns.get(player.id) || 0;
     if (now - prev < 450) return;

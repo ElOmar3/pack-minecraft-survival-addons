@@ -36,6 +36,21 @@
       "textures": [
         "textures/items/fcx_obelisco_waystone"
       ]
+    },
+    "fcx_mesa_arcana": {
+      "textures": [
+        "textures/items/fcx_mesa_arcana"
+      ]
+    },
+    "fcx_pergamino_arcano": {
+      "textures": [
+        "textures/items/fcx_pergamino_arcano"
+      ]
+    },
+    "fcx_esencia_arcana": {
+      "textures": [
+        "textures/items/fcx_esencia_arcana"
+      ]
     }
   }
 }

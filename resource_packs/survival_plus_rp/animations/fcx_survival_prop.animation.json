@@ -34,6 +34,23 @@
           ]
         }
       }
+    },
+    "animation.fcx_survival_prop.arcane_book_float": {
+      "loop": true,
+      "bones": {
+        "arcane_book": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 165.0) * 1.1",
+            0.0
+          ],
+          "rotation": [
+            "math.sin(query.life_time * 110.0) * 4.5",
+            "query.life_time * 42.0",
+            0.0
+          ]
+        }
+      }
     }
   }
 }

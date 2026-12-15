@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Generador DSP fisico + post-procesado ffmpeg de los 7 SFX custom OGG Vorbis
-para Survival+ Paso 1 & Paso 2 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
+Generador DSP fisico + post-procesado ffmpeg de los 10 SFX custom OGG Vorbis
+para Survival+ Paso 1, Paso 2 & Paso 3 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
 
   1. backpack_open.ogg     (~0.65s) — cremallera tactil + cuero abriendose
   2. pet_whistle.ogg       (~0.85s) — silbido limpio ascendente de dos tonos
@@ -10,12 +10,15 @@ para Survival+ Paso 1 & Paso 2 (resource_packs/survival_plus_rp/sounds/fcx/sp/):
   5. shop_register.ogg     (~0.75s) — timbre metalico limpio de caja registradora + tintineo monedas
   6. waystone_activate.ogg (~1.20s) — resonancia petrea profunda + acorde cristalino al consagrar obelisco
   7. waystone_warp.ogg     (~1.35s) — barrido espacial luminoso y suave de teletransporte
+  8. arcane_enchant.ogg    (~1.25s) — resonancia mistica cristalina + destello armonico ascendente
+  9. arcane_disenchant.ogg (~1.05s) — succion cristalina descendente + chasquido limpio de extraccion
+ 10. rpg_levelup.ogg       (~1.45s) — fanfarria calida corta de 3 notas brillantes al subir nivel RPG
 
 Especificaciones obligatorias:
   - Trim de silencio inicial
   - Normalizacion de pico a -1.0 dBFS
   - OGG Vorbis (libvorbis), mono (-ac 1), 22050 Hz (-ar 22050), -q:a 1.5
-  - Peso combinado 3 nuevos SFX < 40 KB (total 7 < 95 KB), verificados con ffprobe
+  - Peso combinado 3 nuevos SFX < 45 KB (total 10 < 140 KB), verificados con ffprobe
   - sound_definitions.json (format_version 1.14.0)
 """
 
@@ -363,6 +366,106 @@ def synth_waystone_warp() -> list[float]:
     return normalize_peak(fade_edges(out, 0.004, 0.11))
 
 
+def synth_arcane_enchant() -> list[float]:
+    """8. arcane_enchant (~1.25s): resonancia mistica cristalina + destello armonico ascendente."""
+    rng = random.Random(308)
+    dur = 1.25
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_shimmer = Biquad("bp", 1800.0, 2.2)
+
+    # Arpegio mistico suspendido (F#4 -> A4 -> C#5 -> E5 -> G#5)
+    notes = [
+        (0.00, 369.99, 0.45),
+        (0.09, 440.00, 0.50),
+        (0.18, 554.37, 0.55),
+        (0.28, 659.25, 0.60),
+        (0.40, 830.61, 0.65),
+        (0.52, 1108.73, 0.50),
+    ]
+    for start_s, freq, gain in notes:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.015) * math.exp(-lt * 2.8)
+            vib = 1.0 + 0.003 * math.sin(2.0 * math.pi * 5.5 * lt)
+            sig = (
+                math.sin(2.0 * math.pi * freq * vib * lt) * 0.68
+                + math.sin(2.0 * math.pi * freq * 2.0 * lt) * 0.22 * math.exp(-lt * 4.0)
+                + math.sin(2.0 * math.pi * freq * 3.0 * lt) * 0.10 * math.exp(-lt * 6.0)
+            )
+            out[i] += sig * env * gain
+
+    for i in range(n):
+        t = i / SR
+        air_env = math.sin(math.pi * min(1.0, t / 1.15)) ** 1.3
+        out[i] += bp_shimmer.step(rng.uniform(-0.35, 0.35)) * air_env * 0.35
+
+    return normalize_peak(fade_edges(out, 0.003, 0.10))
+
+
+def synth_arcane_disenchant() -> list[float]:
+    """9. arcane_disenchant (~1.05s): succion cristalina descendente + chasquido limpio de extraccion."""
+    rng = random.Random(309)
+    dur = 1.05
+    n = int(dur * SR)
+    out = [0.0] * n
+    bp_vac = Biquad("bp", 1500.0, 1.8)
+    p1 = 0.0
+    p2 = 0.0
+
+    for i in range(n):
+        t = i / SR
+        if t <= 0.62:
+            norm = t / 0.62
+            freq = 1240.0 - 780.0 * (norm ** 1.25)
+            p1 += 2.0 * math.pi * freq / SR
+            p2 += 2.0 * math.pi * (freq * 1.498) / SR
+            env = min(1.0, norm / 0.08) * (1.0 - norm * 0.25) * math.sin(math.pi * norm) ** 0.4
+            if i % 64 == 0:
+                bp_vac.set_params("bp", max(380.0, 2200.0 - norm * 1650.0), 1.8)
+            air = bp_vac.step(rng.uniform(-0.55, 0.55)) * env * 0.42
+            out[i] += (math.sin(p1) * 0.65 + math.sin(p2) * 0.28) * env * 0.72 + air
+
+        # Chasquido cristalino de extraccion a t=0.58s
+        if t >= 0.58:
+            lt = t - 0.58
+            snap = math.sin(2.0 * math.pi * 1760.0 * lt) * math.exp(-lt * 16.0) * 0.62
+            pop = math.sin(2.0 * math.pi * 660.0 * lt) * math.exp(-lt * 24.0) * 0.52
+            spark = math.sin(2.0 * math.pi * 2637.02 * lt) * math.exp(-lt * 9.5) * 0.35
+            out[i] += snap + pop + spark
+
+    return normalize_peak(fade_edges(out, 0.003, 0.09))
+
+
+def synth_rpg_levelup() -> list[float]:
+    """10. rpg_levelup (~1.45s): fanfarria calida corta de 3 notas brillantes al subir nivel RPG."""
+    dur = 1.45
+    n = int(dur * SR)
+    out = [0.0] * n
+    # Tres notas brillantes ascendentes G4 -> B4 -> D5 -> G5
+    triad = [
+        (0.00, 392.00, 0.52, 5.2),
+        (0.14, 493.88, 0.58, 4.8),
+        (0.28, 587.33, 0.66, 3.8),
+        (0.43, 783.99, 0.82, 2.3),
+        (0.43, 1567.98, 0.28, 3.4),
+    ]
+    for start_s, freq, gain, decay in triad:
+        i0 = int(start_s * SR)
+        for i in range(i0, n):
+            lt = (i - i0) / SR
+            env = min(1.0, lt / 0.012) * math.exp(-lt * decay)
+            sig = (
+                math.sin(2.0 * math.pi * freq * lt) * 0.66
+                + math.sin(2.0 * math.pi * freq * 2.0 * lt) * 0.24 * math.exp(-lt * 4.0)
+                + math.sin(2.0 * math.pi * freq * 3.0 * lt) * 0.10 * math.exp(-lt * 6.5)
+            )
+            out[i] += sig * env * gain
+
+    return normalize_peak(fade_edges(out, 0.003, 0.12))
+
+
 SFX_SPECS = [
     ("backpack_open", "fcx.sp.backpack_open", synth_backpack_open, 16, 0.90),
     ("pet_whistle", "fcx.sp.pet_whistle", synth_pet_whistle, 32, 0.95),
@@ -371,6 +474,9 @@ SFX_SPECS = [
     ("shop_register", "fcx.sp.shop_register", synth_shop_register, 24, 0.92),
     ("waystone_activate", "fcx.sp.waystone_activate", synth_waystone_activate, 36, 0.96),
     ("waystone_warp", "fcx.sp.waystone_warp", synth_waystone_warp, 36, 0.94),
+    ("arcane_enchant", "fcx.sp.arcane_enchant", synth_arcane_enchant, 28, 0.94),
+    ("arcane_disenchant", "fcx.sp.arcane_disenchant", synth_arcane_disenchant, 28, 0.92),
+    ("rpg_levelup", "fcx.sp.rpg_levelup", synth_rpg_levelup, 32, 0.96),
 ]
 
 
@@ -466,8 +572,8 @@ def main() -> int:
 
     total_kb = total_bytes / 1024.0
     print(f"TOTAL_SFX: {total_bytes} bytes ({total_kb:.2f} KB)")
-    if total_kb >= 95.0:
-        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 95 KB!", file=sys.stderr)
+    if total_kb >= 140.0:
+        print(f"ERROR: peso combinado {total_kb:.2f} KB >= 140 KB!", file=sys.stderr)
         return 1
     return 0
 

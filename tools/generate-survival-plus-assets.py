@@ -27,8 +27,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 RP = ROOT / "resource_packs" / "survival_plus_rp"
-BP = ROOT / "behavior_packs" / "survival_utility_addon"
+BP_UTIL = ROOT / "behavior_packs" / "survival_utility_addon"
+BP = BP_UTIL
 BP_WORLD = ROOT / "behavior_packs" / "survival_world_addon"
+BP_RPG = ROOT / "behavior_packs" / "survival_rpg_addon"
 QA_DIR = ROOT / "docs" / "qa_audit"
 
 MIN_STD_THRESHOLD = 6.0
@@ -52,6 +54,9 @@ def ensure_dirs() -> None:
         BP_WORLD / "recipes",
         BP_WORLD / "entities",
         BP_WORLD / "texts",
+        BP_RPG / "items",
+        BP_RPG / "recipes",
+        BP_RPG / "texts",
         QA_DIR,
     ):
         d.mkdir(parents=True, exist_ok=True)
@@ -632,6 +637,13 @@ ATLAS_TILES = {
     "obsidian_gold": (80, 16),
     "obsidian_rune": (96, 16),
     "prism_crystal": (112, 16),
+    # Paso 3: Mesa Arcana & Desencantador 3D (fila y=32, conservando filas y=0..31 intactas)
+    "arcane_obsidian": (0, 32),
+    "arcane_gold_trim": (16, 32),
+    "arcane_cloth": (32, 32),
+    "arcane_amethyst": (48, 32),
+    "arcane_book_cover": (64, 32),
+    "arcane_book_page": (80, 32),
 }
 
 
@@ -803,6 +815,62 @@ def build_survival_plus_atlas() -> Image.Image:
             return (206, 86, 255, 255)
         return (116, 36, 184, 255)
 
+    def arcane_obsidian(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (14, 10, 24, 255)
+        if (x in (1, 14) or y in (1, 14)) and (x + y) % 3 != 0:
+            return (72, 42, 114, 255)
+        fleck = ((x * 11 + y * 5) % 9) == 0
+        if fleck:
+            return (108, 62, 156, 255)
+        return (26, 18, 40, 255)
+
+    def arcane_gold_trim(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (94, 60, 14, 255)
+        if (x in (3, 12) and y in (3, 12)) or (x in (7, 8) and y in (7, 8)):
+            return (192, 86, 255, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (254, 224, 114, 255)
+        return (224, 168, 42, 255)
+
+    def arcane_cloth(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (244, 194, 64, 255)
+        if x in (1, 14) or y in (1, 14):
+            return (64, 16, 88, 255)
+        dx, dy = abs(x - 7.5), abs(y - 7.5)
+        if abs(dx + dy - 4.2) < 0.85:
+            return (52, 228, 244, 255)
+        if dx <= 1.2 and dy <= 1.2:
+            return (255, 232, 136, 255)
+        shade = 10 if (x + y) % 4 == 0 else 0
+        return (clamp_u8(116 + shade), clamp_u8(32 + shade // 2), clamp_u8(152 + shade), 255)
+
+    def arcane_amethyst(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (82, 22, 126, 255)
+        if x + y < 10:
+            return (255, 228, 255, 255)
+        if x + y < 19:
+            return (210, 98, 255, 255)
+        return (138, 44, 198, 255)
+
+    def arcane_book_cover(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (236, 184, 56, 255)
+        if (x < 3 or x > 12) and (y < 3 or y > 12):
+            return (252, 214, 96, 255)
+        grain = ((x * 3 + y * 7) % 5) - 2
+        return (clamp_u8(136 + grain * 4), clamp_u8(28 + grain * 2), clamp_u8(54 + grain * 3), 255)
+
+    def arcane_book_page(x: int, y: int):
+        if x in (0, 15) or y in (0, 15):
+            return (168, 138, 96, 255)
+        if y in (3, 6, 9, 12) and 2 <= x <= 13:
+            return (46, 214, 234, 255) if (x + y) % 3 == 0 else (98, 72, 54, 255)
+        return (246, 234, 206, 255)
+
     fillers = {
         "oak_plank": oak_plank,
         "oak_beam": oak_beam,
@@ -820,6 +888,12 @@ def build_survival_plus_atlas() -> Image.Image:
         "obsidian_gold": obsidian_gold,
         "obsidian_rune": obsidian_rune,
         "prism_crystal": prism_crystal,
+        "arcane_obsidian": arcane_obsidian,
+        "arcane_gold_trim": arcane_gold_trim,
+        "arcane_cloth": arcane_cloth,
+        "arcane_amethyst": arcane_amethyst,
+        "arcane_book_cover": arcane_book_cover,
+        "arcane_book_page": arcane_book_page,
     }
     for name, fn in fillers.items():
         _fill_tile(atlas, name, fn)
@@ -1035,7 +1109,70 @@ def build_survival_prop_geometries() -> list[dict]:
         ],
     }
 
-    geos = [shop_classic, shop_gold, waystone_stone, waystone_obsidian]
+    # v4: Mesa Arcana & Desencantador 3D (Obsidiana + Oro + Pano purpura + 4 Cristales + Libro flotante)
+    arcane_table = {
+        "description": {
+            "identifier": "geometry.fcx_sp_arcane_table",
+            "texture_width": 128,
+            "texture_height": 128,
+            "visible_bounds_width": 2.2,
+            "visible_bounds_height": 2.8,
+            "visible_bounds_offset": [0.0, 1.1, 0.0],
+        },
+        "bones": [
+            {
+                "name": "root",
+                "pivot": [0.0, 0.0, 0.0],
+                "cubes": [
+                    # Base escalonada obsidiana + moldura dorada
+                    _cube([-11, 0, -11], [22, 3, 22], {"up": "arcane_gold_trim", "default": "arcane_obsidian"}),
+                    # Pedestal central
+                    _cube([-7.5, 3, -7.5], [15, 7, 15], "arcane_obsidian"),
+                    # Contrafuertes esquineros dorados
+                    _cube([-9.5, 3, -9.5], [3, 7, 3], "arcane_gold_trim"),
+                    _cube([6.5, 3, -9.5], [3, 7, 3], "arcane_gold_trim"),
+                    _cube([-9.5, 3, 6.5], [3, 7, 3], "arcane_gold_trim"),
+                    _cube([6.5, 3, 6.5], [3, 7, 3], "arcane_gold_trim"),
+                    # Tablero superior
+                    _cube([-10.5, 10, -10.5], [21, 3, 21], {"up": "arcane_gold_trim", "default": "arcane_obsidian"}),
+                    # Pano ritual purpura encima y colgando en los 4 costados
+                    _cube([-8.5, 13.05, -8.5], [17, 0.5, 17], "arcane_cloth"),
+                    _cube([-6.5, 6.5, -10.9], [13, 6.5, 0.5], "arcane_cloth"),
+                    _cube([-6.5, 6.5, 10.4], [13, 6.5, 0.5], "arcane_cloth"),
+                    _cube([-10.9, 6.5, -6.5], [0.5, 6.5, 13], "arcane_cloth"),
+                    _cube([10.4, 6.5, -6.5], [0.5, 6.5, 13], "arcane_cloth"),
+                    # 4 soportes dorados + cristales amatista en esquinas
+                    _cube([-9.8, 13, -9.8], [2.6, 1.8, 2.6], "arcane_gold_trim"),
+                    _cube([7.2, 13, -9.8], [2.6, 1.8, 2.6], "arcane_gold_trim"),
+                    _cube([-9.8, 13, 7.2], [2.6, 1.8, 2.6], "arcane_gold_trim"),
+                    _cube([7.2, 13, 7.2], [2.6, 1.8, 2.6], "arcane_gold_trim"),
+                    _cube([-9.4, 14.8, -9.4], [1.8, 3.8, 1.8], "arcane_amethyst"),
+                    _cube([7.6, 14.8, -9.4], [1.8, 3.8, 1.8], "arcane_amethyst"),
+                    _cube([-9.4, 14.8, 7.6], [1.8, 3.8, 1.8], "arcane_amethyst"),
+                    _cube([7.6, 14.8, 7.6], [1.8, 3.8, 1.8], "arcane_amethyst"),
+                ],
+            },
+            {
+                "name": "arcane_book",
+                "parent": "root",
+                "pivot": [0.0, 18.8, 0.0],
+                "cubes": [
+                    # Lomo central
+                    _cube([-1.0, 17.6, -4.3], [2.0, 0.9, 8.6], "arcane_gold_trim"),
+                    # Tapa y pagina izquierda
+                    _cube([-6.4, 18.0, -4.5], [5.6, 0.7, 9.0], "arcane_book_cover", rotation=[0.0, 0.0, -18.0], pivot=[-0.8, 18.0, 0.0]),
+                    _cube([-6.0, 18.7, -4.1], [5.1, 0.5, 8.2], "arcane_book_page", rotation=[0.0, 0.0, -18.0], pivot=[-0.8, 18.0, 0.0]),
+                    # Tapa y pagina derecha
+                    _cube([0.8, 18.0, -4.5], [5.6, 0.7, 9.0], "arcane_book_cover", rotation=[0.0, 0.0, 18.0], pivot=[0.8, 18.0, 0.0]),
+                    _cube([0.9, 18.7, -4.1], [5.1, 0.5, 8.2], "arcane_book_page", rotation=[0.0, 0.0, 18.0], pivot=[0.8, 18.0, 0.0]),
+                    # Nucleo runico flotante encima del libro
+                    _cube([-0.9, 21.0, -0.9], [1.8, 1.8, 1.8], "arcane_amethyst", rotation=[0.0, 45.0, 0.0], pivot=[0.0, 21.9, 0.0]),
+                ],
+            },
+        ],
+    }
+
+    geos = [shop_classic, shop_gold, waystone_stone, waystone_obsidian, arcane_table]
     geo_doc = {
         "format_version": "1.12.0",
         "minecraft:geometry": geos,
@@ -1060,15 +1197,18 @@ def write_survival_prop_defs() -> None:
                     "shop_gold": "geometry.fcx_sp_shop_gold",
                     "waystone_stone": "geometry.fcx_sp_waystone_stone",
                     "waystone_obsidian": "geometry.fcx_sp_waystone_obsidian",
+                    "arcane_table": "geometry.fcx_sp_arcane_table",
                 },
                 "animations": {
                     "shop_awning_idle": "animation.fcx_survival_prop.shop_awning_idle",
                     "waystone_crystal_float": "animation.fcx_survival_prop.waystone_crystal_float",
+                    "arcane_book_float": "animation.fcx_survival_prop.arcane_book_float",
                 },
                 "scripts": {
                     "animate": [
                         {"shop_awning_idle": "query.variant == 0 || query.variant == 1"},
                         {"waystone_crystal_float": "query.variant == 2 || query.variant == 3"},
+                        {"arcane_book_float": "query.variant == 4"},
                     ]
                 },
                 "render_controllers": ["controller.render.fcx_survival_prop"],
@@ -1090,6 +1230,7 @@ def write_survival_prop_defs() -> None:
                             "Geometry.shop_gold",
                             "Geometry.waystone_stone",
                             "Geometry.waystone_obsidian",
+                            "Geometry.arcane_table",
                         ]
                     }
                 },
@@ -1124,22 +1265,32 @@ def write_survival_prop_defs() -> None:
                     }
                 },
             },
+            "animation.fcx_survival_prop.arcane_book_float": {
+                "loop": True,
+                "bones": {
+                    "arcane_book": {
+                        "position": [0.0, "math.sin(query.life_time * 165.0) * 1.1", 0.0],
+                        "rotation": ["math.sin(query.life_time * 110.0) * 4.5", "query.life_time * 42.0", 0.0],
+                    }
+                },
+            },
         },
     }
     (RP / "animations" / "fcx_survival_prop.animation.json").write_text(
         json.dumps(anims, indent=2) + "\n", encoding="utf-8"
     )
 
-    # Behavior Pack Entity (1.21.0): persistente, invulnerable, no empujable, 4 variantes
+    # Behavior Pack Entity (1.21.0): persistente, invulnerable, no empujable, 5 variantes (v0..v4)
     var_cboxes = [
         (1.35, 1.70),
         (1.40, 1.75),
         (0.95, 2.25),
         (1.00, 2.35),
+        (1.15, 1.25),
     ]
     comp_groups = {}
     events = {}
-    all_var_names = [f"fcx:var_{i}" for i in range(4)]
+    all_var_names = [f"fcx:var_{i}" for i in range(len(var_cboxes))]
     for i, (cw, ch) in enumerate(var_cboxes):
         gname = f"fcx:var_{i}"
         comp_groups[gname] = {
@@ -1509,6 +1660,389 @@ def write_phase2_items_recipes_and_langs(p1_tex_data: dict, p1_es: list[str], p1
     (BP_WORLD / "texts" / "es_MX.lang").write_text("\n".join(p2_es) + "\n", encoding="utf-8")
     (BP_WORLD / "texts" / "es_ES.lang").write_text("\n".join(p2_es) + "\n", encoding="utf-8")
     (BP_WORLD / "texts" / "en_US.lang").write_text("\n".join(p2_en) + "\n", encoding="utf-8")
+    return merged_tex, rp_es, rp_en
+
+
+# =============================================================================
+# PASO 3: MESA ARCANA 3D (v4), 3 ICONOS 16x16, 2 PARTICULAS Y TEXTOS/RECETAS
+# =============================================================================
+
+def build_phase3_icons() -> list[tuple[str, str, Image.Image, float]]:
+    results: list[tuple[str, str, Image.Image, float]] = []
+
+    # 8. fcx:mesa_arcana (pedestal obsidiana, pano purpura, 4 cristales, libro dorado/cian flotante)
+    mesa_grid = [
+        "....oooooooo....",
+        "...oGGGGGGGGoo..",
+        "..oGYWWWWWWYYGo.",
+        "..oGYWCCCCWYYGo.",
+        "...oGGGGGGGGGo..",
+        ".oo...oooo...oo.",
+        "oAAo.oPPPPo.oAAo",
+        "oAaooPPPPPPooaAo",
+        "oooooooooooooooo",
+        ".oOOGGGGGGGGOOo.",
+        ".oOOpPPPPPPpOOo.",
+        ".oOOpPPggPPpOOo.",
+        ".oOOoPPPPPPoOOo.",
+        "..oOOooooooOOo..",
+        "..oOOOOOOOOOOo..",
+        "..oooooooooooo..",
+    ]
+    mesa_pal = {
+        "o": (14, 10, 22, 255),
+        "G": (244, 192, 60, 255),
+        "Y": (206, 146, 32, 255),
+        "W": (248, 240, 214, 255),
+        "C": (54, 232, 246, 255),
+        "A": (212, 104, 255, 255),
+        "a": (132, 42, 196, 255),
+        "P": (132, 38, 174, 255),
+        "p": (86, 22, 118, 255),
+        "O": (46, 32, 68, 255),
+        "g": (255, 224, 112, 255),
+    }
+    img = save_icon_from_grid(mesa_grid, mesa_pal, RP / "textures/items/fcx_mesa_arcana.png", "mesa_arcana")
+    results.append(("fcx_mesa_arcana", "Mesa Arcana 3D", img, compute_rgba_std(img)))
+
+    # 9. fcx:pergamino_arcano (pergamino crema enrollado con sello purpura y runas cian)
+    scroll_grid = [
+        "......oooooooo..",
+        ".....oLLLLLLSSo.",
+        "....oLCCCCCCCCo.",
+        "....oLPPPPPPPPLo",
+        "...oLPPppppPPLo.",
+        "...oLPPpCCpPPLo.",
+        "..oLLPPppppPPLo.",
+        "..oLLPPPPPPPPLo.",
+        "..oLLCCCCCCLPLo.",
+        ".oLLLPPPPPPoLLo.",
+        ".oLLSLLLLLLoSo..",
+        ".oSSSSSSSSoo....",
+        "ooLLLLLLSSo.....",
+        "oSSssssSSo......",
+        ".oooooooo.......",
+        "................",
+    ]
+    scroll_pal = {
+        "o": (32, 22, 34, 255),
+        "L": (248, 234, 196, 255),
+        "S": (208, 178, 128, 255),
+        "s": (152, 122, 82, 255),
+        "P": (154, 48, 198, 255),
+        "p": (98, 24, 138, 255),
+        "C": (62, 240, 248, 255),
+    }
+    img = save_icon_from_grid(scroll_grid, scroll_pal, RP / "textures/items/fcx_pergamino_arcano.png", "pergamino_arcano")
+    results.append(("fcx_pergamino_arcano", "Pergamino Arcano", img, compute_rgba_std(img)))
+
+    # 10. fcx:esencia_arcana (frasco cristalino con tapon dorado y esencia violeta/cian luminosa)
+    essence_grid = [
+        "......oooo......",
+        ".....oGGGGoo....",
+        ".....oYGGGYo....",
+        "......oCCo......",
+        ".....oCCCCo.....",
+        "....oCCWWCCo....",
+        "...oCWWWWWWCo...",
+        "..oCCPVVVVPCCo..",
+        "..oCPVMMMMVPCPo.",
+        "..oCPVMCCMVPCPo.",
+        "..oCPVMMMMVPCPo.",
+        "..oCCPVVVVPCCo..",
+        "...oCCPPPPCCo...",
+        "....oCCCCCCo....",
+        ".....oooooo.....",
+        "................",
+    ]
+    essence_pal = {
+        "o": (18, 20, 34, 255),
+        "G": (244, 194, 64, 255),
+        "Y": (182, 128, 28, 255),
+        "C": (118, 214, 246, 255),
+        "W": (228, 250, 255, 255),
+        "P": (128, 36, 186, 255),
+        "V": (186, 74, 246, 255),
+        "M": (236, 146, 255, 255),
+    }
+    img = save_icon_from_grid(essence_grid, essence_pal, RP / "textures/items/fcx_esencia_arcana.png", "esencia_arcana")
+    results.append(("fcx_esencia_arcana", "Esencia Arcana", img, compute_rgba_std(img)))
+    return results
+
+
+def write_phase3_particles() -> None:
+    """Genera 2 particulas 1.10.0 con MolangVariableMap seguro (fcx:sp_arcane_runes y fcx:sp_rpg_levelup)."""
+    arcane = {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:sp_arcane_runes",
+                "basic_render_parameters": {
+                    "material": "particles_add",
+                    "texture": "textures/particle/fcx_sp_spark",
+                },
+            },
+            "components": {
+                "minecraft:emitter_initialization": {
+                    "creation_expression": (
+                        "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;"
+                        "variable.cr = variable.has_rgb ? variable.r : 0.78;"
+                        "variable.cg = variable.has_rgb ? variable.g : 0.34;"
+                        "variable.cb = variable.has_rgb ? variable.b : 1.0;"
+                    )
+                },
+                "minecraft:emitter_rate_instant": {"num_particles": 32},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.12},
+                "minecraft:emitter_shape_disc": {
+                    "offset": [0.0, 0.9, 0.0],
+                    "radius": 0.95,
+                    "plane_normal": "y",
+                    "surface_only": True,
+                    "direction": [
+                        "math.cos(v.particle_random_1 * 6.283) * -0.55",
+                        1.45,
+                        "math.sin(v.particle_random_1 * 6.283) * -0.55",
+                    ],
+                },
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.80, 1.35)"},
+                "minecraft:particle_initial_speed": "math.random(1.2, 2.6)",
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": [
+                        "math.sin(v.particle_age * 420.0 + v.particle_random_2 * 6.28) * 1.1",
+                        1.2,
+                        "math.cos(v.particle_age * 420.0 + v.particle_random_2 * 6.28) * 1.1",
+                    ],
+                    "linear_drag_coefficient": 1.8,
+                },
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "0.16 + math.abs(math.sin(v.particle_age * 460.0)) * 0.08",
+                        "0.16 + math.abs(math.sin(v.particle_age * 460.0)) * 0.08",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.clamp(variable.cr * (0.78 + 0.22 * math.sin(v.particle_random_3 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cg * (0.78 + 0.22 * math.cos(v.particle_random_1 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cb * (0.82 + 0.18 * math.sin(v.particle_random_2 * 6.28)), 0.05, 1.0)",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.6)",
+                    ]
+                },
+            },
+        },
+    }
+    (RP / "particles" / "fcx_sp_arcane_runes.particle.json").write_text(
+        json.dumps(arcane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    levelup = {
+        "format_version": "1.10.0",
+        "particle_effect": {
+            "description": {
+                "identifier": "fcx:sp_rpg_levelup",
+                "basic_render_parameters": {
+                    "material": "particles_add",
+                    "texture": "textures/particle/fcx_sp_spark",
+                },
+            },
+            "components": {
+                "minecraft:emitter_initialization": {
+                    "creation_expression": (
+                        "variable.has_rgb = (variable.r + variable.g + variable.b) > 0.001;"
+                        "variable.cr = variable.has_rgb ? variable.r : 0.98;"
+                        "variable.cg = variable.has_rgb ? variable.g : 0.88;"
+                        "variable.cb = variable.has_rgb ? variable.b : 0.28;"
+                    )
+                },
+                "minecraft:emitter_rate_instant": {"num_particles": 40},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.15},
+                "minecraft:emitter_shape_disc": {
+                    "offset": [0.0, 0.25, 0.0],
+                    "radius": 0.80,
+                    "plane_normal": "y",
+                    "surface_only": True,
+                    "direction": [0.0, 3.2, 0.0],
+                },
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.95, 1.55)"},
+                "minecraft:particle_initial_speed": "math.random(1.9, 3.4)",
+                "minecraft:particle_motion_dynamic": {
+                    "linear_acceleration": [
+                        "math.cos(v.particle_age * 360.0 + v.particle_random_1 * 6.28) * 0.9",
+                        2.1,
+                        "math.sin(v.particle_age * 360.0 + v.particle_random_1 * 6.28) * 0.9",
+                    ],
+                    "linear_drag_coefficient": 1.4,
+                },
+                "minecraft:particle_appearance_billboard": {
+                    "size": [
+                        "0.18 + math.abs(math.sin(v.particle_age * 500.0)) * 0.09",
+                        "0.18 + math.abs(math.sin(v.particle_age * 500.0)) * 0.09",
+                    ],
+                    "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]},
+                },
+                "minecraft:particle_appearance_tinting": {
+                    "color": [
+                        "math.clamp(variable.cr * (0.82 + 0.18 * math.sin(v.particle_random_2 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cg * (0.82 + 0.18 * math.cos(v.particle_random_3 * 6.28)), 0.05, 1.0)",
+                        "math.clamp(variable.cb * (0.76 + 0.24 * math.sin(v.particle_random_1 * 6.28)), 0.05, 1.0)",
+                        "1.0 - math.pow(v.particle_age / v.particle_lifetime, 1.5)",
+                    ]
+                },
+            },
+        },
+    }
+    (RP / "particles" / "fcx_sp_rpg_levelup.particle.json").write_text(
+        json.dumps(levelup, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def write_phase3_items_recipes_and_langs(p12_tex_data: dict, p12_es: list[str], p12_en: list[str]) -> None:
+    p3_specs = [
+        {
+            "key": "mesa_arcana",
+            "category": "items",
+            "name_es": "Mesa Arcana 3D",
+            "name_en": "3D Arcane Disenchanter Table",
+            "max_stack": 4,
+            "glint": True,
+        },
+        {
+            "key": "pergamino_arcano",
+            "category": "items",
+            "name_es": "Pergamino Arcano",
+            "name_en": "Arcane Scroll",
+            "max_stack": 16,
+            "glint": True,
+        },
+        {
+            "key": "esencia_arcana",
+            "category": "items",
+            "name_es": "Esencia Arcana",
+            "name_en": "Arcane Essence",
+            "max_stack": 64,
+            "glint": False,
+        },
+    ]
+
+    merged_tex = dict(p12_tex_data)
+    p3_es = []
+    p3_en = []
+    for s in p3_specs:
+        tex_key = f"fcx_{s['key']}"
+        merged_tex[tex_key] = {"textures": [f"textures/items/{tex_key}"]}
+
+        comps = {
+            "minecraft:icon": tex_key,
+            "minecraft:display_name": {"value": s["name_es"]},
+            "minecraft:max_stack_size": s["max_stack"],
+            "minecraft:hand_equipped": False,
+        }
+        if s["glint"]:
+            comps["minecraft:glint"] = True
+
+        item_doc = {
+            "format_version": "1.21.50",
+            "minecraft:item": {
+                "description": {
+                    "identifier": f"fcx:{s['key']}",
+                    "menu_category": {"category": s["category"]},
+                },
+                "components": comps,
+            },
+        }
+        (BP_RPG / "items" / f"{tex_key}.json").write_text(
+            json.dumps(item_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        full = f"fcx:{s['key']}"
+        p3_es.append(f"item.{full}={s['name_es']}")
+        p3_es.append(f"item.{full}.name={s['name_es']}")
+        p3_en.append(f"item.{full}={s['name_en']}")
+        p3_en.append(f"item.{full}.name={s['name_en']}")
+
+    # Actualizar item_texture.json unificado en RP (10 items)
+    item_tex_doc = {
+        "resource_pack_name": "survival_plus_rp",
+        "texture_name": "atlas.items",
+        "texture_data": merged_tex,
+    }
+    (RP / "textures" / "item_texture.json").write_text(
+        json.dumps(item_tex_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    # 3 Recetas Paso 3 (1.20.10 con unlock)
+    p3_recipes = [
+        {
+            "file": "fcx_mesa_arcana.json",
+            "id": "fcx:mesa_arcana_recipe",
+            "pattern": [" A ", "GLG", "OEO"],
+            "key": {
+                "A": {"item": "minecraft:amethyst_shard"},
+                "G": {"item": "minecraft:gold_ingot"},
+                "L": {"item": "minecraft:enchanting_table"},
+                "O": {"item": "minecraft:obsidian"},
+                "E": {"item": "minecraft:lapis_block"},
+            },
+            "unlock": [{"item": "minecraft:enchanting_table"}, {"item": "minecraft:obsidian"}],
+            "result": {"item": "fcx:mesa_arcana", "count": 1},
+        },
+        {
+            "file": "fcx_pergamino_arcano.json",
+            "id": "fcx:pergamino_arcano_recipe",
+            "pattern": [" A ", "LPL", " G "],
+            "key": {
+                "A": {"item": "minecraft:amethyst_shard"},
+                "L": {"item": "minecraft:lapis_lazuli"},
+                "P": {"item": "minecraft:paper"},
+                "G": {"item": "minecraft:glowstone_dust"},
+            },
+            "unlock": [{"item": "minecraft:amethyst_shard"}, {"item": "minecraft:lapis_lazuli"}],
+            "result": {"item": "fcx:pergamino_arcano", "count": 1},
+        },
+        {
+            "file": "fcx_esencia_arcana.json",
+            "id": "fcx:esencia_arcana_recipe",
+            "pattern": [" A ", "LBL", " G "],
+            "key": {
+                "A": {"item": "minecraft:amethyst_shard"},
+                "L": {"item": "minecraft:lapis_lazuli"},
+                "B": {"item": "minecraft:blaze_powder"},
+                "G": {"item": "minecraft:glass_bottle"},
+            },
+            "unlock": [{"item": "minecraft:amethyst_shard"}, {"item": "minecraft:blaze_powder"}],
+            "result": {"item": "fcx:esencia_arcana", "count": 1},
+        },
+    ]
+    for r in p3_recipes:
+        doc = {
+            "format_version": "1.20.10",
+            "minecraft:recipe_shaped": {
+                "description": {"identifier": r["id"]},
+                "tags": ["crafting_table"],
+                "pattern": r["pattern"],
+                "key": r["key"],
+                "unlock": r["unlock"],
+                "result": r["result"],
+            },
+        }
+        (BP_RPG / "recipes" / r["file"]).write_text(
+            json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    langs_json = json.dumps(["es_MX", "es_ES", "en_US"], indent=2) + "\n"
+    rp_es = p12_es + p3_es
+    rp_en = p12_en + p3_en
+    (RP / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (RP / "texts" / "es_MX.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "es_ES.lang").write_text("\n".join(rp_es) + "\n", encoding="utf-8")
+    (RP / "texts" / "en_US.lang").write_text("\n".join(rp_en) + "\n", encoding="utf-8")
+
+    (BP_RPG / "texts" / "languages.json").write_text(langs_json, encoding="utf-8")
+    (BP_RPG / "texts" / "es_MX.lang").write_text("\n".join(p3_es) + "\n", encoding="utf-8")
+    (BP_RPG / "texts" / "es_ES.lang").write_text("\n".join(p3_es) + "\n", encoding="utf-8")
+    (BP_RPG / "texts" / "en_US.lang").write_text("\n".join(p3_en) + "\n", encoding="utf-8")
 
 
 # =============================================================================
@@ -1713,13 +2247,77 @@ def render_phase2_qa_sheet(
     return out_path
 
 
+def render_phase3_qa_sheet(
+    arcane_geo: dict,
+    atlas_img: Image.Image,
+    p3_icons: list[tuple[str, str, Image.Image, float]],
+) -> Path:
+    pad = 12
+    tile_w = 240
+    tile_h = 235
+    w = max(tile_w * 2 + pad * 4 + 216, pad + len(p3_icons) * 282 + pad)
+    h = 46 + (tile_h + 28) + 225 + pad * 2
+
+    sheet = Image.new("RGBA", (w, h), (11, 14, 22, 255))
+    draw = ImageDraw.Draw(sheet)
+    draw.text((pad, 14), "Survival+ Paso 3 QA - v4 Mesa Arcana 3D (Frontal/Trasera 3/4) + Atlas 128x128 + 3 Iconos 16x16", fill=(196, 134, 255, 255))
+
+    y0 = 44
+    front = render_geo_tile(arcane_geo, atlas_img, tile_w, tile_h, yaw_deg=26.0, pitch_deg=-22.0, fixed_scale=4.5, ground_y_px=196)
+    back = render_geo_tile(arcane_geo, atlas_img, tile_w, tile_h, yaw_deg=206.0, pitch_deg=-22.0, fixed_scale=4.5, ground_y_px=196)
+    ImageDraw.Draw(front).line([(6, 196), (tile_w - 6, 196)], fill=(68, 86, 118, 255), width=1)
+    ImageDraw.Draw(back).line([(6, 196), (tile_w - 6, 196)], fill=(68, 86, 118, 255), width=1)
+    ImageDraw.Draw(front).text((6, 6), "Frontal 3/4", fill=(210, 178, 255, 255))
+    ImageDraw.Draw(back).text((6, 6), "Trasera 3/4", fill=(210, 178, 255, 255))
+    sheet.paste(front, (pad, y0))
+    sheet.paste(back, (pad + tile_w + 6, y0))
+    draw.rectangle([pad, y0 + tile_h, pad + tile_w * 2 + 6, y0 + tile_h + 26], fill=(24, 30, 44, 255))
+    draw.text((pad + 8, y0 + tile_h + 7), "v4: Mesa Arcana & Desencantador 3D (fcx:survival_prop)", fill=(246, 248, 255, 255))
+
+    ax = pad + tile_w * 2 + 18
+    draw.rectangle([ax, y0, ax + 320, y0 + tile_h + 26], fill=(20, 25, 38, 255), outline=(60, 76, 102, 255))
+    atlas_scaled = atlas_img.resize((216, 216), Image.NEAREST)
+    sheet.paste(atlas_scaled, (ax + 52, y0 + 12), atlas_scaled)
+    draw.text((ax + 34, y0 + 236), f"Atlas 128x128 ({len(ATLAS_TILES)} tiles, filas y=0..47)", fill=(242, 246, 255, 255))
+
+    y_bot = y0 + tile_h + 38
+    for idx, (key, title, ic_img, std) in enumerate(p3_icons):
+        cx = pad + idx * 282
+        draw.rectangle([cx, y_bot, cx + 270, y_bot + 218], fill=(22, 28, 42, 255), outline=(60, 76, 102, 255))
+        draw.text((cx + 12, y_bot + 10), f"{title} ({key})", fill=(246, 214, 110, 255))
+        draw.text((cx + 12, y_bot + 26), f"16x16 RGBA | std={std:.2f}", fill=(176, 204, 226, 255))
+        clean_x, clean_y = cx + 14, y_bot + 50
+        draw.rectangle([clean_x - 2, clean_y - 2, clean_x + 98, clean_y + 98], fill=(44, 52, 68, 255))
+        sc = ic_img.resize((96, 96), Image.NEAREST)
+        sheet.paste(sc, (clean_x, clean_y), sc)
+        draw.text((clean_x + 22, clean_y + 104), "Clean 6x", fill=(160, 178, 200, 255))
+
+        grid_x, grid_y = cx + 132, y_bot + 50
+        draw.rectangle([grid_x - 2, grid_y - 2, grid_x + 98, grid_y + 98], fill=(18, 22, 30, 255))
+        sheet.paste(sc, (grid_x, grid_y), sc)
+        for g in range(1, 16):
+            draw.line([(grid_x + g * 6, grid_y), (grid_x + g * 6, grid_y + 95)], fill=(255, 255, 255, 42))
+            draw.line([(grid_x, grid_y + g * 6), (grid_x + 95, grid_y + g * 6)], fill=(255, 255, 255, 42))
+        draw.text((grid_x + 14, grid_y + 104), "Grid 16x16", fill=(160, 178, 200, 255))
+
+        real_x, real_y = cx + 14, y_bot + 178
+        draw.rectangle([real_x - 2, real_y - 2, real_x + 18, real_y + 18], fill=(60, 68, 86, 255), outline=(120, 136, 160, 255))
+        sheet.paste(ic_img, (real_x, real_y), ic_img)
+        draw.text((real_x + 26, real_y + 2), "1:1 (16px)", fill=(160, 178, 200, 255))
+
+    out_path = QA_DIR / "survival_plus_phase3_qa.png"
+    sheet.save(out_path, "PNG")
+    return out_path
+
+
 def main() -> None:
     ensure_dirs()
     icons = build_all_icons()
     spark_img = build_particle_texture()
     build_pack_icon()
-    # Copiar pack_icon.png tambien a survival_world_addon
+    # Copiar pack_icon.png tambien a survival_world_addon y survival_rpg_addon
     Image.open(RP / "pack_icon.png").save(BP_WORLD / "pack_icon.png", "PNG")
+    Image.open(RP / "pack_icon.png").save(BP_RPG / "pack_icon.png", "PNG")
 
     write_particle_json()
     p1_tex_data, p1_es, p1_en = write_item_textures_and_bp_defs()
@@ -1731,15 +2329,22 @@ def main() -> None:
     write_survival_prop_defs()
     p2_icons = build_phase2_icons()
     write_phase2_particles()
-    write_phase2_items_recipes_and_langs(p1_tex_data, p1_es, p1_en)
+    p12_tex_data, p12_es, p12_en = write_phase2_items_recipes_and_langs(p1_tex_data, p1_es, p1_en)
     qa2_path = render_phase2_qa_sheet(geos, atlas_img, p2_icons)
 
-    for key, _, _, std in icons + p2_icons:
+    # Paso 3
+    p3_icons = build_phase3_icons()
+    write_phase3_particles()
+    write_phase3_items_recipes_and_langs(p12_tex_data, p12_es, p12_en)
+    qa3_path = render_phase3_qa_sheet(geos[4], atlas_img, p3_icons)
+
+    for key, _, _, std in icons + p2_icons + p3_icons:
         print(f"OK icon {key}: 16x16 RGBA std={std:.2f}")
     print(f"OK particle fcx_sp_spark: 16x16 RGBA std={compute_rgba_std(spark_img):.2f}")
     print(f"OK atlas survival_plus_atlas.png: {atlas_img.size[0]}x{atlas_img.size[1]} ({len(ATLAS_TILES)} tiles)")
     print(f"OK QA render p1: {qa_path.relative_to(ROOT).as_posix()}")
     print(f"OK QA render p2: {qa2_path.relative_to(ROOT).as_posix()}")
+    print(f"OK QA render p3: {qa3_path.relative_to(ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

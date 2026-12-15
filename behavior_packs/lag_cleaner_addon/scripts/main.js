@@ -435,6 +435,7 @@ const VALUABLE_ITEM_IDS = new Set([
   "fcx:mochila_cuero", "fcx:mochila_hierro", "fcx:mochila_diamante",
   "fcx:mochila_netherita", "fcx:silbato_mascotas",
   "fcx:tienda_jugador", "fcx:obelisco_waystone",
+  "fcx:mesa_arcana", "fcx:pergamino_arcano", "fcx:esencia_arcana",
   ...(CHRISTMAS_EVENT_ENABLED ? [
     "fcx:santa_hat", "fcx:christmas_gift_item", "fcx:candy_cane", "fcx:christmas_cookie",
     "fcx:christmas_tree", "fcx:christmas_lights", "fcx:christmas_wreath", "fcx:christmas_stocking", "fcx:gift_decor_block",

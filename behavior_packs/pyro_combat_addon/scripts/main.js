@@ -957,9 +957,58 @@ function grantAnticheatMoveGrace(entity, durationMs = 4500) {
   } catch (e) {}
 }
 
-function applySafeKnockback(entity, origin, horiz, vert) {
+const MAX_RPG_BLAST_RESIST = 0.45;
+const MAX_RPG_BLAST_KB_REDUCTION = 0.40;
+const MAX_RPG_GUNPOWDER_SAVE = 0.25;
+
+function getRpgBlastResistance(entity) {
+  if (!isValidEntity(entity) || entity.typeId !== "minecraft:player") return 0;
+  try {
+    const raw = Number(entity.getDynamicProperty?.("fcx_rpg_blast_resist") ?? 0);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return Math.min(MAX_RPG_BLAST_RESIST, raw);
+  } catch (e) {
+    return 0;
+  }
+}
+
+function getBlastKnockbackScale(entity) {
+  const resist = getRpgBlastResistance(entity);
+  const kbReduce = Math.min(MAX_RPG_BLAST_KB_REDUCTION, resist);
+  return Math.max(1 - MAX_RPG_BLAST_KB_REDUCTION, 1 - kbReduce);
+}
+
+function applyRpgBlastResistDamage(rawDamage, entity) {
+  const dmg = Number(rawDamage) || 0;
+  if (dmg <= 0) return 0;
+  const resist = getRpgBlastResistance(entity);
+  if (resist <= 0) return dmg;
+  return Math.max(1, Math.round(dmg * (1 - resist)));
+}
+
+function tryRefundRpgGunpowder(player) {
+  if (!isValidPlayer(player)) return false;
+  try {
+    if (player.getGameMode?.() === GameMode.Creative) return false;
+    const chance = Math.max(0, Math.min(MAX_RPG_GUNPOWDER_SAVE, Number(player.getDynamicProperty?.("fcx_rpg_gunpowder_save_chance") ?? 0)));
+    if (chance <= 0 || Math.random() >= chance) return false;
+    const inv = player.getComponent?.("minecraft:inventory")?.container;
+    if (!inv) return false;
+    const rem = inv.addItem(new ItemStack("minecraft:gunpowder", 1));
+    if (rem && rem.amount > 0) player.dimension.spawnItem(rem, player.location);
+    player.onScreenDisplay?.setActionBar("§a🧨 Ingeniería RPG: §f¡1 Pólvora ahorrada!");
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function applySafeKnockback(entity, origin, horiz, vert, opts = {}) {
   if (!isValidEntity(entity) || entity.typeId === "fcx:survival_prop") return;
   grantAnticheatMoveGrace(entity, 4500);
+  const kbScale = opts.ignoreRpgResist ? 1.0 : getBlastKnockbackScale(entity);
+  const effHoriz = horiz * kbScale;
+  const effVert = vert * kbScale;
   try {
     let dx = entity.location.x - origin.x;
     let dz = entity.location.z - origin.z;
@@ -976,9 +1025,9 @@ function applySafeKnockback(entity, origin, horiz, vert) {
     const nz = dz / len;
     if (typeof entity.applyKnockback === "function") {
       try {
-        entity.applyKnockback({ x: nx * horiz, z: nz * horiz }, vert);
+        entity.applyKnockback({ x: nx * effHoriz, z: nz * effHoriz }, effVert);
       } catch (e) {
-        entity.applyKnockback(nx, nz, horiz, vert);
+        entity.applyKnockback(nx, nz, effHoriz, effVert);
       }
     }
   } catch (e) {}
@@ -1294,7 +1343,7 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
           try {
             const gm = target.getGameMode();
             if (gm !== GameMode.Spectator) {
-              applySafeKnockback(target, pos, knockback * 0.95, knockbackY * 1.05);
+              applySafeKnockback(target, pos, knockback * 0.95, knockbackY * 1.05, { ignoreRpgResist: true });
             }
           } catch (e) {}
           continue;
@@ -1302,8 +1351,10 @@ function safeDestructiveExplosion(dim, pos, opts = {}) {
         if (!allowPlayerDamage || isPlayerProtectedFromPvp(target, attacker)) continue;
         if (opts.respectClan && attacker && areSameClan(attacker, target)) continue;
         try {
-          if (finalDmg > 0) {
-            target.applyDamage(finalDmg, {
+          const mitigatedDmg = applyRpgBlastResistDamage(finalDmg, target);
+          if (mitigatedDmg > 0) {
+            globalThis.__pyro_applying_damage_tick__ = system.currentTick;
+            target.applyDamage(mitigatedDmg, {
               cause: EntityDamageCause.entityExplosion,
               damagingEntity: attacker,
             });
@@ -1865,12 +1916,15 @@ function fireBazucaCohete(player) {
   }
   // Munición en survival: 2 pólvoras + 1 papel o 1 firework_rocket
   let ammoTx = { ok: true, rollback: () => {} };
+  let usedGunpowder = false;
   if (player.getGameMode() !== GameMode.Creative) {
     ammoTx = consumeInventoryReagents(player, [
       { typeId: "minecraft:gunpowder", amount: 2 },
       { typeId: "minecraft:paper", amount: 1 },
     ]);
-    if (!ammoTx.ok) {
+    if (ammoTx.ok) {
+      usedGunpowder = true;
+    } else {
       ammoTx = consumeInventoryReagents(player, [{ typeId: "minecraft:firework_rocket", amount: 1 }]);
     }
     if (!ammoTx.ok) {
@@ -1887,6 +1941,7 @@ function fireBazucaCohete(player) {
     ammoTx.rollback();
     return false;
   }
+  if (usedGunpowder) tryRefundRpgGunpowder(player);
 
   const pid = `proj_${nextSeqId++}`;
   activeProjectiles.set(pid, { entityId: ent.id, startedAt: Date.now() });
@@ -1957,6 +2012,7 @@ function fireTrabucoChispas(player) {
     player.onScreenDisplay.setActionBar("§cNecesitas §e1 Pólvora §cpara disparar el Trabuco.");
     return false;
   }
+  tryRefundRpgGunpowder(player);
 
   const { origin, dir } = getLaunchOriginAndDir(player, 0.9);
   const dim = player.dimension;

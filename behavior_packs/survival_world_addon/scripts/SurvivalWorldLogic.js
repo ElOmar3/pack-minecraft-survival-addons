@@ -34,6 +34,7 @@ export const PROP_VARIANTS = Object.freeze({
   SHOP_GOLD: 1,
   WAYSTONE_STONE: 2,
   WAYSTONE_OBSIDIAN: 3,
+  ARCANE_TABLE: 4,
 });
 
 export const WAYSTONE_ACCESS = Object.freeze({

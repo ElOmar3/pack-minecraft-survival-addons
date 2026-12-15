@@ -8,7 +8,8 @@
             "Geometry.shop_classic",
             "Geometry.shop_gold",
             "Geometry.waystone_stone",
-            "Geometry.waystone_obsidian"
+            "Geometry.waystone_obsidian",
+            "Geometry.arcane_table"
           ]
         }
       },

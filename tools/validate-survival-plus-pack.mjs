@@ -17,6 +17,7 @@ const ROOT = process.cwd();
 const RP = path.join(ROOT, "resource_packs", "survival_plus_rp");
 const BP_UTIL = path.join(ROOT, "behavior_packs", "survival_utility_addon");
 const BP_WORLD = path.join(ROOT, "behavior_packs", "survival_world_addon");
+const BP_RPG = path.join(ROOT, "behavior_packs", "survival_rpg_addon");
 const RUN_MCT = process.argv.includes("--mct");
 
 const UTIL_ITEMS = [
@@ -32,12 +33,20 @@ const WORLD_ITEMS = [
   "obelisco_waystone",
 ];
 
-const ALL_ITEMS = [...UTIL_ITEMS, ...WORLD_ITEMS];
+const RPG_ITEMS = [
+  "mesa_arcana",
+  "pergamino_arcano",
+  "esencia_arcana",
+];
+
+const ALL_ITEMS = [...UTIL_ITEMS, ...WORLD_ITEMS, ...RPG_ITEMS];
 
 const PARTICLE_SPECS = [
   { file: "fcx_sp_pet_sparkle.particle.json", id: "fcx:sp_pet_sparkle" },
   { file: "fcx_sp_waystone_warp.particle.json", id: "fcx:sp_waystone_warp" },
   { file: "fcx_sp_shop_coin.particle.json", id: "fcx:sp_shop_coin" },
+  { file: "fcx_sp_arcane_runes.particle.json", id: "fcx:sp_arcane_runes" },
+  { file: "fcx_sp_rpg_levelup.particle.json", id: "fcx:sp_rpg_levelup" },
 ];
 
 const SFX_KEYS = [
@@ -48,12 +57,15 @@ const SFX_KEYS = [
   "fcx.sp.shop_register",
   "fcx.sp.waystone_activate",
   "fcx.sp.waystone_warp",
+  "fcx.sp.arcane_enchant",
+  "fcx.sp.arcane_disenchant",
+  "fcx.sp.rpg_levelup",
 ];
 
-const PHASE2_NEW_OGG = new Set([
-  "shop_register.ogg",
-  "waystone_activate.ogg",
-  "waystone_warp.ogg",
+const PHASE3_NEW_OGG = new Set([
+  "arcane_enchant.ogg",
+  "arcane_disenchant.ogg",
+  "rpg_levelup.ogg",
 ]);
 
 const errors = [];
@@ -85,6 +97,7 @@ const jsonFiles = [
   ...walk(RP).filter((f) => f.endsWith(".json")),
   ...walk(BP_UTIL).filter((f) => f.endsWith(".json")),
   ...walk(BP_WORLD).filter((f) => f.endsWith(".json")),
+  ...walk(BP_RPG).filter((f) => f.endsWith(".json")),
   path.join(ROOT, "manifest_addons.json"),
   path.join(ROOT, "world_config", "world_behavior_packs.json"),
   path.join(ROOT, "world_config", "world_resource_packs.json"),
@@ -99,8 +112,10 @@ const itemTexPath = path.join(RP, "textures", "item_texture.json");
 const itemTex = readJson(itemTexPath);
 const utilItemsFound = walk(path.join(BP_UTIL, "items")).filter((f) => f.endsWith(".json"));
 const worldItemsFound = walk(path.join(BP_WORLD, "items")).filter((f) => f.endsWith(".json"));
+const rpgItemsFound = walk(path.join(BP_RPG, "items")).filter((f) => f.endsWith(".json"));
 const utilRecipesFound = walk(path.join(BP_UTIL, "recipes")).filter((f) => f.endsWith(".json"));
 const worldRecipesFound = walk(path.join(BP_WORLD, "recipes")).filter((f) => f.endsWith(".json"));
+const rpgRecipesFound = walk(path.join(BP_RPG, "recipes")).filter((f) => f.endsWith(".json"));
 
 if (utilItemsFound.length !== UTIL_ITEMS.length) {
   errors.push(`survival_utility_addon: se esperaban ${UTIL_ITEMS.length} items, encontrados ${utilItemsFound.length}`);
@@ -108,11 +123,17 @@ if (utilItemsFound.length !== UTIL_ITEMS.length) {
 if (worldItemsFound.length !== WORLD_ITEMS.length) {
   errors.push(`survival_world_addon: se esperaban ${WORLD_ITEMS.length} items, encontrados ${worldItemsFound.length}`);
 }
+if (rpgItemsFound.length !== RPG_ITEMS.length) {
+  errors.push(`survival_rpg_addon: se esperaban ${RPG_ITEMS.length} items, encontrados ${rpgItemsFound.length}`);
+}
 if (utilRecipesFound.length !== UTIL_ITEMS.length) {
   errors.push(`survival_utility_addon: se esperaban ${UTIL_ITEMS.length} recetas, encontradas ${utilRecipesFound.length}`);
 }
 if (worldRecipesFound.length !== WORLD_ITEMS.length) {
   errors.push(`survival_world_addon: se esperaban ${WORLD_ITEMS.length} recetas, encontradas ${worldRecipesFound.length}`);
+}
+if (rpgRecipesFound.length !== RPG_ITEMS.length) {
+  errors.push(`survival_rpg_addon: se esperaban ${RPG_ITEMS.length} recetas, encontradas ${rpgRecipesFound.length}`);
 }
 
 function verifyItemGroup(bpRoot, keys) {
@@ -164,9 +185,15 @@ function verifyItemGroup(bpRoot, keys) {
 
 verifyItemGroup(BP_UTIL, UTIL_ITEMS);
 verifyItemGroup(BP_WORLD, WORLD_ITEMS);
+verifyItemGroup(BP_RPG, RPG_ITEMS);
 
-// 3. Entidad 3D compartida fcx:survival_prop (4 variantes 0..3 + atlas 128x128 + animaciones + RC)
+// 3. Entidad 3D compartida UNICA fcx:survival_prop (5 variantes 0..4 + atlas 128x128 + animaciones + RC)
 const bpEntityPath = path.join(BP_WORLD, "entities", "fcx_survival_prop.json");
+const dupRpgEntity = walk(path.join(BP_RPG, "entities")).filter((f) => f.endsWith(".json"));
+const dupUtilEntity = walk(path.join(BP_UTIL, "entities")).filter((f) => f.endsWith(".json"));
+if (dupRpgEntity.length > 0 || dupUtilEntity.length > 0) {
+  errors.push("fcx:survival_prop no debe duplicarse en survival_rpg_addon ni survival_utility_addon");
+}
 const rpEntityPath = path.join(RP, "entity", "fcx_survival_prop.entity.json");
 const rcPath = path.join(RP, "render_controllers", "fcx_survival_prop.render_controllers.json");
 const animPath = path.join(RP, "animations", "fcx_survival_prop.animation.json");
@@ -178,7 +205,7 @@ else {
   const bpEnt = readJson(bpEntityPath);
   const compGroups = bpEnt?.["minecraft:entity"]?.component_groups || {};
   const events = bpEnt?.["minecraft:entity"]?.events || {};
-  for (let v = 0; v < 4; v++) {
+  for (let v = 0; v < 5; v++) {
     if (compGroups[`fcx:var_${v}`]?.["minecraft:variant"]?.value !== v) {
       errors.push(`fcx_survival_prop.json: falta component_group fcx:var_${v}`);
     }
@@ -193,21 +220,22 @@ else {
   const rpEnt = readJson(rpEntityPath);
   const desc = rpEnt?.["minecraft:client_entity"]?.description;
   if (desc?.identifier !== "fcx:survival_prop") errors.push("fcx_survival_prop.entity.json identifier incorrecto");
-  if (Object.keys(desc?.geometry || {}).length !== 4) errors.push("fcx_survival_prop.entity.json debe declarar 4 geometrias");
+  if (Object.keys(desc?.geometry || {}).length !== 5) errors.push("fcx_survival_prop.entity.json debe declarar 5 geometrias");
 }
 
 if (!fs.existsSync(rcPath)) errors.push("Falta render_controller fcx_survival_prop");
 else {
   const rcJson = readJson(rcPath);
   const arr = rcJson?.render_controllers?.["controller.render.fcx_survival_prop"]?.arrays?.geometries?.["Array.geos"];
-  if (!Array.isArray(arr) || arr.length !== 4) errors.push("Render controller fcx_survival_prop debe tener 4 geometrias en Array.geos");
+  if (!Array.isArray(arr) || arr.length !== 5) errors.push("Render controller fcx_survival_prop debe tener 5 geometrias en Array.geos");
 }
 
 if (!fs.existsSync(animPath)) errors.push("Falta animations/fcx_survival_prop.animation.json");
 else {
   const animJson = readJson(animPath);
   if (!animJson?.animations?.["animation.fcx_survival_prop.waystone_crystal_float"] ||
-      !animJson?.animations?.["animation.fcx_survival_prop.shop_awning_idle"]) {
+      !animJson?.animations?.["animation.fcx_survival_prop.shop_awning_idle"] ||
+      !animJson?.animations?.["animation.fcx_survival_prop.arcane_book_float"]) {
     errors.push("Faltan animaciones esperadas en fcx_survival_prop.animation.json");
   }
 }
@@ -216,8 +244,8 @@ if (!fs.existsSync(geoPath)) errors.push("Falta models/entity/fcx_survival_prop.
 else {
   const geoJson = readJson(geoPath);
   const geos = geoJson?.["minecraft:geometry"];
-  if (!Array.isArray(geos) || geos.length !== 4) {
-    errors.push(`fcx_survival_prop.geo.json debe contener 4 modelos, tiene ${Array.isArray(geos) ? geos.length : 0}`);
+  if (!Array.isArray(geos) || geos.length !== 5) {
+    errors.push(`fcx_survival_prop.geo.json debe contener 5 modelos, tiene ${Array.isArray(geos) ? geos.length : 0}`);
   }
 }
 
@@ -276,13 +304,13 @@ const hasFfprobe = !ffprobeCheck.error && ffprobeCheck.status === 0;
 const VORBIS_SIG = Buffer.from("vorbis", "ascii");
 let audioErrCount = 0;
 let totalSfxBytes = 0;
-let phase2SfxBytes = 0;
+let phase3SfxBytes = 0;
 
 for (const oggPath of uniqueOggFiles) {
   const fileName = path.basename(oggPath);
   const fileSize = fs.statSync(oggPath).size;
   totalSfxBytes += fileSize;
-  if (PHASE2_NEW_OGG.has(fileName)) phase2SfxBytes += fileSize;
+  if (PHASE3_NEW_OGG.has(fileName)) phase3SfxBytes += fileSize;
   if (fileSize <= 0) {
     errors.push(`Archivo de audio vacio (0 bytes): ${fileName}`);
     audioErrCount++;
@@ -327,11 +355,11 @@ for (const oggPath of uniqueOggFiles) {
   }
 }
 
-if (phase2SfxBytes >= 40 * 1024) {
-  errors.push(`Peso de los 3 nuevos SFX ${(phase2SfxBytes / 1024).toFixed(2)} KB >= 40 KB`);
+if (phase3SfxBytes >= 45 * 1024) {
+  errors.push(`Peso de los 3 nuevos SFX Paso 3 ${(phase3SfxBytes / 1024).toFixed(2)} KB >= 45 KB`);
 }
-if (totalSfxBytes >= 95 * 1024) {
-  errors.push(`Peso combinado 7 SFX ${(totalSfxBytes / 1024).toFixed(2)} KB >= 95 KB`);
+if (totalSfxBytes >= 140 * 1024) {
+  errors.push(`Peso combinado 10 SFX ${(totalSfxBytes / 1024).toFixed(2)} KB >= 140 KB`);
 }
 
 const audioStatus = hasFfprobe
@@ -341,11 +369,12 @@ if (!hasFfprobe) {
   console.log(`[validate-survival-plus-pack] Aviso audio: ${audioStatus}`);
 }
 
-// 6. Traducciones duales sin BOM en RP + ambos BPs (6 archivos .lang)
+// 6. Traducciones duales sin BOM en RP + 3 BPs
 const langSpecs = [
   { base: RP, keys: ALL_ITEMS, needEntity: true },
   { base: BP_UTIL, keys: UTIL_ITEMS, needEntity: false },
   { base: BP_WORLD, keys: WORLD_ITEMS, needEntity: true },
+  { base: BP_RPG, keys: RPG_ITEMS, needEntity: false },
 ];
 for (const spec of langSpecs) {
   const langsFile = path.join(spec.base, "texts", "languages.json");
@@ -375,6 +404,7 @@ for (const spec of langSpecs) {
 // 7. Integracion ecosistema (main.js, lag_cleaner, shop, pyro_combat, SQLite daemon, database)
 const utilMainJs = fs.readFileSync(path.join(BP_UTIL, "scripts", "main.js"), "utf8");
 const worldMainJs = fs.readFileSync(path.join(BP_WORLD, "scripts", "main.js"), "utf8");
+const rpgMainJs = fs.readFileSync(path.join(BP_RPG, "scripts", "main.js"), "utf8");
 const shopJs = fs.readFileSync(path.join(ROOT, "behavior_packs", "shop_addon", "scripts", "main.js"), "utf8");
 const lagJs = fs.readFileSync(path.join(ROOT, "behavior_packs", "lag_cleaner_addon", "scripts", "main.js"), "utf8");
 const pyroJs = fs.readFileSync(path.join(ROOT, "behavior_packs", "pyro_combat_addon", "scripts", "main.js"), "utf8");
@@ -390,6 +420,9 @@ if (!worldMainJs.includes("fcx_ac_move_grace_until")) {
 if (!worldMainJs.includes("__sqlite_is_hydrated_v3__")) {
   errors.push("survival_world_addon/scripts/main.js debe respetar __sqlite_is_hydrated_v3__");
 }
+if (!rpgMainJs.includes("__sqlite_is_hydrated_v3__")) {
+  errors.push("survival_rpg_addon/scripts/main.js debe respetar __sqlite_is_hydrated_v3__");
+}
 for (const key of ALL_ITEMS) {
   if (!lagJs.includes(`"fcx:${key}"`)) {
     errors.push(`lag_cleaner_addon: falta fcx:${key} en VALUABLE_ITEM_IDS`);
@@ -401,13 +434,24 @@ if (!lagJs.includes('"fcx:survival_prop"')) {
 if (!pyroJs.includes('"fcx:survival_prop"')) {
   errors.push("pyro_combat_addon: falta proteccion de fcx:survival_prop");
 }
-for (const shopReq of ["fcx:mochila_cuero", "fcx:silbato_mascotas", "fcx:tienda_jugador", "fcx:obelisco_waystone"]) {
+if (!pyroJs.includes('"fcx_rpg_blast_resist"')) {
+  errors.push("pyro_combat_addon: falta hook fcx_rpg_blast_resist para Blindaje Anti-Polvora");
+}
+for (const shopReq of [
+  "fcx:mochila_cuero", "fcx:silbato_mascotas", "fcx:tienda_jugador",
+  "fcx:obelisco_waystone", "fcx:mesa_arcana", "fcx:pergamino_arcano", "fcx:esencia_arcana",
+]) {
   if (!shopJs.includes(`"${shopReq}"`)) errors.push(`shop_addon: falta ${shopReq}`);
 }
-if (!daemonJs.includes("'survival_utility_addon'") || !daemonJs.includes("'survival_world_addon'")) {
-  errors.push("bridge/sqlite-daemon.js: falta survival_utility_addon o survival_world_addon en KNOWN_ADDONS");
+for (const addonName of ["survival_utility_addon", "survival_world_addon", "survival_rpg_addon"]) {
+  if (!daemonJs.includes(`'${addonName}'`)) {
+    errors.push(`bridge/sqlite-daemon.js: falta ${addonName} en KNOWN_ADDONS`);
+  }
 }
-for (const keyReq of ["bp_inv_", "pets_db_", "player_shops_db", "waystones_db", "offline_payouts_db"]) {
+for (const keyReq of [
+  "bp_inv_", "pets_db_", "player_shops_db", "waystones_db",
+  "offline_payouts_db", "rpg_skills_db", "arcane_tables_db",
+]) {
   if (!dbJs.includes(keyReq)) errors.push(`bridge/database.js: falta proteccion de clave ${keyReq}`);
 }
 
@@ -415,6 +459,7 @@ for (const keyReq of ["bp_inv_", "pets_db_", "player_shops_db", "waystones_db", 
 const rpMan = readJson(path.join(RP, "manifest.json"));
 const bpUtilMan = readJson(path.join(BP_UTIL, "manifest.json"));
 const bpWorldMan = readJson(path.join(BP_WORLD, "manifest.json"));
+const bpRpgMan = readJson(path.join(BP_RPG, "manifest.json"));
 const wRp = readJson(path.join(ROOT, "world_config", "world_resource_packs.json")) || [];
 const wBp = readJson(path.join(ROOT, "world_config", "world_behavior_packs.json")) || [];
 const mAddons = readJson(path.join(ROOT, "manifest_addons.json"));
@@ -422,20 +467,26 @@ const mAddons = readJson(path.join(ROOT, "manifest_addons.json"));
 const wRpEntry = wRp.find((e) => e.pack_id === rpMan?.header?.uuid);
 const wUtilEntry = wBp.find((e) => e.pack_id === bpUtilMan?.header?.uuid);
 const wWorldEntry = wBp.find((e) => e.pack_id === bpWorldMan?.header?.uuid);
+const wRpgEntry = wBp.find((e) => e.pack_id === bpRpgMan?.header?.uuid);
 
 if (!wRpEntry) errors.push("RP UUID no registrado en world_resource_packs.json");
 else if (JSON.stringify(wRpEntry.version) !== JSON.stringify(rpMan?.header?.version)) errors.push("RP version desincronizada");
 if (!wUtilEntry) errors.push("survival_utility_addon UUID no registrado en world_behavior_packs.json");
 if (!wWorldEntry) errors.push("survival_world_addon UUID no registrado en world_behavior_packs.json");
 else if (JSON.stringify(wWorldEntry.version) !== JSON.stringify(bpWorldMan?.header?.version)) errors.push("survival_world_addon version desincronizada");
+if (!wRpgEntry) errors.push("survival_rpg_addon UUID no registrado en world_behavior_packs.json");
+else if (JSON.stringify(wRpgEntry.version) !== JSON.stringify(bpRpgMan?.header?.version)) errors.push("survival_rpg_addon version desincronizada");
 
-if (mAddons?.total_packs !== 30) errors.push(`manifest_addons.json total_packs debe ser 30, es ${mAddons?.total_packs}`);
+if (mAddons?.total_packs !== 31) errors.push(`manifest_addons.json total_packs debe ser 31, es ${mAddons?.total_packs}`);
 if (mAddons?.total_resource_packs !== 3) errors.push(`manifest_addons.json total_resource_packs debe ser 3, es ${mAddons?.total_resource_packs}`);
 if (!mAddons?.packs?.some((p) => p.folder === "survival_utility_addon" && p.uuid === bpUtilMan?.header?.uuid)) {
   errors.push("manifest_addons.json: falta survival_utility_addon");
 }
 if (!mAddons?.packs?.some((p) => p.folder === "survival_world_addon" && p.uuid === bpWorldMan?.header?.uuid)) {
   errors.push("manifest_addons.json: falta survival_world_addon");
+}
+if (!mAddons?.packs?.some((p) => p.folder === "survival_rpg_addon" && p.uuid === bpRpgMan?.header?.uuid)) {
+  errors.push("manifest_addons.json: falta survival_rpg_addon");
 }
 const rpAddonMeta = mAddons?.resource_packs?.find((p) => p.folder === "survival_plus_rp");
 if (!rpAddonMeta || JSON.stringify(rpAddonMeta.version) !== JSON.stringify(rpMan?.header?.version)) {
@@ -456,6 +507,7 @@ if (RUN_MCT) {
     fs.mkdirSync(path.join(tmpDir, "resource_packs"), { recursive: true });
     fs.cpSync(BP_UTIL, path.join(tmpDir, "behavior_packs", "survival_utility_addon"), { recursive: true });
     fs.cpSync(BP_WORLD, path.join(tmpDir, "behavior_packs", "survival_world_addon"), { recursive: true });
+    fs.cpSync(BP_RPG, path.join(tmpDir, "behavior_packs", "survival_rpg_addon"), { recursive: true });
     fs.cpSync(RP, path.join(tmpDir, "resource_packs", "survival_plus_rp"), { recursive: true });
 
     const npxBin = process.platform === "win32" ? "npx.cmd" : "npx";
