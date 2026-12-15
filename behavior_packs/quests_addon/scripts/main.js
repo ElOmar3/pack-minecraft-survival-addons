@@ -13,6 +13,8 @@ if (!globalThis.__sqlite_write_ts_v3__) globalThis.__sqlite_write_ts_v3__ = new 
 if (!globalThis.__sqlite_pending_v3__) globalThis.__sqlite_pending_v3__ = new Map();
 if (!globalThis.__sqlite_unflushed_v3__) globalThis.__sqlite_unflushed_v3__ = new Map();
 if (!globalThis.__sqlite_local_addons_v3__) globalThis.__sqlite_local_addons_v3__ = new Set();
+if (!globalThis.__sqlite_rx_keys_v3__) globalThis.__sqlite_rx_keys_v3__ = new Map();
+if (!globalThis.__sqlite_hydrated_callbacks_v3__) globalThis.__sqlite_hydrated_callbacks_v3__ = new Map();
 if (!globalThis.__sqlite_owner_key_v2__) {
   globalThis.__sqlite_owner_key_v2__ = function(owner) {
     if (typeof owner === "string") return owner;
@@ -29,6 +31,7 @@ if (!globalThis.__sqlite_get_prop_v2__) {
     const ownerStore = addonStore ? addonStore.get(globalThis.__sqlite_owner_key_v2__(owner)) : undefined;
     return ownerStore ? ownerStore[key] : undefined;
   };
+  globalThis.__sqlite_get_prop_v2__.__is_sqlite_bridge_v3__ = true;
 }
 // Lector tolerante: el demonio rehidrata objetos ya parseados; los datos legacy son strings JSON.
 if (!globalThis.__sqlite_read_json_v3__) {
@@ -65,11 +68,36 @@ if (!globalThis.__sqlite_emit_save_v3__) {
     } catch (e) {}
   };
 }
+if (!globalThis.__sqlite_is_hydrated_v3__) {
+  globalThis.__sqlite_is_hydrated_v3__ = function(addon) {
+    if (!globalThis.__sqlite_get_prop_v2__ || !globalThis.__sqlite_get_prop_v2__.__is_sqlite_bridge_v3__) {
+      return true;
+    }
+    const status = globalThis.__sqlite_sync_status_v3__.get(String(addon));
+    return Boolean(status && status.complete === true);
+  };
+}
+if (!globalThis.__sqlite_on_hydrated_v3__) {
+  globalThis.__sqlite_on_hydrated_v3__ = function(addon, callback) {
+    const addonKey = String(addon || "");
+    if (!addonKey || typeof callback !== "function") return;
+    let list = globalThis.__sqlite_hydrated_callbacks_v3__.get(addonKey);
+    if (!list) {
+      list = [];
+      globalThis.__sqlite_hydrated_callbacks_v3__.set(addonKey, list);
+    }
+    list.push(callback);
+    if (globalThis.__sqlite_is_hydrated_v3__(addonKey)) {
+      try { callback(); } catch (e) {}
+    }
+  };
+}
 if (!globalThis.__sqlite_set_prop_v2__) {
-  globalThis.__sqlite_set_prop_v2__ = function(addon, owner, key, value) {
+  globalThis.__sqlite_set_prop_v2__ = function(addon, owner, key, value, opts) {
     if (!addon || owner === undefined || owner === null || key === undefined) return;
     const addonKey = String(addon);
     const ownerKey = globalThis.__sqlite_owner_key_v2__(owner);
+    const options = opts && typeof opts === "object" ? opts : {};
     let addonStore = globalThis.__sqlite_store_v2__.get(addonKey);
     if (!addonStore) { addonStore = new Map(); globalThis.__sqlite_store_v2__.set(addonKey, addonStore); }
     let ownerStore = addonStore.get(ownerKey);
@@ -77,15 +105,19 @@ if (!globalThis.__sqlite_set_prop_v2__) {
     const payload = { addon: addonKey, owner: ownerKey, key };
     if (value === undefined) { delete ownerStore[key]; payload.deleted = true; }
     else { ownerStore[key] = value; payload.deleted = false; payload.value = value; }
+    if (options.intentional === true) payload.intentional = true;
+    if (options.immediate === true) payload.immediate = true;
     const compositeKey = addonKey + "\u0000" + ownerKey + "\u0000" + String(key);
     globalThis.__sqlite_write_ts_v3__.set(compositeKey, Date.now());
     try {
-      const line = "[SQLITE_SAVE_V1] " + JSON.stringify(payload);
-      // Gating: las escrituras previas a sync_complete se encolan y se emiten al confirmar el snapshot.
       const ownStatus = globalThis.__sqlite_sync_status_v3__.get(addonKey);
+      const isHydrated = ownStatus ? Boolean(ownStatus.complete) : globalThis.__sqlite_local_hydrated_v3__();
       const ready = ownStatus
         ? Boolean(ownStatus.complete || ownStatus.degraded)
         : globalThis.__sqlite_local_ready_v3__();
+      if (ready && !isHydrated) payload.unhydrated = true;
+      const line = "[SQLITE_SAVE_V1] " + JSON.stringify(payload);
+      // Gating: las escrituras previas a sync_complete se encolan y se emiten al confirmar el snapshot.
       if (ready) globalThis.__sqlite_emit_save_v3__(line);
       else {
         let queue = globalThis.__sqlite_pending_v3__.get(addonKey);
@@ -126,6 +158,14 @@ if (!globalThis.__sqlite_is_ready_v3__) {
     return Boolean(status && (status.complete || status.degraded));
   };
 }
+if (!globalThis.__sqlite_local_hydrated_v3__) {
+  globalThis.__sqlite_local_hydrated_v3__ = function() {
+    for (const localAddon of globalThis.__sqlite_local_addons_v3__) {
+      if (!globalThis.__sqlite_is_hydrated_v3__(localAddon)) return false;
+    }
+    return globalThis.__sqlite_local_addons_v3__.size > 0;
+  };
+}
 if (!globalThis.__sqlite_local_ready_v3__) {
   globalThis.__sqlite_local_ready_v3__ = function() {
     for (const localAddon of globalThis.__sqlite_local_addons_v3__) {
@@ -135,14 +175,24 @@ if (!globalThis.__sqlite_local_ready_v3__) {
   };
 }
 if (!globalThis.__sqlite_flush_pending_v3__) {
-  globalThis.__sqlite_flush_pending_v3__ = function(addon) {
+  globalThis.__sqlite_flush_pending_v3__ = function(addon, degradedFlush) {
     const addonKey = String(addon);
+    const stampUnhydrated = (rawLine) => {
+      if (!degradedFlush || !String(rawLine || "").startsWith("[SQLITE_SAVE_V1] ")) return rawLine;
+      try {
+        const parsed = JSON.parse(rawLine.slice("[SQLITE_SAVE_V1] ".length));
+        parsed.unhydrated = true;
+        return "[SQLITE_SAVE_V1] " + JSON.stringify(parsed);
+      } catch (e) {
+        return rawLine;
+      }
+    };
     const flushOne = (targetKey) => {
       const queue = globalThis.__sqlite_pending_v3__.get(targetKey);
       if (!queue || queue.length === 0) return;
       globalThis.__sqlite_pending_v3__.delete(targetKey);
       globalThis.__sqlite_unflushed_v3__.delete(targetKey);
-      for (const line of queue) { globalThis.__sqlite_emit_save_v3__(line); }
+      for (const line of queue) { globalThis.__sqlite_emit_save_v3__(stampUnhydrated(line)); }
     };
     flushOne(addonKey);
     // Drenar también escrituras cross-addon pendientes una vez listo el runtime local.
@@ -156,11 +206,19 @@ if (!globalThis.__sqlite_flush_pending_v3__) {
 if (!globalThis.__sqlite_record_rx_v3__) {
   globalThis.__sqlite_record_rx_v3__ = function(addon, owner, key) {
     const addonKey = String(addon || "");
+    if (!addonKey) return;
+    let rxSet = globalThis.__sqlite_rx_keys_v3__.get(addonKey);
+    if (!rxSet) {
+      rxSet = new Set();
+      globalThis.__sqlite_rx_keys_v3__.set(addonKey, rxSet);
+    }
+    const rxKey = globalThis.__sqlite_owner_key_v2__(owner) + "\u0000" + String(key);
+    rxSet.add(rxKey);
     const status = globalThis.__sqlite_sync_status_v3__.get(addonKey);
     if (!status) return;
     status.lastPacketAt = Date.now();
     if (!status.receivedKeys) status.receivedKeys = new Set();
-    status.receivedKeys.add(globalThis.__sqlite_owner_key_v2__(owner) + "\u0000" + String(key));
+    status.receivedKeys.add(rxKey);
   };
 }
 if (!globalThis.__sqlite_request_sync_v3__) {
@@ -170,6 +228,7 @@ if (!globalThis.__sqlite_request_sync_v3__) {
     const previous = globalThis.__sqlite_sync_status_v3__.get(addonKey) || {};
     // Conservar la ventana original en reintentos para que el guard de versión no se relaje.
     const keepWindow = previous.requestedAt && !previous.complete && !previous.degraded;
+    if (!keepWindow) globalThis.__sqlite_rx_keys_v3__.delete(addonKey);
     globalThis.__sqlite_sync_status_v3__.set(addonKey, {
       ...previous,
       requestedAt: keepWindow ? previous.requestedAt : Date.now(),
@@ -197,6 +256,7 @@ try {
           const addonKey = String(payload.addon);
           const expected = Number(payload.entryCount || 0);
           const previous = globalThis.__sqlite_sync_status_v3__.get(addonKey) || {};
+          const isLocalAddon = globalThis.__sqlite_local_addons_v3__.has(addonKey);
           let hasPendingChunks = false;
           for (const [ck, st] of globalThis.__sqlite_chunk_store_v2__.entries()) {
             if (st && st.addon === addonKey) {
@@ -204,8 +264,11 @@ try {
               globalThis.__sqlite_chunk_store_v2__.delete(ck);
             }
           }
-          const receivedCount = previous.receivedKeys ? previous.receivedKeys.size : 0;
+          const rxSet = globalThis.__sqlite_rx_keys_v3__.get(addonKey);
+          const receivedCount = rxSet ? rxSet.size : (previous.receivedKeys ? previous.receivedKeys.size : 0);
           if (hasPendingChunks || (expected > 0 && receivedCount < expected)) {
+            // Solo el isolate dueño del addon solicita reintentos para evitar tormentas NxN en BDS.
+            if (!isLocalAddon) return;
             const retryCount = Number(previous.incompleteRetries || 0);
             globalThis.__sqlite_sync_status_v3__.set(addonKey, {
               ...previous,
@@ -233,7 +296,13 @@ try {
             protocol: Number(payload.protocol || 0),
             entryCount: expected,
           });
-          globalThis.__sqlite_flush_pending_v3__(addonKey);
+          globalThis.__sqlite_flush_pending_v3__(addonKey, false);
+          const callbacks = globalThis.__sqlite_hydrated_callbacks_v3__.get(addonKey);
+          if (Array.isArray(callbacks)) {
+            for (const cb of callbacks) {
+              try { cb(); } catch (e) {}
+            }
+          }
         }
         return;
       }
@@ -246,7 +315,7 @@ try {
         if (!state || state.count !== count) {
           state = { addon: String(payload.addon), count: count, chunks: new Array(count), ts: Date.now() };
           globalThis.__sqlite_chunk_store_v2__.set(chunkKey, state);
-          while (globalThis.__sqlite_chunk_store_v2__.size > 128) {
+          while (globalThis.__sqlite_chunk_store_v2__.size > 512) {
             globalThis.__sqlite_chunk_store_v2__.delete(globalThis.__sqlite_chunk_store_v2__.keys().next().value);
           }
         }
@@ -294,16 +363,26 @@ system.runTimeout(() => {
   } catch (e) {}
 }, 120);
 system.runTimeout(() => {
-  // Sin demonio (mundo importado sin bridge) se opera en modo degradado tras ~10s: RAM es la fuente de verdad.
+  // Sin demonio (mundo importado sin bridge) se opera en modo degradado tras ~10s: RAM es la fuente de verdad,
+  // pero marcando escrituras unhydrated=true para que el demonio nunca permita vaciar la BD si llega tarde.
   try {
     const state = globalThis.__sqlite_sync_status_v3__.get("quests_addon");
     if (state && !state.complete) {
       state.degraded = true;
       globalThis.__sqlite_sync_complete_v2__.set("quests_addon", Date.now());
-      globalThis.__sqlite_flush_pending_v3__("quests_addon");
+      globalThis.__sqlite_flush_pending_v3__("quests_addon", true);
     }
   } catch (e) {}
 }, 200);
+system.runTimeout(() => {
+  // Reconciliación tardía por si BDS demoró >10s en habilitar el transporte de comandos.
+  try {
+    const state = globalThis.__sqlite_sync_status_v3__.get("quests_addon");
+    if (state && !state.complete && !state.lastPacketAt) {
+      try { console.warn("[SQLITE_REQUEST_SYNC] " + JSON.stringify({ addon: "quests_addon", protocol: 3, attempt: 3 })); } catch (e) {}
+    }
+  } catch (e) {}
+}, 400);
 // === FIN PERSISTENCIA SQLITE PUENTE V3 ===
 
 // ============================================================================

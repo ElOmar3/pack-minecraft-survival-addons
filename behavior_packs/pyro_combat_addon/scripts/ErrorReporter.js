@@ -1,4 +1,6 @@
 // ErrorReporter.js — reportero local ligero, sin colector externo.
+// La telemetría [SOFTFIX_COLLECTOR_V1] (outbox HTTP, UUID, HMAC) fue retirada:
+// el colector no existe en este despliegue y sólo acumulaba memoria y trabajo.
 // Los errores se registran en consola con deduplicación por fingerprint.
 
 const DEDUP_WINDOW_MS = 60000;
@@ -36,7 +38,22 @@ export class ErrorReporter {
             }));
             return fingerprint;
         } catch (e) {
-            return "failed";
+            return "report_failed";
         }
     }
+}
+
+export function safeEventHandler(context, handler) {
+    return (event) => {
+        try {
+            const result = handler(event);
+            if (result && typeof result.catch === "function") {
+                result.catch((error) => {
+                    ErrorReporter.report(error, context, "error");
+                });
+            }
+        } catch (error) {
+            ErrorReporter.report(error, context, "error");
+        }
+    };
 }

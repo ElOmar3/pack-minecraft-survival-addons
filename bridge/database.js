@@ -16,11 +16,61 @@
 const fs = require('fs');
 const path = require('path');
 
+const CRITICAL_COLLECTION_KEYS = new Set([
+  'protecciones_db',
+  'bans_db',
+  'players_history_db',
+  'boundary_markers_db',
+  'clans_db',
+  'warps_db',
+  'auction_items_v1',
+  'coliseum_economy_v1',
+  'active_graves_registry',
+  'bank_accounts_registry_v2',
+  'bank_clan_accounts_v1',
+  'bank_stocks_market_v1',
+  'bank_payrolls_v1',
+]);
+
+function isCriticalKey(key) {
+  const k = String(key || '');
+  return CRITICAL_COLLECTION_KEYS.has(k) || k.startsWith('spawn_') || k.startsWith('home_');
+}
+
+function parseStoredValueSafe(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'string') return raw;
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    return JSON.parse(trimmed);
+  } catch (e) {
+    return trimmed;
+  }
+}
+
+function isEmptyStoredValue(raw, deleted = false) {
+  if (deleted) return true;
+  if (raw === undefined || raw === null) return true;
+  const parsed = parseStoredValueSafe(raw);
+  if (parsed === undefined || parsed === null) return true;
+  if (typeof parsed === 'string') return parsed.trim() === '';
+  if (Array.isArray(parsed)) return parsed.length === 0;
+  if (typeof parsed === 'object') return Object.keys(parsed).length === 0;
+  return false;
+}
+
 class AddonDatabase {
   constructor(options = {}) {
-    this.dbPath = options.dbPath || path.join(process.cwd(), 'data', 'pacifico_server.db');
+    const defaultRoot = path.resolve(__dirname, '..');
+    const resolvedInput = options.dbPath
+      ? path.resolve(String(options.dbPath))
+      : path.join(defaultRoot, 'data', 'pacifico_server.db');
+    this.dbPath = resolvedInput;
     this.batchIntervalMs = options.batchIntervalMs || 50;
     this.maxBatchSize = options.maxBatchSize || 100;
+    this.startedAt = Date.now();
+    this.startupWipeGraceMs = options.startupWipeGraceMs !== undefined ? Number(options.startupWipeGraceMs) : 30000;
     
     this.writeQueue = [];
     this.timer = null;
@@ -63,9 +113,9 @@ class AddonDatabase {
 
     this.db = new DatabaseClass(this.dbPath);
 
-    // Configuración PRAGMA de alta resistencia y velocidad (WAL Mode)
+    // Configuración PRAGMA de alta resistencia y velocidad (WAL Mode + synchronous FULL)
     this.db.exec("PRAGMA journal_mode = WAL;");
-    this.db.exec("PRAGMA synchronous = NORMAL;");
+    this.db.exec("PRAGMA synchronous = FULL;");
     this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec("PRAGMA temp_store = MEMORY;");
     this.db.exec("PRAGMA cache_size = -64000;"); // 64 MB de caché en RAM
@@ -135,25 +185,101 @@ class AddonDatabase {
   }
 
   /**
-   * Encola una escritura asíncrona de alto rendimiento.
+   * Obtiene el valor actual pendiente o persistido para validar guardias anti-wipe.
    */
-  queueWrite(addon, owner, key, value, deleted = false) {
-    if (this.closed) return;
+  getCurrentEffectiveValue(addonKey, ownerKey, keyStr) {
+    for (let i = this.writeQueue.length - 1; i >= 0; i--) {
+      const pending = this.writeQueue[i];
+      if (pending.addon === addonKey && pending.owner === ownerKey && pending.key === keyStr) {
+        return { exists: !pending.deleted, value: pending.value };
+      }
+    }
+    try {
+      const row = this.selectSingleStmt.get(addonKey, ownerKey, keyStr);
+      if (!row || Number(row.is_deleted) === 1) return { exists: false, value: null };
+      return { exists: true, value: row.value };
+    } catch (e) {
+      return { exists: false, value: null };
+    }
+  }
+
+  /**
+   * Valida que una escritura no vacíe accidentalmente datos persistidos críticos.
+   */
+  shouldBlockWrite(addonKey, ownerKey, keyStr, serializedValue, deleted, meta = {}) {
+    const isCritical = isCriticalKey(keyStr);
+    const incomingEmpty = isEmptyStoredValue(serializedValue, deleted);
+    if (!incomingEmpty) return { blocked: false };
+    if (!meta.unhydrated && !isCritical) return { blocked: false };
+
+    const current = this.getCurrentEffectiveValue(addonKey, ownerKey, keyStr);
+    if (!current.exists || isEmptyStoredValue(current.value, false)) {
+      return { blocked: false };
+    }
+
+    if (meta.unhydrated === true) {
+      return {
+        blocked: true,
+        reason: `unhydrated_wipe_blocked:${addonKey}/${ownerKey}/${keyStr}`,
+      };
+    }
+
+    if (CRITICAL_COLLECTION_KEYS.has(keyStr) && meta.intentional !== true) {
+      return {
+        blocked: true,
+        reason: `empty_collection_wipe_blocked:${addonKey}/${ownerKey}/${keyStr}`,
+      };
+    }
+
+    const inStartupGrace = (Date.now() - this.startedAt) < this.startupWipeGraceMs;
+    if (isCritical && inStartupGrace && meta.intentional !== true) {
+      return {
+        blocked: true,
+        reason: `startup_grace_wipe_blocked:${addonKey}/${ownerKey}/${keyStr}`,
+      };
+    }
+
+    return { blocked: false };
+  }
+
+  /**
+   * Encola una escritura asíncrona de alto rendimiento (o inmediata si es crítica).
+   */
+  queueWrite(addon, owner, key, value, deleted = false, meta = {}) {
+    if (this.closed) return { accepted: false, reason: 'closed' };
+
+    const addonKey = String(addon);
+    const ownerKey = String(owner || 'world');
+    const keyStr = String(key);
+    const isDeleted = Boolean(deleted) || value === undefined;
+    const serialized = isDeleted ? null : (typeof value === 'string' ? value : JSON.stringify(value));
+
+    const guard = this.shouldBlockWrite(addonKey, ownerKey, keyStr, serialized, isDeleted, meta);
+    if (guard.blocked) {
+      console.warn(`[SQLite Bridge] ⛔ ANTI-WIPE: escritura bloqueada (${guard.reason}).`);
+      return { accepted: false, reason: guard.reason };
+    }
 
     this.writeQueue.push({
-      addon: String(addon),
-      owner: String(owner || 'world'),
-      key: String(key),
-      value: deleted ? null : (typeof value === 'string' ? value : JSON.stringify(value)),
-      deleted: Boolean(deleted),
+      addon: addonKey,
+      owner: ownerKey,
+      key: keyStr,
+      value: serialized,
+      deleted: isDeleted,
       timestamp: Date.now()
     });
+
+    if (meta.immediate === true || isCriticalKey(keyStr)) {
+      this.flushSync();
+      return { accepted: true, immediate: true };
+    }
 
     if (this.writeQueue.length >= this.maxBatchSize) {
       this.flush();
     } else if (!this.timer) {
       this.timer = setTimeout(() => this.flush(), this.batchIntervalMs);
     }
+    return { accepted: true, immediate: false };
   }
 
   /**
@@ -259,6 +385,35 @@ class AddonDatabase {
     } catch (e) {
       return [];
     }
+  }
+
+  /**
+   * Resumen de entidades críticas cargadas para diagnóstico en arranque.
+   */
+  getStartupSummary() {
+    this.flushSync();
+    const summary = { totalRows: 0, protections: 0, spawnKeys: 0, homes: 0 };
+    try {
+      const totalRow = this.db.prepare("SELECT COUNT(*) as count FROM addon_storage WHERE is_deleted = 0;").get();
+      summary.totalRows = totalRow ? Number(totalRow.count) : 0;
+
+      const protRow = this.selectSingleStmt.get('protection_addon', 'world', 'protecciones_db');
+      if (protRow && Number(protRow.is_deleted) === 0) {
+        const parsed = parseStoredValueSafe(protRow.value);
+        if (Array.isArray(parsed)) summary.protections = parsed.length;
+      }
+
+      const spawnRow = this.db.prepare(
+        "SELECT COUNT(*) as count FROM addon_storage WHERE addon = 'home_spawn_addon' AND owner = 'world' AND key LIKE 'spawn_%' AND is_deleted = 0;"
+      ).get();
+      summary.spawnKeys = spawnRow ? Number(spawnRow.count) : 0;
+
+      const homeRow = this.db.prepare(
+        "SELECT COUNT(*) as count FROM addon_storage WHERE addon = 'home_spawn_addon' AND (key = 'home_x' OR key LIKE 'home_x_%') AND is_deleted = 0;"
+      ).get();
+      summary.homes = homeRow ? Number(homeRow.count) : 0;
+    } catch (e) {}
+    return summary;
   }
 
   /**

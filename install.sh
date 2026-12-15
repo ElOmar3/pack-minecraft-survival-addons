@@ -143,9 +143,35 @@ if [[ -f "$TARGET_BDS/server.properties" ]]; then
     fi
 
     # content-log
+    if ! grep -qE "^content-log-console-output-enabled=true" "$TARGET_BDS/server.properties"; then
+        echo "   [AVISO] 'content-log-console-output-enabled=true' es REQUERIDO para que el puente SQLite V3 reciba los guardados por consola."
+        read -r -p "   ¿Deseas activar content-log-console-output-enabled=true automáticamente? (S/n): " FIX_CONTENT_LOG
+        if [[ "$FIX_CONTENT_LOG" != "n" && "$FIX_CONTENT_LOG" != "N" ]]; then
+            if grep -qE "^content-log-console-output-enabled=" "$TARGET_BDS/server.properties"; then
+                sed -i 's/^content-log-console-output-enabled=.*/content-log-console-output-enabled=true/' "$TARGET_BDS/server.properties"
+            else
+                echo "content-log-console-output-enabled=true" >> "$TARGET_BDS/server.properties"
+            fi
+            echo "   [OK] content-log-console-output-enabled=true configurado."
+        fi
+    fi
+
     if ! grep -qE "^content-log-file-enabled=true" "$TARGET_BDS/server.properties"; then
         echo "   [INFO] Se recomienda activar logs de contenido para depurar addons."
     fi
+fi
+
+# Verificación no destructiva de permisos Script API (sin sobrescribir configuración sensible del servidor)
+PERMISSIONS_FILE="$TARGET_BDS/config/default/permissions.json"
+if [[ -f "$PERMISSIONS_FILE" ]]; then
+    echo "-> Verificando $PERMISSIONS_FILE..."
+    if ! grep -q '"@minecraft/server-ui"' "$PERMISSIONS_FILE" && grep -q 'allowed_modules' "$PERMISSIONS_FILE"; then
+        echo "   [AVISO] Asegúrate de que 'allowed_modules' en $PERMISSIONS_FILE incluya \"@minecraft/server\" y \"@minecraft/server-ui\" (y \"@minecraft/server-net\" si habilitas módulos de red)."
+    else
+        echo "   [OK] permissions.json detectado (la suite actual usa IPC consola/scriptevent, no @minecraft/server-net)."
+    fi
+else
+    echo "   [INFO] No se encontró $PERMISSIONS_FILE; usando permisos por defecto de BDS (ningún pack requiere @minecraft/server-net)."
 fi
 
 # Copiar herramientas si existe carpeta tools

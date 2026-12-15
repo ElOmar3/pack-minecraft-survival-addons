@@ -14,6 +14,8 @@ if (!globalThis.__sqlite_write_ts_v3__) globalThis.__sqlite_write_ts_v3__ = new 
 if (!globalThis.__sqlite_pending_v3__) globalThis.__sqlite_pending_v3__ = new Map();
 if (!globalThis.__sqlite_unflushed_v3__) globalThis.__sqlite_unflushed_v3__ = new Map();
 if (!globalThis.__sqlite_local_addons_v3__) globalThis.__sqlite_local_addons_v3__ = new Set();
+if (!globalThis.__sqlite_rx_keys_v3__) globalThis.__sqlite_rx_keys_v3__ = new Map();
+if (!globalThis.__sqlite_hydrated_callbacks_v3__) globalThis.__sqlite_hydrated_callbacks_v3__ = new Map();
 if (!globalThis.__sqlite_owner_key_v2__) {
   globalThis.__sqlite_owner_key_v2__ = function(owner) {
     if (typeof owner === "string") return owner;
@@ -30,6 +32,7 @@ if (!globalThis.__sqlite_get_prop_v2__) {
     const ownerStore = addonStore ? addonStore.get(globalThis.__sqlite_owner_key_v2__(owner)) : undefined;
     return ownerStore ? ownerStore[key] : undefined;
   };
+  globalThis.__sqlite_get_prop_v2__.__is_sqlite_bridge_v3__ = true;
 }
 // Lector tolerante: el demonio rehidrata objetos ya parseados; los datos legacy son strings JSON.
 if (!globalThis.__sqlite_read_json_v3__) {
@@ -66,11 +69,36 @@ if (!globalThis.__sqlite_emit_save_v3__) {
     } catch (e) {}
   };
 }
+if (!globalThis.__sqlite_is_hydrated_v3__) {
+  globalThis.__sqlite_is_hydrated_v3__ = function(addon) {
+    if (!globalThis.__sqlite_get_prop_v2__ || !globalThis.__sqlite_get_prop_v2__.__is_sqlite_bridge_v3__) {
+      return true;
+    }
+    const status = globalThis.__sqlite_sync_status_v3__.get(String(addon));
+    return Boolean(status && status.complete === true);
+  };
+}
+if (!globalThis.__sqlite_on_hydrated_v3__) {
+  globalThis.__sqlite_on_hydrated_v3__ = function(addon, callback) {
+    const addonKey = String(addon || "");
+    if (!addonKey || typeof callback !== "function") return;
+    let list = globalThis.__sqlite_hydrated_callbacks_v3__.get(addonKey);
+    if (!list) {
+      list = [];
+      globalThis.__sqlite_hydrated_callbacks_v3__.set(addonKey, list);
+    }
+    list.push(callback);
+    if (globalThis.__sqlite_is_hydrated_v3__(addonKey)) {
+      try { callback(); } catch (e) {}
+    }
+  };
+}
 if (!globalThis.__sqlite_set_prop_v2__) {
-  globalThis.__sqlite_set_prop_v2__ = function(addon, owner, key, value) {
+  globalThis.__sqlite_set_prop_v2__ = function(addon, owner, key, value, opts) {
     if (!addon || owner === undefined || owner === null || key === undefined) return;
     const addonKey = String(addon);
     const ownerKey = globalThis.__sqlite_owner_key_v2__(owner);
+    const options = opts && typeof opts === "object" ? opts : {};
     let addonStore = globalThis.__sqlite_store_v2__.get(addonKey);
     if (!addonStore) { addonStore = new Map(); globalThis.__sqlite_store_v2__.set(addonKey, addonStore); }
     let ownerStore = addonStore.get(ownerKey);
@@ -78,15 +106,19 @@ if (!globalThis.__sqlite_set_prop_v2__) {
     const payload = { addon: addonKey, owner: ownerKey, key };
     if (value === undefined) { delete ownerStore[key]; payload.deleted = true; }
     else { ownerStore[key] = value; payload.deleted = false; payload.value = value; }
+    if (options.intentional === true) payload.intentional = true;
+    if (options.immediate === true) payload.immediate = true;
     const compositeKey = addonKey + "\u0000" + ownerKey + "\u0000" + String(key);
     globalThis.__sqlite_write_ts_v3__.set(compositeKey, Date.now());
     try {
-      const line = "[SQLITE_SAVE_V1] " + JSON.stringify(payload);
-      // Gating: las escrituras previas a sync_complete se encolan y se emiten al confirmar el snapshot.
       const ownStatus = globalThis.__sqlite_sync_status_v3__.get(addonKey);
+      const isHydrated = ownStatus ? Boolean(ownStatus.complete) : globalThis.__sqlite_local_hydrated_v3__();
       const ready = ownStatus
         ? Boolean(ownStatus.complete || ownStatus.degraded)
         : globalThis.__sqlite_local_ready_v3__();
+      if (ready && !isHydrated) payload.unhydrated = true;
+      const line = "[SQLITE_SAVE_V1] " + JSON.stringify(payload);
+      // Gating: las escrituras previas a sync_complete se encolan y se emiten al confirmar el snapshot.
       if (ready) globalThis.__sqlite_emit_save_v3__(line);
       else {
         let queue = globalThis.__sqlite_pending_v3__.get(addonKey);
@@ -127,6 +159,14 @@ if (!globalThis.__sqlite_is_ready_v3__) {
     return Boolean(status && (status.complete || status.degraded));
   };
 }
+if (!globalThis.__sqlite_local_hydrated_v3__) {
+  globalThis.__sqlite_local_hydrated_v3__ = function() {
+    for (const localAddon of globalThis.__sqlite_local_addons_v3__) {
+      if (!globalThis.__sqlite_is_hydrated_v3__(localAddon)) return false;
+    }
+    return globalThis.__sqlite_local_addons_v3__.size > 0;
+  };
+}
 if (!globalThis.__sqlite_local_ready_v3__) {
   globalThis.__sqlite_local_ready_v3__ = function() {
     for (const localAddon of globalThis.__sqlite_local_addons_v3__) {
@@ -136,14 +176,24 @@ if (!globalThis.__sqlite_local_ready_v3__) {
   };
 }
 if (!globalThis.__sqlite_flush_pending_v3__) {
-  globalThis.__sqlite_flush_pending_v3__ = function(addon) {
+  globalThis.__sqlite_flush_pending_v3__ = function(addon, degradedFlush) {
     const addonKey = String(addon);
+    const stampUnhydrated = (rawLine) => {
+      if (!degradedFlush || !String(rawLine || "").startsWith("[SQLITE_SAVE_V1] ")) return rawLine;
+      try {
+        const parsed = JSON.parse(rawLine.slice("[SQLITE_SAVE_V1] ".length));
+        parsed.unhydrated = true;
+        return "[SQLITE_SAVE_V1] " + JSON.stringify(parsed);
+      } catch (e) {
+        return rawLine;
+      }
+    };
     const flushOne = (targetKey) => {
       const queue = globalThis.__sqlite_pending_v3__.get(targetKey);
       if (!queue || queue.length === 0) return;
       globalThis.__sqlite_pending_v3__.delete(targetKey);
       globalThis.__sqlite_unflushed_v3__.delete(targetKey);
-      for (const line of queue) { globalThis.__sqlite_emit_save_v3__(line); }
+      for (const line of queue) { globalThis.__sqlite_emit_save_v3__(stampUnhydrated(line)); }
     };
     flushOne(addonKey);
     // Drenar también escrituras cross-addon pendientes una vez listo el runtime local.
@@ -157,11 +207,19 @@ if (!globalThis.__sqlite_flush_pending_v3__) {
 if (!globalThis.__sqlite_record_rx_v3__) {
   globalThis.__sqlite_record_rx_v3__ = function(addon, owner, key) {
     const addonKey = String(addon || "");
+    if (!addonKey) return;
+    let rxSet = globalThis.__sqlite_rx_keys_v3__.get(addonKey);
+    if (!rxSet) {
+      rxSet = new Set();
+      globalThis.__sqlite_rx_keys_v3__.set(addonKey, rxSet);
+    }
+    const rxKey = globalThis.__sqlite_owner_key_v2__(owner) + "\u0000" + String(key);
+    rxSet.add(rxKey);
     const status = globalThis.__sqlite_sync_status_v3__.get(addonKey);
     if (!status) return;
     status.lastPacketAt = Date.now();
     if (!status.receivedKeys) status.receivedKeys = new Set();
-    status.receivedKeys.add(globalThis.__sqlite_owner_key_v2__(owner) + "\u0000" + String(key));
+    status.receivedKeys.add(rxKey);
   };
 }
 if (!globalThis.__sqlite_request_sync_v3__) {
@@ -171,6 +229,7 @@ if (!globalThis.__sqlite_request_sync_v3__) {
     const previous = globalThis.__sqlite_sync_status_v3__.get(addonKey) || {};
     // Conservar la ventana original en reintentos para que el guard de versión no se relaje.
     const keepWindow = previous.requestedAt && !previous.complete && !previous.degraded;
+    if (!keepWindow) globalThis.__sqlite_rx_keys_v3__.delete(addonKey);
     globalThis.__sqlite_sync_status_v3__.set(addonKey, {
       ...previous,
       requestedAt: keepWindow ? previous.requestedAt : Date.now(),
@@ -198,6 +257,7 @@ try {
           const addonKey = String(payload.addon);
           const expected = Number(payload.entryCount || 0);
           const previous = globalThis.__sqlite_sync_status_v3__.get(addonKey) || {};
+          const isLocalAddon = globalThis.__sqlite_local_addons_v3__.has(addonKey);
           let hasPendingChunks = false;
           for (const [ck, st] of globalThis.__sqlite_chunk_store_v2__.entries()) {
             if (st && st.addon === addonKey) {
@@ -205,8 +265,11 @@ try {
               globalThis.__sqlite_chunk_store_v2__.delete(ck);
             }
           }
-          const receivedCount = previous.receivedKeys ? previous.receivedKeys.size : 0;
+          const rxSet = globalThis.__sqlite_rx_keys_v3__.get(addonKey);
+          const receivedCount = rxSet ? rxSet.size : (previous.receivedKeys ? previous.receivedKeys.size : 0);
           if (hasPendingChunks || (expected > 0 && receivedCount < expected)) {
+            // Solo el isolate dueño del addon solicita reintentos para evitar tormentas NxN en BDS.
+            if (!isLocalAddon) return;
             const retryCount = Number(previous.incompleteRetries || 0);
             globalThis.__sqlite_sync_status_v3__.set(addonKey, {
               ...previous,
@@ -234,7 +297,13 @@ try {
             protocol: Number(payload.protocol || 0),
             entryCount: expected,
           });
-          globalThis.__sqlite_flush_pending_v3__(addonKey);
+          globalThis.__sqlite_flush_pending_v3__(addonKey, false);
+          const callbacks = globalThis.__sqlite_hydrated_callbacks_v3__.get(addonKey);
+          if (Array.isArray(callbacks)) {
+            for (const cb of callbacks) {
+              try { cb(); } catch (e) {}
+            }
+          }
         }
         return;
       }
@@ -247,7 +316,7 @@ try {
         if (!state || state.count !== count) {
           state = { addon: String(payload.addon), count: count, chunks: new Array(count), ts: Date.now() };
           globalThis.__sqlite_chunk_store_v2__.set(chunkKey, state);
-          while (globalThis.__sqlite_chunk_store_v2__.size > 128) {
+          while (globalThis.__sqlite_chunk_store_v2__.size > 512) {
             globalThis.__sqlite_chunk_store_v2__.delete(globalThis.__sqlite_chunk_store_v2__.keys().next().value);
           }
         }
@@ -295,16 +364,26 @@ system.runTimeout(() => {
   } catch (e) {}
 }, 120);
 system.runTimeout(() => {
-  // Sin demonio (mundo importado sin bridge) se opera en modo degradado tras ~10s: RAM es la fuente de verdad.
+  // Sin demonio (mundo importado sin bridge) se opera en modo degradado tras ~10s: RAM es la fuente de verdad,
+  // pero marcando escrituras unhydrated=true para que el demonio nunca permita vaciar la BD si llega tarde.
   try {
     const state = globalThis.__sqlite_sync_status_v3__.get("home_spawn_addon");
     if (state && !state.complete) {
       state.degraded = true;
       globalThis.__sqlite_sync_complete_v2__.set("home_spawn_addon", Date.now());
-      globalThis.__sqlite_flush_pending_v3__("home_spawn_addon");
+      globalThis.__sqlite_flush_pending_v3__("home_spawn_addon", true);
     }
   } catch (e) {}
 }, 200);
+system.runTimeout(() => {
+  // Reconciliación tardía por si BDS demoró >10s en habilitar el transporte de comandos.
+  try {
+    const state = globalThis.__sqlite_sync_status_v3__.get("home_spawn_addon");
+    if (state && !state.complete && !state.lastPacketAt) {
+      try { console.warn("[SQLITE_REQUEST_SYNC] " + JSON.stringify({ addon: "home_spawn_addon", protocol: 3, attempt: 3 })); } catch (e) {}
+    }
+  } catch (e) {}
+}, 400);
 // === FIN PERSISTENCIA SQLITE PUENTE V3 ===
 console.warn("Home, Spawn y TPA Addon iniciado.");
 system.runTimeout(() => { try { const entries = [].map((id) => { const value = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", id); return { id, size: typeof value === "string" ? value.length : value === undefined ? 0 : String(value).length }; }).sort((a, b) => b.size - a.size); console.warn(`[DP_AUDIT_HOME_V1] total_chars=${entries.reduce((sum, entry) => sum + entry.size, 0)} largest=${JSON.stringify(entries.slice(0, 12))}`); } catch (e) { console.warn(`[DP_AUDIT_HOME_V1] failed=${String(e?.message || e)}`); } }, 100);
@@ -1184,6 +1263,7 @@ function loadPlayerHistory() {
 }
 
 function savePlayerHistory(entries) {
+  if (!isHomeSpawnHydrated()) return;
   try {
     globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", PLAYER_HISTORY_DB_KEY, JSON.stringify(entries));
   } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
@@ -1287,9 +1367,13 @@ function loadBans() {
 }
 
 function saveBans(bans) {
+  if (!isHomeSpawnHydrated()) return;
   try {
     const raw = JSON.stringify(bans);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "bans_db", raw);
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "bans_db", raw, {
+      immediate: true,
+      intentional: Array.isArray(bans) && bans.length === 0,
+    });
     bansCacheRaw = raw;
     bansCache = bans;
   } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
@@ -1400,6 +1484,23 @@ function isHomeSpawnBridgeReady() {
     Boolean(globalThis.__sqlite_is_ready_v3__("home_spawn_addon"));
 }
 
+function isHomeSpawnHydrated() {
+  if (typeof globalThis.__sqlite_is_hydrated_v3__ === "function") {
+    return Boolean(globalThis.__sqlite_is_hydrated_v3__("home_spawn_addon"));
+  }
+  return isHomeSpawnBridgeReady();
+}
+
+if (typeof globalThis.__sqlite_on_hydrated_v3__ === "function") {
+  globalThis.__sqlite_on_hydrated_v3__("home_spawn_addon", () => {
+    bansCacheRaw = undefined;
+    bansCache = [];
+    try {
+      if (GRAVE_TRANSFER_SYSTEM_ENABLED) loadPersistedActiveGraves();
+    } catch (e) {}
+  });
+}
+
 // Escuchador para expulsar jugadores baneados al entrar
 try {
   const playerSpawnEvent = world.afterEvents.playerSpawn;
@@ -1411,7 +1512,7 @@ try {
       const handleSpawnAfterSync = (attempt = 0) => {
         try {
           if (!player || !player.isValid) return;
-          if (!isHomeSpawnBridgeReady() && attempt < 20) {
+          if (!isHomeSpawnHydrated() && attempt < 40) {
             system.runTimeout(() => handleSpawnAfterSync(attempt + 1), 10);
             return;
           }
@@ -1588,6 +1689,10 @@ async function handleCommand(player, command, args) {
 
   // --- COMANDOS DE HOME ---
   if (command === "sethome") {
+    if (!isHomeSpawnHydrated()) {
+      player.sendMessage("§b§l[§3SQLite§b§l]§r §eSincronizando base de datos tras el reinicio. Intenta de nuevo en unos segundos.");
+      return;
+    }
     const requestedSlot = args?.[1] === undefined ? 1 : Number(args[1]);
     if (!Number.isInteger(requestedSlot) || requestedSlot < 1 || requestedSlot > 5) {
       player.sendMessage("§b§l[§3Base§b§l]§r §cUsa §e/s:sethome 1§c para la principal o §e/s:sethome 2§c hasta §e/s:sethome 5§c para una casa extra.");
@@ -1605,10 +1710,10 @@ async function handleCommand(player, command, args) {
     }
 
     if (requestedSlot === 1) {
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_x", loc.x);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_y", loc.y);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_z", loc.z);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_dimension", dim);
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_x", loc.x, { immediate: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_y", loc.y, { immediate: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_z", loc.z, { immediate: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_dimension", dim, { immediate: true });
       player.sendMessage("§b§l[§3Base§b§l]§r §a¡Ubicación de Home principal guardada correctamente!");
       return;
     }
@@ -1623,15 +1728,19 @@ async function handleCommand(player, command, args) {
       return;
     }
     // Mantiene el menú de mejoras y el almacenamiento compartido sincronizados.
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_x_${extraSlot}`, loc.x);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_y_${extraSlot}`, loc.y);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_z_${extraSlot}`, loc.z);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_dim_${extraSlot}`, dim);
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_x_${extraSlot}`, loc.x, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_y_${extraSlot}`, loc.y, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_z_${extraSlot}`, loc.z, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_dim_${extraSlot}`, dim, { immediate: true });
     player.sendMessage(`§b§l[§3Base§b§l]§r §a¡Ubicación para Casa Extra #${requestedSlot} guardada correctamente!`);
     return;
   }
   
   if (command === "home") {
+    if (!isHomeSpawnHydrated()) {
+      player.sendMessage("§b§l[§3SQLite§b§l]§r §eSincronizando base de datos tras el reinicio. Intenta de nuevo en unos segundos.");
+      return;
+    }
     const requestedSlot = args?.[1] === undefined ? null : Number(args[1]);
     if (requestedSlot !== null) {
       if (!Number.isInteger(requestedSlot) || requestedSlot < 2 || requestedSlot > 5) {
@@ -1682,6 +1791,10 @@ async function handleCommand(player, command, args) {
   }
 
   if (command === "delhome") {
+    if (!isHomeSpawnHydrated()) {
+      player.sendMessage("§b§l[§3SQLite§b§l]§r §eSincronizando base de datos tras el reinicio. Intenta de nuevo en unos segundos.");
+      return;
+    }
     const requestedSlot = args?.[1] === undefined ? 1 : Number(args[1]);
     if (!Number.isInteger(requestedSlot) || requestedSlot < 1 || requestedSlot > 5) {
       player.sendMessage("§b§l[§3Base§b§l]§r §cUsa §e/s:delhome 1§c para la principal o §e/s:delhome 2§c hasta §e/s:delhome 5§c para una casa extra.");
@@ -1694,10 +1807,10 @@ async function handleCommand(player, command, args) {
         player.sendMessage("§b§l[§3Base§b§l]§r §cNo tienes un Home principal configurado. Usa §e/s:sethome§c para guardar uno.");
         return;
       }
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_x", undefined);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_y", undefined);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_z", undefined);
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_dimension", undefined);
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_x", undefined, { immediate: true, intentional: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_y", undefined, { immediate: true, intentional: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_z", undefined, { immediate: true, intentional: true });
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, "home_dimension", undefined, { immediate: true, intentional: true });
       player.sendMessage("§b§l[§3Base§b§l]§r §aTu Home principal fue eliminado correctamente.");
       return;
     }
@@ -1715,10 +1828,10 @@ async function handleCommand(player, command, args) {
       const marker = world.scoreboard.getObjective(`xhome_${extraSlot}_s`);
       if (marker) marker.setScore(player, 0);
     } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "delhome_shared", category: "runtime" }); }
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_x_${extraSlot}`, undefined);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_y_${extraSlot}`, undefined);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_z_${extraSlot}`, undefined);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_dim_${extraSlot}`, undefined);
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_x_${extraSlot}`, undefined, { immediate: true, intentional: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_y_${extraSlot}`, undefined, { immediate: true, intentional: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_z_${extraSlot}`, undefined, { immediate: true, intentional: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", player, `home_dim_${extraSlot}`, undefined, { immediate: true, intentional: true });
     player.sendMessage(`§b§l[§3Base§b§l]§r §aLa Casa Extra #${requestedSlot} fue eliminada correctamente.`);
     return;
   }
@@ -1731,20 +1844,28 @@ async function handleCommand(player, command, args) {
       player.sendMessage("§b§l[§3Spawn§b§l]§r §cSolo los administradores/operadores pueden cambiar el punto de spawn principal.");
       return;
     }
+    if (!isHomeSpawnHydrated()) {
+      player.sendMessage("§b§l[§3SQLite§b§l]§r §eSincronizando base de datos tras el reinicio. Intenta fijar el Spawn en unos segundos.");
+      return;
+    }
     
     const loc = player.location;
     const dim = player.dimension.id;
     
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_x", loc.x);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_y", loc.y);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_z", loc.z);
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_dimension", dim);
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_x", loc.x, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_y", loc.y, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_z", loc.z, { immediate: true });
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", "spawn_dimension", dim, { immediate: true });
     
     player.sendMessage("§b§l[§3Spawn§b§l]§r §a¡Punto de Spawn principal del servidor actualizado!");
     return;
   }
   
   if (command === "spawn") {
+    if (!isHomeSpawnHydrated()) {
+      player.sendMessage("§b§l[§3SQLite§b§l]§r §eSincronizando el punto de Spawn desde SQLite. Intenta de nuevo en unos segundos.");
+      return;
+    }
     let x = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", "spawn_x");
     let y = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", "spawn_y");
     let z = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", "spawn_z");
@@ -4504,12 +4625,18 @@ function serializeActiveGraves() {
 }
 
 function persistActiveGraves() {
+  if (!isHomeSpawnHydrated()) return;
   try {
     if (activeGraves.size === 0) {
-      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, undefined);
+      globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, undefined, {
+        immediate: true,
+        intentional: true,
+      });
       return;
     }
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, serializeActiveGraves());
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, serializeActiveGraves(), {
+      immediate: true,
+    });
   } catch (e) { ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "try-catch", category: "runtime" });
     console.warn("[Tumba] Error persistiendo tumbas activas: " + e);
   }
@@ -4666,6 +4793,7 @@ function createPlayerGrave(playerName, loc, items, onComplete = undefined, owner
 }
 
 system.run(() => {
+  if (!isHomeSpawnHydrated()) return;
   if (GRAVE_TRANSFER_SYSTEM_ENABLED) {
     loadPersistedActiveGraves();
     return;
@@ -4674,7 +4802,9 @@ system.run(() => {
   // los bloques actuales para no borrar cofres que hayan sido reutilizados.
   activeGraves.clear();
   try {
-    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, undefined);
+    globalThis.__sqlite_set_prop_v2__("home_spawn_addon", "world", ACTIVE_GRAVES_PROPERTY_KEY, undefined, {
+      intentional: true,
+    });
   } catch (e) {
     ErrorReporter.report(e, { addonId: "home_spawn_addon", moduleId: "main.js", operation: "clearLegacyGraveRegistry", category: "runtime" });
   }
@@ -4870,7 +5000,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
 function isDeathInColiseum(loc) {
   if (!loc || !loc.dimension) return false;
   try {
-    const raw = globalThis.__sqlite_get_prop_v2__("home_spawn_addon", "world", "protecciones_db");
+    const raw = globalThis.__sqlite_get_prop_v2__("protection_addon", "world", "protecciones_db");
     if (!raw) return false;
     const zones = globalThis.__sqlite_read_json_v3__(raw, []);
     for (const zone of zones) {

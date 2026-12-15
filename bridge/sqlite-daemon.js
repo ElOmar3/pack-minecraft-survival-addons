@@ -29,9 +29,12 @@ function getArg(name, defaultValue) {
 
 const isPipeMode = ARGS.includes('--pipe') || process.env.BDS_PIPE_MODE === '1';
 const autoRestart = ARGS.includes('--auto-restart') || process.env.BDS_AUTO_RESTART === '1';
-const customBdsPath = getArg('--bds-path', process.env.BDS_PATH || process.cwd());
-const customDbPath = getArg('--db-path', process.env.SQLITE_DB_PATH || path.join(customBdsPath, 'data', 'pacifico_server.db'));
-const backupDir = path.join(path.dirname(customDbPath), '..', 'backups', 'sqlite');
+const BRIDGE_PARENT_DIR = path.resolve(__dirname, '..');
+const customBdsPath = path.resolve(getArg('--bds-path', process.env.BDS_PATH || BRIDGE_PARENT_DIR));
+const customDbPath = path.resolve(
+  getArg('--db-path', process.env.SQLITE_DB_PATH || path.join(customBdsPath, 'data', 'pacifico_server.db'))
+);
+const backupDir = path.resolve(path.dirname(customDbPath), '..', 'backups', 'sqlite');
 
 console.log("=================================================================");
 console.log("   PACÍFICO BDS - SERVICIO PUENTE SQLITE HOST V3               ");
@@ -45,19 +48,29 @@ const KNOWN_ADDONS = new Set([
   'clans_addon', 'core_commands_addon', 'crates_addon', 'currency_addon',
   'fcx_limited_admin', 'home_spawn_addon', 'horde_event_addon', 'jobs_addon',
   'lag_cleaner_addon', 'mining_fever_addon', 'newbie_addon', 'protection_addon',
-  'quests_addon', 'ranks_addon', 'rewards_addon', 'server_boosters_addon',
-  'shop_addon', 'trade_addon', 'warps_addon'
+  'pyro_combat_addon', 'quests_addon', 'ranks_addon', 'rewards_addon',
+  'server_boosters_addon', 'shop_addon', 'trade_addon', 'warps_addon'
 ]);
 
 // El slice debe dejar margen para el escapado JSON y la cabecera del comando:
 // un slice de 800 caracteres puede superar los 2000 del buffer scriptevent.
 const CHUNK_SIZE = 600;
 const DIRECT_SEND_LIMIT = 600;
-const COMMANDS_PER_BATCH = 12;
-const BATCH_INTERVAL_MS = 10;
-const COMPLETE_SETTLE_MS = 25;
+const COMMANDS_PER_BATCH = 8;
+const BATCH_INTERVAL_MS = 15;
+const COMPLETE_SETTLE_MS = 40;
 const MAX_SAVE_CHUNK_COUNT = 4096;
 const SAVE_CHUNK_TTL_MS = 30000;
+
+const CRITICAL_LOG_KEYS = new Set([
+  'protecciones_db', 'bans_db', 'players_history_db', 'boundary_markers_db',
+  'clans_db', 'warps_db', 'active_graves_registry'
+]);
+
+function isCriticalLogKey(key) {
+  const k = String(key || '');
+  return CRITICAL_LOG_KEYS.has(k) || k.startsWith('spawn_') || k.startsWith('home_');
+}
 
 // La instancia se recrea en cada arranque de BDS: con --auto-restart reutilizar
 // una BD cerrada (closed=true) descartaba todas las escrituras en silencio.
@@ -65,6 +78,35 @@ let db = null;
 function openDatabase() {
   if (db) { try { db.close(); } catch (e) {} }
   db = new AddonDatabase({ dbPath: customDbPath });
+  const summary = db.getStartupSummary();
+  console.log(
+    `[SQLite Bridge] 📂 Ruta SQLite fija: ${db.dbPath} | ` +
+    `Registros=${summary.totalRows} | Protecciones=${summary.protections} | ` +
+    `SpawnKeys=${summary.spawnKeys} | Homes=${summary.homes}`
+  );
+}
+
+function applySaveRecord(save) {
+  if (!save || !KNOWN_ADDONS.has(save.addon) || save.key === undefined) return;
+  const result = db.queueWrite(
+    save.addon,
+    save.owner,
+    save.key,
+    save.value,
+    save.deleted === true,
+    {
+      unhydrated: save.unhydrated === true,
+      intentional: save.intentional === true,
+      immediate: save.immediate === true,
+    }
+  );
+  if (result && result.accepted) {
+    stats.savesProcessed++;
+    if (isCriticalLogKey(save.key)) {
+      const action = save.deleted === true ? 'DELETE' : 'SAVE';
+      console.log(`[SQLite Bridge] 💾 ${action} crítico: ${save.addon}/${save.owner || 'world'}/${save.key}`);
+    }
+  }
 }
 
 // Estadísticas en vivo
@@ -114,8 +156,7 @@ function handleSaveChunk(chunkPayload) {
   try {
     const save = JSON.parse(state.chunks.join(''));
     if (save && save.addon === addon && save.key !== undefined) {
-      db.queueWrite(save.addon, save.owner, save.key, save.value, save.deleted === true);
-      stats.savesProcessed++;
+      applySaveRecord(save);
     }
   } catch (err) {
     console.warn(`[SQLite Bridge] Error reensamblando chunked save '${chunkId}':`, err.message);
@@ -143,44 +184,53 @@ function handleSyncRequest(addon, sendCommand, opts = {}) {
   };
 
   const rows = db.getAddonData(addon);
-  const total = rows.length;
-  console.log(`[SQLite Bridge] 🔄 Sincronizando '${addon}': ${total} registros encontrados.`);
+  const commands = [];
 
-  if (total === 0) {
-    finish(0);
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      let parsedValue = row.value;
+
+      try {
+        parsedValue = JSON.parse(row.value);
+      } catch (e) {
+        parsedValue = row.value;
+      }
+
+      if (parsedValue === undefined) continue;
+      const serializedValue = JSON.stringify(parsedValue);
+      if (typeof serializedValue !== 'string') continue;
+
+      if (serializedValue.length <= DIRECT_SEND_LIMIT) {
+        const payload = { addon, owner: row.owner, key: row.key, value: parsedValue, deleted: false };
+        commands.push(`scriptevent sqlite:sync ${JSON.stringify(payload)}`);
+      } else {
+        const chunkId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const totalChunks = Math.ceil(serializedValue.length / CHUNK_SIZE);
+
+        for (let c = 0; c < totalChunks; c++) {
+          const slice = serializedValue.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
+          const chunkPayload = {
+            chunkId, addon, owner: row.owner, key: row.key,
+            chunkIndex: c, chunkCount: totalChunks, valueChunk: slice
+          };
+          commands.push(`scriptevent sqlite:load_chunk ${JSON.stringify(chunkPayload)}`);
+          stats.chunksSent++;
+        }
+      }
+    }
+  } catch (err) {
+    syncingAddons.delete(addon);
+    console.error(`[SQLite Bridge] Error preparando sync de '${addon}':`, err.message);
     return;
   }
 
-  const commands = [];
-  for (let i = 0; i < total; i++) {
-    const row = rows[i];
-    let parsedValue = row.value;
+  const total = rows.length;
+  console.log(`[SQLite Bridge] 🔄 Sincronizando '${addon}': ${total} registros encontrados.`);
 
-    try {
-      parsedValue = JSON.parse(row.value);
-    } catch (e) {
-      parsedValue = row.value;
-    }
-
-    const serializedValue = JSON.stringify(parsedValue);
-
-    if (serializedValue.length <= DIRECT_SEND_LIMIT) {
-      const payload = { addon, owner: row.owner, key: row.key, value: parsedValue, deleted: false };
-      commands.push(`scriptevent sqlite:sync ${JSON.stringify(payload)}`);
-    } else {
-      const chunkId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const totalChunks = Math.ceil(serializedValue.length / CHUNK_SIZE);
-
-      for (let c = 0; c < totalChunks; c++) {
-        const slice = serializedValue.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE);
-        const chunkPayload = {
-          chunkId, addon, owner: row.owner, key: row.key,
-          chunkIndex: c, chunkCount: totalChunks, valueChunk: slice
-        };
-        commands.push(`scriptevent sqlite:load_chunk ${JSON.stringify(chunkPayload)}`);
-        stats.chunksSent++;
-      }
-    }
+  if (total === 0 || commands.length === 0) {
+    finish(0);
+    return;
   }
 
   let cmdIndex = 0;
@@ -207,7 +257,8 @@ function handleSyncRequest(addon, sendCommand, opts = {}) {
 // emisión legítima del script y se descarta para impedir inyección de escrituras.
 function isAuthorizedPrefix(prefix) {
   if (prefix === '') return true;
-  return /^(\s*\[[^\]]*\])+\s*$/.test(prefix);
+  if (/</.test(prefix)) return false;
+  return /^(?:NO LOG FILE!\s*-\s*)?(?:\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.:]\d+)?\s*(?:INFO|WARN|WARNING|ERROR|DEBUG|VERBOSE)?\s*)?(?:\s*\[[^\]]*\])+(?:\s*(?:warn|warning|info|log|error)?\s*[:\-])?\s*$/i.test(prefix);
 }
 
 function extractPayload(line, marker) {
@@ -295,10 +346,7 @@ function processLine(line, sendCommand, syncOpts = {}) {
 
   const save = extractPayload(line, '[SQLITE_SAVE_V1]');
   if (save) {
-    if (KNOWN_ADDONS.has(save.addon) && save.key !== undefined) {
-      db.queueWrite(save.addon, save.owner, save.key, save.value, save.deleted === true);
-      stats.savesProcessed++;
-    }
+    applySaveRecord(save);
     return;
   }
 
@@ -382,7 +430,7 @@ function runBdsSupervisor() {
           if (!isShuttingDown && bdsProcess.exitCode === null) {
             handleSyncRequest(addon, sendCommand, syncOpts);
           }
-        }, idx * 20);
+        }, idx * 50);
       });
     }
   };
@@ -492,12 +540,17 @@ function runPipeMode() {
   const backupInterval = setInterval(() => { db.createBackup(backupDir); }, 3600 * 1000);
   const checkpointInterval = setInterval(() => { db.checkpoint(); }, 300 * 1000);
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     clearInterval(backupInterval);
     clearInterval(checkpointInterval);
     try { db.close(); } catch (e) {}
     process.exit(0);
   };
+  rl.on('close', close);
+  process.stdin.on('end', close);
   process.on('SIGINT', close);
   process.on('SIGTERM', close);
 }
