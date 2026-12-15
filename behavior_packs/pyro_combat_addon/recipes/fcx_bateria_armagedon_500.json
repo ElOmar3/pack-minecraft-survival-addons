@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_bateria_armagedon_500_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "NDN",
+      "ETE",
+      "OBO"
+    ],
+    "key": {
+      "N": {
+        "item": "minecraft:nether_star"
+      },
+      "D": {
+        "item": "minecraft:diamond_block"
+      },
+      "E": {
+        "item": "minecraft:ender_eye"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "O": {
+        "item": "minecraft:crying_obsidian"
+      },
+      "B": {
+        "item": "minecraft:gold_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:nether_star"
+      }
+    ],
+    "result": {
+      "item": "fcx:bateria_armagedon_500",
+      "count": 1
+    }
+  }
+}

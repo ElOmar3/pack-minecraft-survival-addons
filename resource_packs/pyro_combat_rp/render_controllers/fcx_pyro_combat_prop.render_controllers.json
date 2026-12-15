@@ -39,7 +39,16 @@
             "Geometry.lluvia_meteoros",
             "Geometry.mina_catapulta",
             "Geometry.bomba_domino",
-            "Geometry.bomba_crono"
+            "Geometry.bomba_crono",
+            "Geometry.dron_kamikaze",
+            "Geometry.bomba_portal",
+            "Geometry.torreta_pirotecnica",
+            "Geometry.pinata_explosiva",
+            "Geometry.cadena_tesla",
+            "Geometry.disco_sierra",
+            "Geometry.ventisca_glacial",
+            "Geometry.fiesta_confeti",
+            "Geometry.bateria_armagedon"
           ]
         }
       },

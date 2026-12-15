@@ -286,6 +286,72 @@
           "load_on_low_memory": true
         }
       ]
+    },
+    "fcx.pc.drone_buzz": {
+      "category": "neutral",
+      "max_distance": 84,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/drone_buzz",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.portal_warp": {
+      "category": "neutral",
+      "max_distance": 88,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/portal_warp",
+          "volume": 0.98,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.turret_fire": {
+      "category": "neutral",
+      "max_distance": 76,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/turret_fire",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.pinata_burst": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/pinata_burst",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.sawblade_whir": {
+      "category": "neutral",
+      "max_distance": 80,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/sawblade_whir",
+          "volume": 0.95,
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "fcx.pc.party_horn_boom": {
+      "category": "neutral",
+      "max_distance": 84,
+      "sounds": [
+        {
+          "name": "sounds/fcx/pc/party_horn_boom",
+          "volume": 0.96,
+          "load_on_low_memory": true
+        }
+      ]
     }
   }
 }

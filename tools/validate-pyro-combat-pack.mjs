@@ -30,6 +30,9 @@ const ITEM_KEYS = [
   "rueda_catalina", "dragon_fuego", "prisma_laser", "cohete_helice",
   "bomba_toxica", "lluvia_meteoros", "mina_catapulta", "bomba_domino",
   "bomba_crono",
+  "dron_kamikaze", "bomba_portal", "torreta_pirotecnica", "pinata_explosiva",
+  "cadena_tesla", "disco_sierra", "ventisca_glacial", "fiesta_confeti",
+  "bateria_armagedon_500",
 ];
 
 const PHASE3_MATRIX = [
@@ -70,6 +73,25 @@ const PHASE4A_NEW_PARTICLES = [
 const PHASE4A_NEW_SFX = [
   "fcx.pc.wheel_whirl", "fcx.pc.dragon_roar", "fcx.pc.laser_hum",
   "fcx.pc.toxic_hiss", "fcx.pc.catapult_boing", "fcx.pc.chrono_tick",
+];
+
+const PHASE4B_MATRIX = [
+  { key: "dron_kamikaze", variant: 35, anim: "drone_rotors", particle: "fcx:pc_helix_spark", sfx: "fcx.pc.drone_buzz" },
+  { key: "bomba_portal", variant: 36, anim: "portal_pulse", particle: "fcx:pc_portal_rift", sfx: "fcx.pc.portal_warp" },
+  { key: "torreta_pirotecnica", variant: 37, anim: "turret_aim", particle: "fcx:pc_shrapnel_spark", sfx: "fcx.pc.turret_fire" },
+  { key: "pinata_explosiva", variant: 38, anim: "pinata_swing", particle: "fcx:pc_confetti_burst", sfx: "fcx.pc.pinata_burst" },
+  { key: "cadena_tesla", variant: 39, anim: "tesla_buzz", particle: "fcx:pc_tesla_arc", sfx: "fcx.pc.tesla_zap" },
+  { key: "disco_sierra", variant: 40, anim: "sawblade_spin", particle: "fcx:pc_saw_sparks", sfx: "fcx.pc.sawblade_whir" },
+  { key: "ventisca_glacial", variant: 41, anim: "blizzard_spin", particle: "fcx:pc_blizzard_gust", sfx: "fcx.pc.cryo_shatter" },
+  { key: "fiesta_confeti", variant: 42, anim: "fuse_pulse", particle: "fcx:pc_confetti_burst", sfx: "fcx.pc.party_horn_boom" },
+  { key: "bateria_armagedon_500", variant: 43, anim: "armageddon_charge", particle: "fcx:pc_orbital_beam", sfx: "fcx.pc.orbital_charge" },
+];
+const PHASE4B_NEW_PARTICLES = [
+  "fcx:pc_confetti_burst", "fcx:pc_blizzard_gust", "fcx:pc_portal_rift", "fcx:pc_saw_sparks",
+];
+const PHASE4B_NEW_SFX = [
+  "fcx.pc.drone_buzz", "fcx.pc.portal_warp", "fcx.pc.turret_fire",
+  "fcx.pc.pinata_burst", "fcx.pc.sawblade_whir", "fcx.pc.party_horn_boom",
 ];
 
 const errors = [];
@@ -153,7 +175,7 @@ for (const gf of walk(path.join(RP, "models", "entity")).filter((f) => f.endsWit
     }
   }
 }
-if (entityGeoIds.size !== 35) errors.push(`Se esperaban 35 geometrías en RP, encontradas: ${entityGeoIds.size}`);
+if (entityGeoIds.size !== 44) errors.push(`Se esperaban 44 geometrías en RP, encontradas: ${entityGeoIds.size}`);
 
 const bpProp = readJson(path.join(BP, "entities", "fcx_pyro_combat_prop.json"));
 const rpEntity = readJson(path.join(RP, "entity", "fcx_pyro_combat_prop.entity.json"));
@@ -161,9 +183,9 @@ const rpRc = readJson(path.join(RP, "render_controllers", "fcx_pyro_combat_prop.
 const rpAnims = readJson(path.join(RP, "animations", "fcx_pyro_combat.animation.json"));
 const rcGeos = rpRc?.render_controllers?.["controller.render.fcx_pyro_combat_prop"]?.arrays?.geometries?.["Array.geos"] || [];
 const clientGeos = Object.values(rpEntity?.["minecraft:client_entity"]?.description?.geometry || {});
-if (rcGeos.length !== 35) errors.push(`Render controller Array.geos debe tener 35 entradas, tiene: ${rcGeos.length}`);
-if (clientGeos.length !== 35) errors.push(`Client entity debe tener 35 geometrías, tiene: ${clientGeos.length}`);
-for (let v = 0; v < 35; v++) {
+if (rcGeos.length !== 44) errors.push(`Render controller Array.geos debe tener 44 entradas, tiene: ${rcGeos.length}`);
+if (clientGeos.length !== 44) errors.push(`Client entity debe tener 44 geometrías, tiene: ${clientGeos.length}`);
+for (let v = 0; v < 44; v++) {
   if (!bpProp?.["minecraft:entity"]?.component_groups?.[`fcx:var_${v}`]) {
     errors.push(`BP entity: falta component_group fcx:var_${v}`);
   }
@@ -174,23 +196,44 @@ for (let v = 0; v < 35; v++) {
 
 // 4. Partículas y sonidos
 const particles = walk(path.join(RP, "particles")).filter((f) => f.endsWith(".particle.json"));
-if (particles.length !== 16) errors.push(`Se esperaban 16 partículas, encontradas: ${particles.length}`);
+if (particles.length !== 20) errors.push(`Se esperaban 20 partículas, encontradas: ${particles.length}`);
 
 const sndDef = readJson(path.join(RP, "sounds", "sound_definitions.json"));
 const sndKeys = Object.keys(sndDef?.sound_definitions || {});
-if (sndKeys.length !== 26) errors.push(`Se esperaban 26 sound_definitions, encontradas: ${sndKeys.length}`);
+if (sndKeys.length !== 32) errors.push(`Se esperaban 32 sound_definitions, encontradas: ${sndKeys.length}`);
+const uniqueOggFiles = new Set();
 for (const sk of sndKeys) {
   for (const s of sndDef.sound_definitions[sk]?.sounds || []) {
     const ogg = path.join(RP, `${s.name}.ogg`);
     if (!fs.existsSync(ogg)) errors.push(`Falta archivo de sonido: ${s.name}.ogg`);
+    else uniqueOggFiles.add(ogg);
+  }
+}
+for (const oggPath of uniqueOggFiles) {
+  const probe = spawnSync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels",
+    "-of", "json", oggPath,
+  ], { stdio: "pipe", encoding: "utf8" });
+  if (probe.status !== 0) {
+    errors.push(`ffprobe falló en ${path.basename(oggPath)}`);
+  } else {
+    try {
+      const pJson = JSON.parse(probe.stdout || "{}");
+      const st = pJson.streams?.[0];
+      if (!st || st.codec_name !== "vorbis" || Number(st.sample_rate) !== 22050 || Number(st.channels) !== 1) {
+        errors.push(`Audio inválido en ${path.basename(oggPath)}: ${JSON.stringify(st)}`);
+      }
+    } catch (e) {
+      errors.push(`ffprobe JSON inválido en ${path.basename(oggPath)}`);
+    }
   }
 }
 
 // 5. Items, recetas y traducciones duales sin BOM
 const bpItems = walk(path.join(BP, "items")).filter((f) => f.endsWith(".json"));
 const bpRecipes = walk(path.join(BP, "recipes")).filter((f) => f.endsWith(".json"));
-if (bpItems.length !== 41) errors.push(`Se esperaban 41 ítems BP, encontrados: ${bpItems.length}`);
-if (bpRecipes.length !== 41) errors.push(`Se esperaban 41 recetas BP, encontradas: ${bpRecipes.length}`);
+if (bpItems.length !== 50) errors.push(`Se esperaban 50 ítems BP, encontrados: ${bpItems.length}`);
+if (bpRecipes.length !== 50) errors.push(`Se esperaban 50 recetas BP, encontradas: ${bpRecipes.length}`);
 
 for (const key of ITEM_KEYS) {
   const itemFile = path.join(BP, "items", `fcx_${key}.json`);
@@ -330,6 +373,69 @@ for (const spec of PHASE4A_MATRIX) {
   if (itemOk) phase4aOkCount++;
 }
 
+// 6C. Auditoría programática Fase 4B + Cobertura total 50/50
+if (!mainJs.includes("function areSameClan(")) {
+  errors.push("main.js: falta helper obligatorio areSameClan()");
+}
+for (const pId of PHASE4B_NEW_PARTICLES) {
+  if (!mainJs.includes(`"${pId}"`)) errors.push(`main.js: no referencia nueva partícula Fase 4B ${pId}`);
+}
+for (const sId of PHASE4B_NEW_SFX) {
+  if (!mainJs.includes(`"${sId}"`)) errors.push(`main.js: no referencia nuevo sonido Fase 4B ${sId}`);
+  if (!sndKeys.includes(sId)) errors.push(`sound_definitions.json: falta sonido Fase 4B ${sId}`);
+}
+
+let phase4bOkCount = 0;
+for (const spec of PHASE4B_MATRIX) {
+  const fullId = `fcx:${spec.key}`;
+  let itemOk = true;
+  if (!mainJs.includes(`"${fullId}"`)) {
+    errors.push(`main.js: falta implementación de ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.particle)) {
+    errors.push(`main.js: falta partícula ${spec.particle} para ${fullId}`);
+    itemOk = false;
+  }
+  if (!mainJs.includes(spec.sfx)) {
+    errors.push(`main.js: falta SFX ${spec.sfx} para ${fullId}`);
+    itemOk = false;
+  }
+  const animDef = rpAnims?.animations?.[`animation.fcx_pyro_combat.${spec.anim}`];
+  const clientAnim = rpEntity?.["minecraft:client_entity"]?.description?.animations?.[spec.anim];
+  if (!animDef || !clientAnim) {
+    errors.push(`Animación ${spec.anim} faltante en RP para ${fullId}`);
+    itemOk = false;
+  }
+  if (!shopJs.includes(`"${fullId}"`)) {
+    errors.push(`shop_addon/scripts/main.js: falta ${fullId}`);
+    itemOk = false;
+  }
+  if (!lagJs.includes(`"${fullId}"`)) {
+    errors.push(`lag_cleaner_addon/scripts/main.js: falta ${fullId} en VALUABLE_ITEM_IDS`);
+    itemOk = false;
+  }
+  if (itemOk) phase4bOkCount++;
+}
+
+let totalItemsOkCount = 0;
+for (const key of ITEM_KEYS) {
+  const fullId = `fcx:${key}`;
+  const hasItem = fs.existsSync(path.join(BP, "items", `fcx_${key}.json`));
+  const hasRec = fs.existsSync(path.join(BP, "recipes", `fcx_${key}.json`));
+  const hasPng = fs.existsSync(path.join(RP, "textures", "items", `fcx_${key}.png`));
+  const hasTex = Boolean(itemTex?.texture_data?.[`fcx_${key}`]);
+  const inMain = mainJs.includes(`"${fullId}"`);
+  const inShop = shopJs.includes(`"${fullId}"`);
+  const inLag = lagJs.includes(`"${fullId}"`);
+  if (!inMain) errors.push(`main.js: falta referencia total para ${fullId}`);
+  if (!inShop) errors.push(`shop_addon/scripts/main.js: falta referencia total para ${fullId}`);
+  if (!inLag) errors.push(`lag_cleaner_addon/scripts/main.js: falta referencia total para ${fullId}`);
+  if (hasItem && hasRec && hasPng && hasTex && inMain && inShop && inLag) {
+    totalItemsOkCount++;
+  }
+}
+
 // 7. Manifest sync + peso total RP
 const rpFiles = walk(RP);
 const rpBytes = rpFiles.reduce((acc, f) => acc + fs.statSync(f).size, 0);
@@ -392,6 +498,12 @@ if (phase3OkCount === PHASE3_MATRIX.length && errors.length === 0) {
 }
 if (phase4aOkCount === PHASE4A_MATRIX.length && errors.length === 0) {
   console.log(`[validate-pyro-combat-pack] PHASE4A_MATRIX_OK (${phase4aOkCount}/${PHASE4A_MATRIX.length})`);
+}
+if (phase4bOkCount === PHASE4B_MATRIX.length && errors.length === 0) {
+  console.log(`[validate-pyro-combat-pack] PHASE4B_MATRIX_OK (${phase4bOkCount}/${PHASE4B_MATRIX.length})`);
+}
+if (totalItemsOkCount === 50 && errors.length === 0) {
+  console.log(`[validate-pyro-combat-pack] TOTAL_ITEMS_OK (${totalItemsOkCount}/50)`);
 }
 console.log(`[validate-pyro-combat-pack] Errors=${errors.length} | Warnings=${warnings.length}`);
 for (const w of warnings) console.warn("  WARN:", w);

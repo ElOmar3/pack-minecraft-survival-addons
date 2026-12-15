@@ -159,7 +159,7 @@ Todos los módulos utilizan comandos nativos con espacio de nombres `/s:` (`cust
 |---|---|---|
 | `protection_addon` | `/s:pos1`, `/s:pos2`, `/s:proteger`, `/s:desproteger`, `/s:zonas`, `/s:zona`, `/s:duelo`, `/s:coliseopvp`, `/s:adminproteger`, `/s:admincomunidad`, `/s:admincoliseo` | Reclamos por volumen (`$2,000 + $4/bloque`), bordes en partículas (`villager_happy`), banderas (`pvp`, `explosions`, `visitor_doors`), **SafeZones admin** que bloquean fuego/mecheros/fireballs/propagación, zonas comunitarias y coliseos de duelo 1v1 (`clans:sync_coliseums`). |
 | `newbie_addon` | `/s:pvp`, `/s:rtp` | Experiencia de primer ingreso con persistencia *fail-closed*: **30 min de inmunidad PvP**, guía interactiva única en primer ingreso (5 pasos) y teletransporte aleatorio seguro (`/s:rtp`). |
-| `pyro_combat_addon` + `pyro_combat_rp` | `/s:caos` *(Admin)* | **Pirotecnia Clandestina (`v1.3.0`)**: **41 explosivos totales y armas pirotécnicas destructivas** con física real (12 base + 10 tácticos/asedio Fase 2 + 10 Arsenal Prohibido exóticos Fase 3 + 9 Furia Cinética animada Fase 4A: Rueda Catalina, Dragón de Fuego Chino, Prisma Láser Mortal, Cohete Doble Hélice, Bomba de Esporas Tóxicas, Lluvia de Meteoritos, Mina Catapulta Aérea, Bomba Dominó Rebotante y Bomba Crono Temporal), **35 modelos 3D (`v0..v34`, 20 animaciones)**, **16 partículas emisivas**, **26 SFX OGG**, tienda (`shop_addon`), protección en `lag_cleaner_addon` y neutralización automática vía `safeDestructiveExplosion` / `canApplyExoticEffect` en Spawn, claims protegidos, mascotas e inmunidad de novatos. |
+| `pyro_combat_addon` + `pyro_combat_rp` | `/s:caos` *(Admin)* | **Pirotecnia Clandestina (`v1.4.0`)**: **50 explosivos destructivos (Hito 50)** con física real (12 base + 10 tácticos/asedio Fase 2 + 10 Arsenal Prohibido exóticos Fase 3 + 9 Furia Cinética Fase 4A + 9 Autónomos, Caos Festivo y Armagedón 500 Fase 4B: Dron Kamikaze, Bomba Portal de Caos, Torreta Pirotécnica con protección de clan, Piñata Explosiva 7 Picos, Granada Cadena Tesla, Disco Sierra Llameante, Núcleo Ventisca Glacial, Cañón Fiesta Confeti y Batería Armagedón 500), **44 modelos 3D (`v0..v43`, 27 animaciones)**, **20 partículas emisivas**, **32 SFX OGG**, tienda (`shop_addon`), protección en `lag_cleaner_addon` y neutralización automática vía `safeDestructiveExplosion` / `canApplyExoticEffect` / `areSameClan` en Spawn, claims protegidos, clanes, mascotas e inmunidad de novatos. |
 
 </details>
 
@@ -287,7 +287,7 @@ cd /ruta/a/tu/servidor-bds
 ```text
 .
 ├── behavior_packs/       # 28 Behavior Packs modulares (ES Modules, @minecraft/server 2.11.0)
-├── resource_packs/       # 2 Resource Packs oficiales (christmas_event_rp v1.11.0 + pyro_combat_rp v1.1.0)
+├── resource_packs/       # 2 Resource Packs oficiales (christmas_event_rp v1.11.0 + pyro_combat_rp v1.4.0)
 ├── bridge/               # Demonio supervisor SQLite V3 (sqlite-daemon.js, database.js, test-bridge.js)
 ├── world_config/         # Orden oficial de carga (world_behavior_packs.json / world_resource_packs.json)
 ├── mcpacks/              # Paquetes .mcpack listos para distribución generados sin secretos

@@ -350,6 +350,9 @@ const VALUABLE_ITEM_IDS = new Set([
   "fcx:rueda_catalina", "fcx:dragon_fuego", "fcx:prisma_laser", "fcx:cohete_helice",
   "fcx:bomba_toxica", "fcx:lluvia_meteoros", "fcx:mina_catapulta", "fcx:bomba_domino",
   "fcx:bomba_crono",
+  "fcx:dron_kamikaze", "fcx:bomba_portal", "fcx:torreta_pirotecnica", "fcx:pinata_explosiva",
+  "fcx:cadena_tesla", "fcx:disco_sierra", "fcx:ventisca_glacial", "fcx:fiesta_confeti",
+  "fcx:bateria_armagedon_500",
   ...(CHRISTMAS_EVENT_ENABLED ? [
     "fcx:santa_hat", "fcx:christmas_gift_item", "fcx:candy_cane", "fcx:christmas_cookie",
     "fcx:christmas_tree", "fcx:christmas_lights", "fcx:christmas_wreath", "fcx:christmas_stocking", "fcx:gift_decor_block",

@@ -206,6 +206,51 @@
       "textures": [
         "textures/items/fcx_bomba_crono"
       ]
+    },
+    "fcx_dron_kamikaze": {
+      "textures": [
+        "textures/items/fcx_dron_kamikaze"
+      ]
+    },
+    "fcx_bomba_portal": {
+      "textures": [
+        "textures/items/fcx_bomba_portal"
+      ]
+    },
+    "fcx_torreta_pirotecnica": {
+      "textures": [
+        "textures/items/fcx_torreta_pirotecnica"
+      ]
+    },
+    "fcx_pinata_explosiva": {
+      "textures": [
+        "textures/items/fcx_pinata_explosiva"
+      ]
+    },
+    "fcx_cadena_tesla": {
+      "textures": [
+        "textures/items/fcx_cadena_tesla"
+      ]
+    },
+    "fcx_disco_sierra": {
+      "textures": [
+        "textures/items/fcx_disco_sierra"
+      ]
+    },
+    "fcx_ventisca_glacial": {
+      "textures": [
+        "textures/items/fcx_ventisca_glacial"
+      ]
+    },
+    "fcx_fiesta_confeti": {
+      "textures": [
+        "textures/items/fcx_fiesta_confeti"
+      ]
+    },
+    "fcx_bateria_armagedon_500": {
+      "textures": [
+        "textures/items/fcx_bateria_armagedon_500"
+      ]
     }
   }
 }

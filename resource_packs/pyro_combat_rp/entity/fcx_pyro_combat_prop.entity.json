@@ -44,7 +44,16 @@
         "lluvia_meteoros": "geometry.fcx_pc_lluvia_meteoros",
         "mina_catapulta": "geometry.fcx_pc_mina_catapulta",
         "bomba_domino": "geometry.fcx_pc_bomba_domino",
-        "bomba_crono": "geometry.fcx_pc_bomba_crono"
+        "bomba_crono": "geometry.fcx_pc_bomba_crono",
+        "dron_kamikaze": "geometry.fcx_pc_dron_kamikaze",
+        "bomba_portal": "geometry.fcx_pc_bomba_portal",
+        "torreta_pirotecnica": "geometry.fcx_pc_torreta_pirotecnica",
+        "pinata_explosiva": "geometry.fcx_pc_pinata_explosiva",
+        "cadena_tesla": "geometry.fcx_pc_cadena_tesla",
+        "disco_sierra": "geometry.fcx_pc_disco_sierra",
+        "ventisca_glacial": "geometry.fcx_pc_ventisca_glacial",
+        "fiesta_confeti": "geometry.fcx_pc_fiesta_confeti",
+        "bateria_armagedon": "geometry.fcx_pc_bateria_armagedon_500"
       },
       "animations": {
         "fuse_pulse": "animation.fcx_pyro_combat.fuse_pulse",
@@ -66,12 +75,19 @@
         "prism_rotate": "animation.fcx_pyro_combat.prism_rotate",
         "helix_spin": "animation.fcx_pyro_combat.helix_spin",
         "catapult_boing": "animation.fcx_pyro_combat.catapult_boing",
-        "chrono_float": "animation.fcx_pyro_combat.chrono_float"
+        "chrono_float": "animation.fcx_pyro_combat.chrono_float",
+        "drone_rotors": "animation.fcx_pyro_combat.drone_rotors",
+        "portal_pulse": "animation.fcx_pyro_combat.portal_pulse",
+        "turret_aim": "animation.fcx_pyro_combat.turret_aim",
+        "pinata_swing": "animation.fcx_pyro_combat.pinata_swing",
+        "sawblade_spin": "animation.fcx_pyro_combat.sawblade_spin",
+        "blizzard_spin": "animation.fcx_pyro_combat.blizzard_spin",
+        "armageddon_charge": "animation.fcx_pyro_combat.armageddon_charge"
       },
       "scripts": {
         "animate": [
           {
-            "fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22 || query.variant == 30 || query.variant == 31 || query.variant == 33)"
+            "fuse_pulse": "query.mark_variant == 1 && (query.variant == 0 || query.variant == 1 || query.variant == 3 || query.variant == 5 || query.variant == 6 || query.variant == 8 || query.variant == 9 || query.variant == 10 || query.variant == 15 || query.variant == 18 || query.variant == 19 || query.variant == 22 || query.variant == 30 || query.variant == 31 || query.variant == 33 || query.variant == 42 || query.variant == 43)"
           },
           {
             "mine_blink": "query.variant == 2"
@@ -98,7 +114,7 @@
             "singularity_spin": "query.variant == 16"
           },
           {
-            "tesla_buzz": "query.variant == 17"
+            "tesla_buzz": "query.variant == 17 || query.variant == 39"
           },
           {
             "orbital_beacon_pulse": "query.variant == 20"
@@ -129,6 +145,27 @@
           },
           {
             "chrono_float": "query.variant == 34"
+          },
+          {
+            "drone_rotors": "query.variant == 35"
+          },
+          {
+            "portal_pulse": "query.variant == 36"
+          },
+          {
+            "turret_aim": "query.variant == 37"
+          },
+          {
+            "pinata_swing": "query.variant == 38"
+          },
+          {
+            "sawblade_spin": "query.variant == 40"
+          },
+          {
+            "blizzard_spin": "query.variant == 41"
+          },
+          {
+            "armageddon_charge": "query.variant == 43"
           }
         ]
       },

@@ -1,0 +1,45 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "fcx:fcx_pinata_explosiva_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "PMP",
+      "GTG",
+      "SBS"
+    ],
+    "key": {
+      "P": {
+        "item": "minecraft:paper"
+      },
+      "M": {
+        "item": "minecraft:magenta_dye"
+      },
+      "G": {
+        "item": "minecraft:gunpowder"
+      },
+      "T": {
+        "item": "minecraft:tnt"
+      },
+      "S": {
+        "item": "minecraft:sugar"
+      },
+      "B": {
+        "item": "minecraft:string"
+      }
+    },
+    "unlock": [
+      {
+        "item": "minecraft:sugar"
+      }
+    ],
+    "result": {
+      "item": "fcx:pinata_explosiva",
+      "count": 2
+    }
+  }
+}

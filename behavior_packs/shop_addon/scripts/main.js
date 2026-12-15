@@ -1440,7 +1440,16 @@ CATEGORIES.push({
     { name: "Prisma Láser Mortal 3D", id: "fcx:prisma_laser", buyPrice: 2100, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica prisma laser rayos 3d" },
     { name: "Dragón de Fuego Chino 3D", id: "fcx:dragon_fuego", buyPrice: 2400, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica dragon fuego chino 3d" },
     { name: "Orbe Lluvia de Meteoritos 3D", id: "fcx:lluvia_meteoros", buyPrice: 2800, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica orbe lluvia meteoritos 3d" },
-    { name: "Bomba Crono Temporal 3D", id: "fcx:bomba_crono", buyPrice: 3400, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica bomba crono temporal reloj arena 3d" }
+    { name: "Bomba Crono Temporal 3D", id: "fcx:bomba_crono", buyPrice: 3400, sellPrice: 0, searchAliases: "pirotecnia clandestina furia cinetica bomba crono temporal reloj arena 3d" },
+    { name: "Cañón Fiesta Confeti 3D", id: "fcx:fiesta_confeti", buyPrice: 600, sellPrice: 0, searchAliases: "pirotecnia clandestina fiesta confeti canon arcoiris trampa 3d" },
+    { name: "Disco Sierra Llameante 3D", id: "fcx:disco_sierra", buyPrice: 900, sellPrice: 0, searchAliases: "pirotecnia clandestina disco sierra llameante rebote corte 3d" },
+    { name: "Piñata Explosiva 3D", id: "fcx:pinata_explosiva", buyPrice: 1100, sellPrice: 0, searchAliases: "pirotecnia clandestina pinata explosiva mexicana fiesta confeti 3d" },
+    { name: "Granada Cadena Tesla 3D", id: "fcx:cadena_tesla", buyPrice: 1300, sellPrice: 0, searchAliases: "pirotecnia clandestina cadena tesla electrica rayo salto 3d" },
+    { name: "Núcleo Ventisca Glacial 3D", id: "fcx:ventisca_glacial", buyPrice: 1600, sellPrice: 0, searchAliases: "pirotecnia clandestina ventisca glacial hielo congelar tormenta 3d" },
+    { name: "Dron Kamikaze 3D", id: "fcx:dron_kamikaze", buyPrice: 1900, sellPrice: 0, searchAliases: "pirotecnia clandestina dron kamikaze autonomo perseguidor clan 3d" },
+    { name: "Bomba Portal de Caos 3D", id: "fcx:bomba_portal", buyPrice: 2300, sellPrice: 0, searchAliases: "pirotecnia clandestina bomba portal caos grieta teleport 3d" },
+    { name: "Torreta Pirotécnica 3D", id: "fcx:torreta_pirotecnica", buyPrice: 2900, sellPrice: 0, searchAliases: "pirotecnia clandestina torreta pirotecnica defensa clan 3d" },
+    { name: "Batería Armagedón · 500 Tiros 3D", id: "fcx:bateria_armagedon_500", buyPrice: 42000, sellPrice: 0, searchAliases: "pirotecnia clandestina bateria armagedon 500 tiros mega fin 3d" }
   ]
 });
 

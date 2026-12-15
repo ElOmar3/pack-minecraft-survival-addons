@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:item": {
+    "description": {
+      "identifier": "fcx:torreta_pirotecnica",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "fcx_torreta_pirotecnica",
+      "minecraft:display_name": {
+        "value": "Torreta Pirotécnica 3D"
+      },
+      "minecraft:max_stack_size": 2,
+      "minecraft:hand_equipped": false,
+      "minecraft:glint": true
+    }
+  }
+}

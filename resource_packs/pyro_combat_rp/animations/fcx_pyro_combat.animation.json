@@ -431,6 +431,148 @@
           ]
         }
       }
+    },
+    "animation.fcx_pyro_combat.drone_rotors": {
+      "loop": true,
+      "bones": {
+        "rotors": {
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 900.0) * 0.35",
+            0.0
+          ],
+          "rotation": [
+            "math.sin(query.life_time * 540.0) * 4.0",
+            0.0,
+            "math.cos(query.life_time * 540.0) * 4.0"
+          ]
+        },
+        "rotor_fl": {
+          "rotation": [
+            0.0,
+            "query.life_time * 2160.0",
+            0.0
+          ]
+        },
+        "rotor_fr": {
+          "rotation": [
+            0.0,
+            "-query.life_time * 2160.0",
+            0.0
+          ]
+        },
+        "rotor_bl": {
+          "rotation": [
+            0.0,
+            "-query.life_time * 2160.0",
+            0.0
+          ]
+        },
+        "rotor_br": {
+          "rotation": [
+            0.0,
+            "query.life_time * 2160.0",
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.portal_pulse": {
+      "loop": true,
+      "bones": {
+        "core": {
+          "rotation": [
+            "query.life_time * 160.0",
+            "query.life_time * 320.0",
+            "query.life_time * 200.0"
+          ],
+          "scale": "0.92 + math.sin(query.life_time * 1260.0) * 0.22"
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.turret_aim": {
+      "loop": true,
+      "bones": {
+        "turret_head": {
+          "position": [
+            0.0,
+            0.0,
+            "query.mark_variant == 3 ? (math.abs(math.sin(query.life_time * 1440.0)) * 0.9) : 0.0"
+          ],
+          "rotation": [
+            "query.mark_variant == 3 ? (-math.abs(math.sin(query.life_time * 1440.0)) * 6.0) : (math.sin(query.life_time * 220.0) * 4.0)",
+            "query.mark_variant == 3 ? 0.0 : (math.sin(query.life_time * 140.0) * 18.0)",
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.pinata_swing": {
+      "loop": true,
+      "bones": {
+        "pinata_body": {
+          "rotation": [
+            "math.sin(query.life_time * 320.0) * 10.0",
+            "query.life_time * 110.0",
+            "math.cos(query.life_time * 260.0) * 14.0"
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.sawblade_spin": {
+      "loop": true,
+      "bones": {
+        "blade": {
+          "rotation": [
+            0.0,
+            "query.life_time * 2160.0",
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.blizzard_spin": {
+      "loop": true,
+      "bones": {
+        "cryo_ring": {
+          "rotation": [
+            "math.sin(query.life_time * 360.0) * 12.0",
+            "-query.life_time * 420.0",
+            "math.cos(query.life_time * 360.0) * 12.0"
+          ],
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 480.0) * 0.7",
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.fcx_pyro_combat.armageddon_charge": {
+      "loop": true,
+      "bones": {
+        "core": {
+          "rotation": [
+            "query.life_time * 260.0",
+            "query.life_time * 420.0",
+            0.0
+          ],
+          "position": [
+            0.0,
+            "math.sin(query.life_time * 780.0) * 0.9",
+            0.0
+          ],
+          "scale": "query.mark_variant == 3 ? (1.12 + math.sin(query.life_time * 1980.0) * 0.34) : (0.96 + math.sin(query.life_time * 720.0) * 0.18)"
+        },
+        "spark": {
+          "rotation": [
+            0.0,
+            "query.life_time * 1260.0",
+            0.0
+          ],
+          "scale": "1.0 + math.sin(query.life_time * 2160.0) * 0.45"
+        }
+      }
     }
   }
 }
