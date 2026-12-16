@@ -9,9 +9,9 @@
     "summary": "Uso gratuito en mundos y servidores con código visible. Prohibida la redistribución, venta o monetización de enlaces sin permiso.",
     "url": "https://github.com/ElOmar3/pack-minecraft-survival-addons/blob/master/LICENSE"
   },
-  "packVersion": "1.22.4",
+  "packVersion": "1.22.5",
   "bedrockMinVersion": "1.26.0",
-  "generatedAt": "2026-12-16T00:36:45.151Z",
+  "generatedAt": "2026-12-16T01:00:43.844Z",
   "stats": {
     "totalAddons": 34,
     "behaviorPacks": 34,
@@ -810,14 +810,14 @@
       "slug": "java-combat",
       "name": "FCX Combate Java Edition",
       "rawName": "FCX Combate Java Edition",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "packs": [
         "BP",
         "RP"
       ],
       "category": "Combate",
       "status": "estable",
-      "summary": "Combate Java Edition v1.0.2: Attack Cooldown por tick con animación Molang 1ª persona, anti-spam real (swing al aire), barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s y mira dinámica.",
+      "summary": "Combate Java Edition: Attack Cooldown por tick, golpes débiles sin cancelar (piso 0.5), barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, saturación e indicador en mira.",
       "uuids": {
         "bp": "e7b4c92a-5d31-4f8a-9c6b-1a2e4f8d3b91",
         "rp": "38b1f35a-9c87-4fd0-a48a-1cb49159f431"

@@ -31,8 +31,8 @@ export const COMBAT_SOUNDS = Object.freeze({
 });
 
 export const FULL_CHARGE_THRESHOLD = 0.848;
-export const SPAM_CANCEL_CHARGE_THRESHOLD = 0.25;
 export const CROSSHAIR_TARGET_RANGE = 3.5;
+export const MIN_SCALED_DAMAGE_FLOOR = 0.5;
 export const IFRAME_TICKS = 10;
 export const SWEEP_MAX_PLAYER_DISTANCE = 3.0;
 export const SWEEP_TARGET_BOX_XZ = 1.25;
@@ -127,16 +127,6 @@ export function readAttackerSnapshot(attacker, weaponStats = null) {
     hasBlindness: blind,
     weaponCategory: stats.category,
   };
-}
-
-/**
- * Indica si un golpe ocurre en spam puro (< 25% de carga) y debe cancelarse sin daño ni juggle.
- * @param {number} charge
- * @param {{ cooldownEnabled?: boolean }} [config]
- */
-export function shouldCancelSpamAttack(charge, config = {}) {
-  if (config?.cooldownEnabled === false) return false;
-  return Number(charge) < SPAM_CANCEL_CHARGE_THRESHOLD;
 }
 
 /**
@@ -284,7 +274,7 @@ export function computeDamageAdjustment(params) {
     const javaEffectiveBase = javaBase * chargeMultiplier * javaCritMultiplier;
     const javaEffectiveEnchants = bonuses.javaBonus * (cooldownEnabled ? chargeClamped : 1.0);
     const totalScale = (javaEffectiveBase + javaEffectiveEnchants) / Math.max(0.5, bedrockExpected);
-    const adjustedDamage = Math.max(0.1, Number((rawIncoming * totalScale).toFixed(3)));
+    const adjustedDamage = Math.max(MIN_SCALED_DAMAGE_FLOOR, Number((rawIncoming * totalScale).toFixed(3)));
     return {
       adjustedDamage,
       chargeMultiplier,
@@ -293,7 +283,7 @@ export function computeDamageAdjustment(params) {
     };
   }
 
-  const adjustedDamage = Math.max(0.1, Number((rawIncoming * chargeMultiplier * critFactor).toFixed(3)));
+  const adjustedDamage = Math.max(MIN_SCALED_DAMAGE_FLOOR, Number((rawIncoming * chargeMultiplier * critFactor).toFixed(3)));
   return { adjustedDamage, chargeMultiplier, critFactor: javaCritMultiplier, rebalanceRatio };
 }
 

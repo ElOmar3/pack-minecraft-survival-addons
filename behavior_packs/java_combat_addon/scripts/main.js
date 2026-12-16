@@ -22,7 +22,6 @@ import {
   grantAnticheatMoveGrace,
   meetsCriticalConditions,
   readAttackerSnapshot,
-  shouldCancelSpamAttack,
 } from "./CombatEngine.js";
 import { RegenEngine } from "./RegenEngine.js";
 import { HudBridge } from "./HudBridge.js";
@@ -542,6 +541,7 @@ try {
         const guard = canHarmTarget(attacker, victim);
         if (!guard.allowed) return;
 
+        CooldownManager.markAttackContact(attacker, tick, system);
         const timing = CooldownManager.peekPreAttackCharge(attacker, tick);
         const snapshot = readAttackerSnapshot(attacker, timing.weapon);
         const shieldEval = cfg.shieldBreakEnabled
@@ -554,23 +554,6 @@ try {
           snapshot,
           config: cfg,
         });
-
-        // Spam puro de Bedrock (<25%): cancelar daño y empuje/juggle vanilla, manteniendo feedback sonoro en entityHitEntity
-        const spamCancelled = !shieldEval.shieldBroken && !shieldEval.blocked && shouldCancelSpamAttack(timing.charge, cfg);
-        if (spamCancelled) {
-          event.cancel = true;
-          CombatEngine.registerPendingHit(attacker.id, victim.id, {
-            tick,
-            attackType: ATTACK_TYPES.WEAK,
-            charge: timing.charge,
-            weapon: timing.weapon,
-            mainhand: timing.mainhand,
-            shieldEval,
-            adjustedDamage: 0,
-            spamCancelled: true,
-          });
-          return;
-        }
 
         const enchants = readWeaponEnchantments(timing.mainhand);
         const adj = computeDamageAdjustment({
@@ -596,8 +579,8 @@ try {
           mainhand: timing.mainhand,
           shieldEval,
           adjustedDamage: adj.adjustedDamage,
-          spamCancelled: false,
         });
+        CooldownManager.scheduleHurtFallbackReset(attacker, tick, system);
       } catch (err) {
         ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "beforeEntityHurt", category: "runtime" });
       }
@@ -619,7 +602,7 @@ try {
         const player = event?.player;
         if (!player || player.typeId !== "minecraft:player") return;
         if (event.swingSource && event.swingSource !== "Attack") return;
-        CooldownManager.resetCooldown(player, system.currentTick);
+        CooldownManager.scheduleSwingReset(player, system.currentTick, system, 2);
       } catch (err) {
         ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "playerSwingStart", category: "runtime" });
       }
@@ -642,20 +625,11 @@ try {
 
       const tick = system.currentTick;
       const prefs = ConfigStore.getPlayerPrefs(attacker);
+      CooldownManager.markAttackContact(attacker, tick, system);
       const pending = CombatEngine.consumePendingHit(attacker.id, victim.id, tick);
 
       if (pending) {
         CooldownManager.resetCooldown(attacker, tick);
-
-        if (pending.spamCancelled) {
-          CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.WEAK], prefs.soundsEnabled, { volume: 1.0, pitch: 0.85 });
-          if (cfg.debugMode) {
-            attacker.sendMessage?.(
-              `§8[JC] §cspam_cancel §7carga:${Math.round(pending.charge * 100)}% dmg:0`
-            );
-          }
-          return;
-        }
 
         if (pending.shieldEval?.shieldBroken) {
           ShieldManager.breakShield(victim, attacker, tick, { soundsEnabled: prefs.soundsEnabled });
@@ -716,11 +690,6 @@ try {
 
       if (inIframes) {
         CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.NO_DAMAGE], prefs.soundsEnabled);
-        return;
-      }
-
-      if (shouldCancelSpamAttack(timing.charge, cfg)) {
-        CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.WEAK], prefs.soundsEnabled, { volume: 1.0, pitch: 0.85 });
         return;
       }
 
@@ -816,7 +785,7 @@ try {
 try {
   world.afterEvents.playerLeave?.subscribe((event) => {
     const id = event?.playerId || event?.playerName;
-    CooldownManager.cleanupPlayer(id);
+    CooldownManager.cleanupPlayer(id, system);
     ShieldManager.cleanupPlayer(id);
     CombatEngine.cleanupEntity(id);
     RegenEngine.cleanupPlayer(id);

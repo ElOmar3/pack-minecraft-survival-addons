@@ -193,118 +193,27 @@ if (
   errors.push("java_combat_crosshair_root (bg y step) debe requerir §b§r para no solapar barra con '+' en reposo");
 }
 
-// 5b. Verificar entity/player.entity.json y animaciones primera persona
+// 5b. Verificar que ningún RP sobrescriba entity/player.entity.json (evita romper skins Persona/custom)
 const allRps = fs.readdirSync(path.join(ROOT, "resource_packs")).filter((d) =>
   fs.statSync(path.join(ROOT, "resource_packs", d)).isDirectory()
 );
 for (const rpDir of allRps) {
-  if (rpDir === "java_combat_rp") continue;
   if (fs.existsSync(path.join(ROOT, "resource_packs", rpDir, "entity", "player.entity.json"))) {
-    errors.push(`Conflicto de player.entity.json detectado en otro RP: resource_packs/${rpDir}`);
+    errors.push(`Prohibido sobrescribir entity/player.entity.json (rompe skins Persona/custom): resource_packs/${rpDir}`);
   }
 }
-
-const playerEntityPath = path.join(RP, "entity", "player.entity.json");
-const cooldownAnimPath = path.join(RP, "animations", "fcx_player_cooldown.animation.json");
-if (!fs.existsSync(playerEntityPath)) {
-  errors.push("Falta resource_packs/java_combat_rp/entity/player.entity.json");
-} else {
-  const pe = readJson(playerEntityPath);
-  const rawPeText = fs.readFileSync(playerEntityPath, "utf8");
-  if (/"animation_controllers"\s*:/.test(rawPeText)) {
-    errors.push("player.entity.json contiene la clave inválida 'animation_controllers' (causa error en Content Log)");
-  }
-  const desc = pe?.["minecraft:client_entity"]?.description;
-  if (pe?.format_version !== "1.26.0" || desc?.identifier !== "minecraft:player") {
-    errors.push("player.entity.json debe usar format_version '1.26.0' e identifier 'minecraft:player'");
-  }
-  const animMap = desc?.animations || {};
-  const animateList = desc?.scripts?.animate || [];
-  for (const vanillaRequired of ["root", "first_person_base_pose", "first_person_shield_block", "first_person_melee_spear_controller", "crossbow_controller"]) {
-    if (!animMap[vanillaRequired]) {
-      errors.push(`player.entity.json perdió animación vanilla requerida: ${vanillaRequired}`);
-    }
-  }
-  if (animMap.fcx_first_person_cooldown !== "animation.fcx.player.first_person.cooldown_draw") {
-    errors.push("player.entity.json no declara animations.fcx_first_person_cooldown");
-  }
-  const animateStr = JSON.stringify(animateList);
-  if (!animateStr.includes('"root"') || !animateStr.includes('"fcx_first_person_cooldown"')) {
-    errors.push("player.entity.json scripts.animate debe incluir 'root' y 'fcx_first_person_cooldown'");
-  }
-  const initStr = JSON.stringify(desc?.scripts?.initialize || []);
-  const preList = desc?.scripts?.pre_animation || [];
-  const preStr = JSON.stringify(preList);
-  for (const vName of ["v.fcx_prev_weapon_id", "v.fcx_draw_time", "v.fcx_cd_duration", "v.fcx_cd_progress", "v.fcx_cd_offset_y"]) {
-    if (!initStr.includes(vName) || !preStr.includes(vName)) {
-      errors.push(`player.entity.json falta variable Molang ${vName} en initialize/pre_animation`);
-    }
-  }
-  if (/is_item_name_any\s*\(/i.test(rawPeText)) {
-    errors.push("player.entity.json no debe usar is_item_name_any (causa error Molang en persona/paperdoll); usar q.get_equipped_item_name('main_hand')");
-  }
-  if (/q\.get_equipped_item_name\([^)]*\)\s*==\s*['"]minecraft:/i.test(rawPeText)) {
-    errors.push("player.entity.json no debe usar prefijo minecraft: en q.get_equipped_item_name('main_hand')");
-  }
-  const fcxGuardStartIdx = preList.findIndex((line) =>
-    typeof line === "string" &&
-    line.includes("v.is_first_person") &&
-    line.includes("!v.is_paperdoll") &&
-    line.includes("!v.map_face_icon") &&
-    line.includes("? {")
-  );
-  const fcxWeaponIdx = preList.findIndex((line) => typeof line === "string" && line.includes("t.fcx_weapon_id"));
-  const fcxOffsetIdx = preList.findIndex((line) => typeof line === "string" && line.includes("v.fcx_cd_offset_y"));
-  const fcxElseIdx = preList.findIndex((line, i) => i > fcxGuardStartIdx && typeof line === "string" && line.includes("} : {"));
-  const fcxEndIdx = preList.findIndex((line, i) => i > fcxElseIdx && typeof line === "string" && line.trim() === "};");
-  if (
-    fcxGuardStartIdx === -1 ||
-    fcxElseIdx === -1 ||
-    fcxEndIdx === -1 ||
-    fcxWeaponIdx <= fcxGuardStartIdx ||
-    fcxOffsetIdx <= fcxGuardStartIdx ||
-    fcxOffsetIdx >= fcxElseIdx
-  ) {
-    errors.push("player.entity.json debe envolver todo el bloque fcx_weapon_id/fcx_cd_offset_y dentro de (v.is_first_person && !v.is_paperdoll && !v.map_face_icon) ? { ... } : { v.fcx_cd_offset_y = 0.0; };");
-  } else {
-    const guardedBlock = preList.slice(fcxGuardStartIdx, fcxEndIdx + 1).join("\n");
-    for (const requiredItem of ["wooden_sword", "iron_sword", "diamond_sword", "netherite_sword", "wooden_axe", "diamond_axe", "netherite_axe", "trident", "mace"]) {
-      if (!guardedBlock.includes(`q.get_equipped_item_name('main_hand') == '${requiredItem}'`)) {
-        errors.push(`player.entity.json bloque protegido falta detección q.get_equipped_item_name('main_hand') == '${requiredItem}'`);
-      }
-    }
-  }
-  // Validar que toda animación animation.fcx.* exista en RP/animations/*.json
-  const definedFcxAnims = new Set();
-  const animFiles = walkFiles(path.join(RP, "animations")).filter((f) => f.endsWith(".json"));
-  for (const af of animFiles) {
-    const aJson = readJson(af);
-    for (const k of Object.keys(aJson?.animations || {})) definedFcxAnims.add(k);
-  }
-  const definedFcxCtrls = new Set();
-  const ctrlFiles = walkFiles(path.join(RP, "animation_controllers")).filter((f) => f.endsWith(".json"));
-  for (const cf of ctrlFiles) {
-    const cJson = readJson(cf);
-    for (const k of Object.keys(cJson?.animation_controllers || {})) definedFcxCtrls.add(k);
-  }
-  for (const [shortName, targetId] of Object.entries(animMap)) {
-    if (String(targetId).startsWith("animation.fcx.") && !definedFcxAnims.has(targetId)) {
-      errors.push(`player.entity.json referencia animación custom inexistente '${targetId}' (${shortName})`);
-    }
-    if (String(targetId).startsWith("controller.animation.fcx.") && !definedFcxCtrls.has(targetId)) {
-      errors.push(`player.entity.json referencia controller custom inexistente '${targetId}' (${shortName})`);
-    }
-  }
-  if (!fs.existsSync(cooldownAnimPath)) {
-    errors.push("Falta animations/fcx_player_cooldown.animation.json");
-  }
+if (fs.existsSync(path.join(RP, "animations", "fcx_player_cooldown.animation.json"))) {
+  errors.push("Prohibido conservar animations/fcx_player_cooldown.animation.json en java_combat_rp");
 }
 
-// Verificar prohibición estricta de mining_fatigue en java_combat_addon
+// Verificar prohibición estricta de mining_fatigue y shouldCancelSpamAttack en java_combat_addon
 for (const sf of walkFiles(path.join(BP, "scripts")).filter((f) => f.endsWith(".js"))) {
   const txt = fs.readFileSync(sf, "utf8");
   if (/addEffect\s*\(\s*["'](?:minecraft:)?mining_fatigue["']/i.test(txt)) {
     errors.push(`Prohibido aplicar efecto mining_fatigue en ${path.relative(ROOT, sf)}`);
+  }
+  if (/shouldCancelSpamAttack|SPAM_CANCEL_CHARGE_THRESHOLD/.test(txt)) {
+    errors.push(`Prohibido cancelar golpes por spam en ${path.relative(ROOT, sf)}`);
   }
 }
 

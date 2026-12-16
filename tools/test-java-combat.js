@@ -81,10 +81,27 @@ export const world = {
 export const system = {
   currentTick: 0,
   _scriptEvents: [],
+  _nextTimerId: 1,
+  _timers: new Map(),
   run(fn) { fn(); return 0; },
-  runTimeout() { return 0; },
+  runTimeout(fn, delayTicks = 1) {
+    const id = this._nextTimerId++;
+    this._timers.set(id, { runAt: this.currentTick + Math.max(0, Number(delayTicks) || 0), fn });
+    return id;
+  },
+  clearRun(id) { this._timers.delete(id); },
+  advanceTo(targetTick) {
+    while (this.currentTick < targetTick) {
+      this.currentTick += 1;
+      for (const [id, entry] of Array.from(this._timers.entries())) {
+        if (entry.runAt <= this.currentTick) {
+          this._timers.delete(id);
+          entry.fn();
+        }
+      }
+    }
+  },
   runInterval() { return 0; },
-  clearRun() {},
   sendScriptEvent(id, message) { this._scriptEvents.push({ id, message }); },
   afterEvents: { scriptEventReceive: makeSignal() },
   beforeEvents: { startup: makeSignal() },
@@ -146,7 +163,7 @@ import {
   findAimedLivingTarget,
   isValidSweepCandidate,
   grantAnticheatCombatGrace,
-  shouldCancelSpamAttack,
+  MIN_SCALED_DAMAGE_FLOOR,
 } from "./jc/CombatEngine.js";
 import { RegenEngine, evaluateRegenStep } from "./jc/RegenEngine.js";
 import { HudBridge, buildHudSignalPayload, HUD_PREFIX_CROSSHAIR, HUD_PREFIX_HOTBAR, HUD_STATES } from "./jc/HudBridge.js";
@@ -592,7 +609,7 @@ assert.strictEqual(findAimedLivingTarget(aimPlayer, 3.5)?.id, "aim-z", "Raycast 
 console.log("OK 8: Puente HUD (exclusividad barra/+/crit/escudo, reposo limpio, multiplexado RGB y raycast 3.5b)");
 
 // =========================================================================
-// 9. ANTI-SPAM REAL, SWING AL AIRE Y ORDEN beforeHurt -> afterHit
+// 9. SIN CANCELACIÓN DE GOLPES, CARRERA BDS playerSwingStart->beforeHurt Y SWING AL AIRE
 // =========================================================================
 ConfigStore.updateConfig({ enabled: true, cooldownEnabled: true, rebalanceDamage: true, criticalsEnabled: true, sweepEnabled: true, shieldBreakEnabled: true });
 const spamAttacker = makeEntity("spam-atk", "minecraft:player", {
@@ -602,58 +619,97 @@ const spamAttacker = makeEntity("spam-atk", "minecraft:player", {
 });
 const spamTarget = makeEntity("spam-mob", "minecraft:zombie", { location: { x: 202, y: 64, z: 200 } });
 
-// 9a. Swing de minería NO debe reiniciar cooldown; swing Attack al aire SÍ debe reiniciar
+// Piso mínimo seguro (>= 0.5) ante armadura pesada a carga 0%
+const minFloorAdj = computeDamageAdjustment({
+  incomingDamage: 1.0,
+  charge: 0.0,
+  attackType: ATTACK_TYPES.WEAK,
+  weaponStats: getWeaponStats("minecraft:wooden_sword"),
+  snapshot: { isOnGround: true },
+  config: { cooldownEnabled: true, rebalanceDamage: true },
+});
+assert.ok(minFloorAdj.adjustedDamage >= MIN_SCALED_DAMAGE_FLOOR && minFloorAdj.adjustedDamage >= 0.5, "Piso mínimo seguro >= 0.5");
+
+// 9a. Swing Mine NO reinicia; swing Attack al aire reinicia tras exactamente 2 ticks
 system.currentTick = 1000;
 assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 1);
 world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Mine" });
-assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 1, "Swing Mine no reinicia Attack Cooldown");
+system.advanceTo(1002);
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1002).charge, 1, "Swing Mine nunca reinicia Attack Cooldown");
 world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
-assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 0, "Swing Attack al aire reinicia Attack Cooldown");
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1002).charge, 1, "En tick T el swing diferido aún no pisa beforeHurt");
+system.advanceTo(1003);
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1003).charge, 1, "A 1 tick sin impacto aún espera ventana");
+system.advanceTo(1004);
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1004).charge, 0, "Swing Attack al aire sin impacto reinicia tras 2 ticks");
 
-// 9b. Golpe al 100% en tick 1020: beforeHurt calcula carga previa (1.0) antes del reset en afterHit
+// 9b. Escenario BDS real: playerSwingStart en tick T (1020) y beforeEvents.entityHurt en tick T+1 (1021)
+// Al 100% debe evaluarse con carga 1.0 (NO 0.08), NO cancelarse, y el fallback de 1t no debe hacer doble reset
 system.currentTick = 1020;
-const hurtEvtFull = {
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1020).charge, 1);
+world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+system.advanceTo(1021);
+const hurtEvtBdsRace = {
   damage: 8,
   cancel: false,
   damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
   hurtEntity: spamTarget,
 };
-world.beforeEvents.entityHurt.emit(hurtEvtFull);
-assert.strictEqual(hurtEvtFull.cancel, false);
-assert.ok(Math.abs(hurtEvtFull.damage - 7) < 0.05, "Golpe 100% escala a daño Java (7)");
-// Simular que playerSwingStart dispara ANTES que entityHitEntity en el mismo tick 1020
-world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+world.beforeEvents.entityHurt.emit(hurtEvtBdsRace);
+assert.strictEqual(hurtEvtBdsRace.cancel, false, "Golpe BDS T->T+1 jamás se cancela");
+assert.ok(Math.abs(hurtEvtBdsRace.damage - 7) < 0.05, "Golpe BDS T->T+1 lee carga 100% (daño 7, no 0.08): " + hurtEvtBdsRace.damage);
 world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
-assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1020).charge, 0, "Tras golpe 100%, cooldown queda en 0");
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1021).charge, 0, "Tras entityHitEntity en T+1 reinicia a 0");
+system.advanceTo(1023);
+assert.ok(Math.abs(CooldownManager.peekCharge(spamAttacker, 1023).charge - (2 / 12.5)) < 1e-6, "Ni swing ni fallback hacen doble reset en 1022/1023");
 
-// 9c. Spam-clicking cada 3 ticks durante y después de i-frames (1023, 1026, 1029, 1032)
-// Ningún spam logra recargar >24%; en 1032 (ya sin i-frames) beforeHurt cancela spam sin daño ni juggle
-for (const spamTick of [1023, 1026, 1029]) {
-  system.currentTick = spamTick;
-  const preSpam = CooldownManager.peekPreAttackCharge(spamAttacker, spamTick);
-  assert.ok(preSpam.charge < 0.25, "Spam cada 3 ticks mantiene carga <25%: " + preSpam.charge);
-  assert.strictEqual(shouldCancelSpamAttack(preSpam.charge, { cooldownEnabled: true }), true);
-  // Durante i-frames Bedrock omite beforeEvents.entityHurt, solo dispara swing + entityHitEntity
-  world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
-  world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
-}
-system.currentTick = 1032; // Fuera de i-frames (>10t desde 1020), pero tick 1029 reinició! -> 3/12.5 = 24%
-const hurtEvtSpam = {
+// 9c. Golpes rápidos con carga 0.0 y 0.15 NUNCA cancelan event.cancel; escalan con 0.2 + 0.8 * c^2
+system.currentTick = 1050;
+CooldownManager.resetCooldown(spamAttacker, 1050, { force: true });
+const hurtZero = {
   damage: 8,
   cancel: false,
   damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
   hurtEntity: spamTarget,
 };
-world.beforeEvents.entityHurt.emit(hurtEvtSpam);
-assert.strictEqual(hurtEvtSpam.cancel, true, "Spam tras i-frames cancelado en beforeHurt (0 daño / 0 juggle)");
-world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
-assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1032).charge, 0, "Spam cancelado vuelve a reiniciar reloj");
+world.beforeEvents.entityHurt.emit(hurtZero);
+assert.strictEqual(hurtZero.cancel, false, "Carga 0% NO cancela beforeEvents.entityHurt");
+assert.ok(Math.abs(hurtZero.damage - 1.4) < 0.01, "Carga 0% aplica 7 * 0.2 = 1.4: " + hurtZero.damage);
 
-// 9d. Orden inverso en i-frames/bypass: playerSwingStart antes de entityHitEntity en tick 1038 (6/12.5 = 48%)
-system.currentTick = 1038;
-world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
-assert.ok(Math.abs(CooldownManager.peekPreAttackCharge(spamAttacker, 1038).charge - (6 / 12.5)) < 1e-6, "peekPreAttackCharge conserva carga previa en el mismo tick");
-console.log("OK 9: Swing al aire, orden beforeHurt->afterHit, anti-spam <25% y reset en i-frames");
+// Forzar carga ~15% (1.875 ticks; probamos con pico 1.2 APS -> 16.67 ticks, 2.5t = 15%, o espada 12.5t con 2 ticks = 16%)
+system.currentTick = 1060;
+CooldownManager.resetCooldown(spamAttacker, 1060, { force: true });
+system.advanceTo(1062); // 2/12.5 = 0.16 (<= 0.25) -> 0.2 + 0.8 * 0.16^2 = 0.22048 -> 7 * 0.22048 = 1.543
+const hurtLow = {
+  damage: 8,
+  cancel: false,
+  damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
+  hurtEntity: spamTarget,
+};
+world.beforeEvents.entityHurt.emit(hurtLow);
+assert.strictEqual(hurtLow.cancel, false, "Carga 16% (<25%) NO cancela beforeEvents.entityHurt");
+const expectedLow = 7 * computeJavaDamageMultiplier(2 / 12.5);
+assert.ok(Math.abs(hurtLow.damage - expectedLow) < 0.02, "Carga 16% escala exacto con 0.2 + 0.8*c^2: " + hurtLow.damage);
+world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1062).charge, 0);
+
+// 9d. Caso mob muere en beforeEvents.entityHurt sin emitir entityHitEntity: fallback de 1 tick reinicia sin romper carga del golpe
+system.currentTick = 1080;
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1080).charge, 1);
+const hurtKill = {
+  damage: 8,
+  cancel: false,
+  damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
+  hurtEntity: spamTarget,
+};
+world.beforeEvents.entityHurt.emit(hurtKill);
+assert.strictEqual(hurtKill.cancel, false);
+assert.ok(Math.abs(hurtKill.damage - 7) < 0.05, "Golpe letal lee 100% en beforeHurt");
+system.advanceTo(1081);
+assert.ok(Math.abs(CooldownManager.peekCharge(spamAttacker, 1081).charge - (1 / 12.5)) < 1e-6, "Fallback de 1 tick reinicia cuando no llega entityHitEntity");
+// Llamar resetCooldown 1 tick después no debe hacer doble reset por guarda de 1 tick
+assert.strictEqual(CooldownManager.resetCooldown(spamAttacker, 1081), false, "Guarda de 1 tick evita doble reset");
+console.log("OK 9: Sin cancelación de spam (0%/16%), carrera BDS T->T+1 al 100%, swing aire +2t y fallback 1t");
 
 console.log("\\nALL_JAVA_COMBAT_TESTS_PASSED");
 `;

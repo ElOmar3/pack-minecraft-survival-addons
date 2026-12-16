@@ -77,7 +77,7 @@ export function getPlayerAttackTiming(player, mainhandItem = getMainhandItem(pla
 }
 
 export class CooldownManager {
-  static states = new Map(); // playerId -> { lastAttackTick, prevAttackTick, lastResetTick, lastSlotIndex, lastWeaponId, requiredTicks }
+  static states = new Map(); // playerId -> { lastAttackTick, prevAttackTick, lastResetTick, lastContactTick, lastSwingTick, swingToken, pendingSwingTimerId, pendingHurtFallbackId, lastSlotIndex, lastWeaponId, requiredTicks }
 
   static _key(player) {
     return String(player?.id || player?.name || "");
@@ -96,6 +96,11 @@ export class CooldownManager {
         lastAttackTick: readyTick,
         prevAttackTick: readyTick,
         lastResetTick: -1,
+        lastContactTick: -1,
+        lastSwingTick: -1,
+        swingToken: 0,
+        pendingSwingTimerId: null,
+        pendingHurtFallbackId: null,
         lastSlotIndex: slotIndex,
         lastWeaponId: weaponId,
         requiredTicks: timing.requiredTicks,
@@ -147,44 +152,125 @@ export class CooldownManager {
   }
 
   /**
-   * Lee la carga previa a un reinicio en el mismo tick (seguro ante el orden entre playerSwingStart y entityHitEntity).
+   * Alias compatible hacia atrás: ahora playerSwingStart difiere +2t, por lo que peekCharge siempre lee la carga real previa al impacto.
    */
   static peekPreAttackCharge(player, currentTick) {
-    const synced = this.syncSlotAndWeapon(player, currentTick);
-    if (!synced || synced.resetBySwap) return synced;
-    const st = this.states.get(this._key(player));
-    if (!st || st.lastResetTick !== currentTick) return synced;
-    const elapsedTicks = Math.max(0, currentTick - st.prevAttackTick);
-    const charge = clamp(elapsedTicks / st.requiredTicks, 0, 1);
-    return {
-      ...synced,
-      elapsedTicks,
-      charge,
-      isFull: charge >= 0.999,
-    };
+    return this.peekCharge(player, currentTick);
   }
 
   /**
-   * Reinicia el Attack Cooldown al ejecutar un golpe/swing (idempotente dentro del mismo tick para conservar prevAttackTick).
+   * Registra contacto real de ataque (beforeEvents.entityHurt o afterEvents.entityHitEntity)
+   * y cancela cualquier reinicio diferido de swing al aire pendiente para este golpe.
    */
-  static resetCooldown(player, currentTick) {
+  static markAttackContact(player, currentTick, systemApi = null) {
     if (!player) return;
+    const synced = this.syncSlotAndWeapon(player, currentTick);
+    const st = this._ensureState(player, currentTick, synced);
+    st.lastContactTick = Math.max(st.lastContactTick, currentTick);
+    st.swingToken = (st.swingToken || 0) + 1;
+    if (st.pendingSwingTimerId !== null && st.pendingSwingTimerId !== undefined) {
+      try {
+        systemApi?.clearRun?.(st.pendingSwingTimerId);
+      } catch {}
+      st.pendingSwingTimerId = null;
+    }
+  }
+
+  /**
+   * Programa un reinicio diferido corto (2 ticks) tras playerSwingStart para swings al aire.
+   * Si en esa ventana llega beforeEvents.entityHurt o entityHitEntity, el swing no reinicia por adelantado.
+   */
+  static scheduleSwingReset(player, swingTick, systemApi, delayTicks = 2) {
+    if (!player || !systemApi || typeof systemApi.runTimeout !== "function") return false;
+    const k = this._key(player);
+    const synced = this.syncSlotAndWeapon(player, swingTick);
+    const st = this._ensureState(player, swingTick, synced);
+
+    // Si en este mismo tick ya hubo contacto real del golpe, evitar doble programación.
+    if (st.lastContactTick >= swingTick) {
+      return false;
+    }
+
+    if (st.pendingSwingTimerId !== null && st.pendingSwingTimerId !== undefined) {
+      try {
+        systemApi.clearRun?.(st.pendingSwingTimerId);
+      } catch {}
+      st.pendingSwingTimerId = null;
+    }
+
+    st.lastSwingTick = swingTick;
+    const token = ++st.swingToken;
+    st.pendingSwingTimerId = systemApi.runTimeout(() => {
+      const latest = this.states.get(k);
+      if (!latest || latest.swingToken !== token) return;
+      latest.pendingSwingTimerId = null;
+      if (latest.lastContactTick >= swingTick || latest.lastResetTick >= swingTick) return;
+      const nowTick = Number.isFinite(systemApi.currentTick) ? systemApi.currentTick : swingTick + delayTicks;
+      this.resetCooldown(player, nowTick, { force: true });
+    }, delayTicks);
+    return true;
+  }
+
+  /**
+   * Respaldo de 1 tick tras beforeEvents.entityHurt por si Bedrock omite afterEvents.entityHitEntity
+   * (ej. mob muere de 1 golpe en el mismo evento).
+   */
+  static scheduleHurtFallbackReset(player, hurtTick, systemApi) {
+    if (!player || !systemApi || typeof systemApi.runTimeout !== "function") return false;
+    const k = this._key(player);
+    const synced = this.syncSlotAndWeapon(player, hurtTick);
+    const st = this._ensureState(player, hurtTick, synced);
+
+    if (st.pendingHurtFallbackId !== null && st.pendingHurtFallbackId !== undefined) {
+      try {
+        systemApi.clearRun?.(st.pendingHurtFallbackId);
+      } catch {}
+      st.pendingHurtFallbackId = null;
+    }
+
+    st.pendingHurtFallbackId = systemApi.runTimeout(() => {
+      const latest = this.states.get(k);
+      if (!latest) return;
+      latest.pendingHurtFallbackId = null;
+      if (latest.lastResetTick >= hurtTick) return;
+      this.resetCooldown(player, hurtTick, { force: true });
+    }, 1);
+    return true;
+  }
+
+  /**
+   * Reinicia el Attack Cooldown al ejecutar un golpe (con guarda de 1 tick contra doble reset del mismo swing).
+   */
+  static resetCooldown(player, currentTick, opts = {}) {
+    if (!player) return false;
     this.syncSlotAndWeapon(player, currentTick);
     const mainhand = getMainhandItem(player);
     const timing = getPlayerAttackTiming(player, mainhand);
     const st = this._ensureState(player, currentTick, timing);
-    if (st.lastResetTick !== currentTick) {
-      st.prevAttackTick = st.lastAttackTick;
-      st.lastAttackTick = currentTick;
-      st.lastResetTick = currentTick;
+
+    if (!opts.force && st.lastResetTick >= 0 && currentTick - st.lastResetTick <= 1) {
+      return false;
     }
+
+    st.prevAttackTick = st.lastAttackTick;
+    st.lastAttackTick = currentTick;
+    st.lastResetTick = currentTick;
     st.lastSlotIndex = Number.isInteger(player.selectedSlotIndex) ? player.selectedSlotIndex : 0;
     st.lastWeaponId = normalizeWeaponId(timing.weapon.id);
     st.requiredTicks = timing.requiredTicks;
+    return true;
   }
 
-  static cleanupPlayer(playerOrId) {
+  static cleanupPlayer(playerOrId, systemApi = null) {
     const k = typeof playerOrId === "string" ? playerOrId : this._key(playerOrId);
-    if (k) this.states.delete(k);
+    if (!k) return;
+    const st = this.states.get(k);
+    if (st && systemApi) {
+      try {
+        if (st.pendingSwingTimerId !== null && st.pendingSwingTimerId !== undefined) systemApi.clearRun?.(st.pendingSwingTimerId);
+        if (st.pendingHurtFallbackId !== null && st.pendingHurtFallbackId !== undefined) systemApi.clearRun?.(st.pendingHurtFallbackId);
+      } catch {}
+    }
+    this.states.delete(k);
   }
 }
