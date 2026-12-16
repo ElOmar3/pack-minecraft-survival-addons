@@ -270,3 +270,11 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 - **Anti-spam real de Bedrock (`java_combat_addon` `v1.0.2`):** conecta `world.afterEvents.playerSwingStart` (`EntitySwingSource.Attack`) y reinicia `CooldownManager` en todo golpe cuerpo a cuerpo (incluidos fallos al aire, i-frames de `10` ticks y bloqueo con escudo), añade `peekPreAttackCharge` seguro ante el orden de eventos y cancela en `beforeEvents.entityHurt` los golpes spam (`charge < 0.25`) para evitar daño y empuje/juggle constante manteniendo el sonido de ataque débil.
 - **Indicador bajo la mira fiel a Java (`HudBridge.js` + `ui/fcx_combat_hud.json`):** en modo `crosshair`, separa la barra (`§b§r` mientras recarga `< 100%`) de los iconos `+` (`§a§r`) y crítico (`§c§r`) mostrados solo al `100%` apuntando a una entidad viva en `<= 3.5` bloques (`getEntitiesFromViewDirection`), dejando la mira totalmente limpia en reposo y preservando el token `§f§c§2...` de `rgb_xp_bar`.
 - **Validadores y catálogo (`v1.22.3`):** actualiza `manifest_addons.json`, `world_config/`, `tools/validate-java-combat-pack.mjs`, `tools/test-java-combat.js` y `web-catalog/addons/java-combat.md`.
+
+## v1.22.4 — 2026-12-15
+
+### Corregido
+
+- **Error Molang en `java_combat_rp` (`v1.0.4`, `entity/player.entity.json`):** reemplaza `q.is_item_name_any('slot.weapon.mainhand', 'minecraft:<item>')` por `q.get_equipped_item_name('main_hand') == '<item>'` (conservando `q.equipped_item_any_tag` como respaldo para armas custom) y envuelve todo el bloque de cálculo `fcx_weapon_id` / `fcx_cd_offset_y` en `(v.is_first_person && !v.is_paperdoll && !v.map_face_icon) ? { ... } : { v.fcx_cd_offset_y = 0.0; };` para evitar errores `persona-*` en el vestidor/paperdoll y restablecer la animación en primera persona en Bedrock `1.26.70`.
+- **Validador (`tools/validate-java-combat-pack.mjs`):** falla explícitamente si reaparece `is_item_name_any` o prefijo `minecraft:` en `q.get_equipped_item_name`, y verifica la guarda `!v.is_paperdoll && v.is_first_person && !v.map_face_icon` envolviendo `fcx_cd_offset_y`.
+- **Registro y catálogo (`v1.22.4`):** sube `manifest.json` (`1.0.4`), `world_config/world_resource_packs.json`, `manifest_addons.json` (`release_version: "1.22.4"`) y `web-catalog/`.

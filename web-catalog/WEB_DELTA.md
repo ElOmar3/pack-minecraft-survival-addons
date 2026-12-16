@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.22.4 — 2026-12-15
+- **Entró:** guarda estricta `(v.is_first_person && !v.is_paperdoll && !v.map_face_icon)` y validación anti-`is_item_name_any` en `tools/validate-java-combat-pack.mjs`.
+- **Cambió:** `java_combat_rp` (`1.0.4`: `entity/player.entity.json` usa `q.get_equipped_item_name('main_hand') == '<item>'` en lugar de `is_item_name_any`), `world_config/world_resource_packs.json`, `manifest_addons.json` (`1.22.4`), `addons/java-combat.md`, `changelog.md` y `catalog.json`.
+- **Eliminó:** llamadas a `is_item_name_any` que disparaban `[Molang][error]-persona-*` en vestidor/paperdoll.
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`34/34/6`).
+
 ## v1.22.3 — 2026-12-15
 - **Entró:** `entity/player.entity.json` + `animations/fcx_player_cooldown.animation.json` en `java_combat_rp`, soporte `playerSwingStart` (`EntitySwingSource.Attack`), anti-spam `< 0.25` y mira por raycast (`<= 3.5 b`).
 - **Cambió:** `java_combat_addon` (`1.0.2`), `java_combat_rp` (`1.0.3`), `ui/fcx_combat_hud.json` (barra e iconos `+`/crit exclusivos), `manifest_addons.json` (`1.22.3`), `world_config/`, `addons/java-combat.md`, `changelog.md` y `catalog.json`.

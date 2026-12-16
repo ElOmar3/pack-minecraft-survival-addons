@@ -233,10 +233,45 @@ if (!fs.existsSync(playerEntityPath)) {
     errors.push("player.entity.json scripts.animate debe incluir 'root' y 'fcx_first_person_cooldown'");
   }
   const initStr = JSON.stringify(desc?.scripts?.initialize || []);
-  const preStr = JSON.stringify(desc?.scripts?.pre_animation || []);
+  const preList = desc?.scripts?.pre_animation || [];
+  const preStr = JSON.stringify(preList);
   for (const vName of ["v.fcx_prev_weapon_id", "v.fcx_draw_time", "v.fcx_cd_duration", "v.fcx_cd_progress", "v.fcx_cd_offset_y"]) {
     if (!initStr.includes(vName) || !preStr.includes(vName)) {
       errors.push(`player.entity.json falta variable Molang ${vName} en initialize/pre_animation`);
+    }
+  }
+  if (/is_item_name_any\s*\(/i.test(rawPeText)) {
+    errors.push("player.entity.json no debe usar is_item_name_any (causa error Molang en persona/paperdoll); usar q.get_equipped_item_name('main_hand')");
+  }
+  if (/q\.get_equipped_item_name\([^)]*\)\s*==\s*['"]minecraft:/i.test(rawPeText)) {
+    errors.push("player.entity.json no debe usar prefijo minecraft: en q.get_equipped_item_name('main_hand')");
+  }
+  const fcxGuardStartIdx = preList.findIndex((line) =>
+    typeof line === "string" &&
+    line.includes("v.is_first_person") &&
+    line.includes("!v.is_paperdoll") &&
+    line.includes("!v.map_face_icon") &&
+    line.includes("? {")
+  );
+  const fcxWeaponIdx = preList.findIndex((line) => typeof line === "string" && line.includes("t.fcx_weapon_id"));
+  const fcxOffsetIdx = preList.findIndex((line) => typeof line === "string" && line.includes("v.fcx_cd_offset_y"));
+  const fcxElseIdx = preList.findIndex((line, i) => i > fcxGuardStartIdx && typeof line === "string" && line.includes("} : {"));
+  const fcxEndIdx = preList.findIndex((line, i) => i > fcxElseIdx && typeof line === "string" && line.trim() === "};");
+  if (
+    fcxGuardStartIdx === -1 ||
+    fcxElseIdx === -1 ||
+    fcxEndIdx === -1 ||
+    fcxWeaponIdx <= fcxGuardStartIdx ||
+    fcxOffsetIdx <= fcxGuardStartIdx ||
+    fcxOffsetIdx >= fcxElseIdx
+  ) {
+    errors.push("player.entity.json debe envolver todo el bloque fcx_weapon_id/fcx_cd_offset_y dentro de (v.is_first_person && !v.is_paperdoll && !v.map_face_icon) ? { ... } : { v.fcx_cd_offset_y = 0.0; };");
+  } else {
+    const guardedBlock = preList.slice(fcxGuardStartIdx, fcxEndIdx + 1).join("\n");
+    for (const requiredItem of ["wooden_sword", "iron_sword", "diamond_sword", "netherite_sword", "wooden_axe", "diamond_axe", "netherite_axe", "trident", "mace"]) {
+      if (!guardedBlock.includes(`q.get_equipped_item_name('main_hand') == '${requiredItem}'`)) {
+        errors.push(`player.entity.json bloque protegido falta detección q.get_equipped_item_name('main_hand') == '${requiredItem}'`);
+      }
     }
   }
   // Validar que toda animación animation.fcx.* exista en RP/animations/*.json
