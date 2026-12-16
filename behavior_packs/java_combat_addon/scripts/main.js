@@ -3,10 +3,11 @@ import {
   CommandPermissionLevel,
   CustomCommandStatus,
   EntityDamageCause,
+  EntitySwingSource,
   system,
   world,
 } from "@minecraft/server";
-import { ADDON_ID, ConfigStore } from "./ConfigStore.js";
+import { ADDON_ID, ConfigStore, HUD_MODES } from "./ConfigStore.js";
 import { CooldownManager } from "./CooldownManager.js";
 import { canHarmTarget } from "./ProtectionGuard.js";
 import { ShieldManager } from "./ShieldManager.js";
@@ -14,11 +15,14 @@ import {
   ATTACK_TYPES,
   COMBAT_SOUNDS,
   CombatEngine,
+  CROSSHAIR_TARGET_RANGE,
   classifyAttack,
   computeDamageAdjustment,
+  findAimedLivingTarget,
   grantAnticheatMoveGrace,
   meetsCriticalConditions,
   readAttackerSnapshot,
+  shouldCancelSpamAttack,
 } from "./CombatEngine.js";
 import { RegenEngine } from "./RegenEngine.js";
 import { HudBridge } from "./HudBridge.js";
@@ -538,7 +542,7 @@ try {
         const guard = canHarmTarget(attacker, victim);
         if (!guard.allowed) return;
 
-        const timing = CooldownManager.peekCharge(attacker, tick);
+        const timing = CooldownManager.peekPreAttackCharge(attacker, tick);
         const snapshot = readAttackerSnapshot(attacker, timing.weapon);
         const shieldEval = cfg.shieldBreakEnabled
           ? ShieldManager.evaluateHit(attacker, victim, timing.weapon, tick)
@@ -550,6 +554,23 @@ try {
           snapshot,
           config: cfg,
         });
+
+        // Spam puro de Bedrock (<25%): cancelar daño y empuje/juggle vanilla, manteniendo feedback sonoro en entityHitEntity
+        const spamCancelled = !shieldEval.shieldBroken && !shieldEval.blocked && shouldCancelSpamAttack(timing.charge, cfg);
+        if (spamCancelled) {
+          event.cancel = true;
+          CombatEngine.registerPendingHit(attacker.id, victim.id, {
+            tick,
+            attackType: ATTACK_TYPES.WEAK,
+            charge: timing.charge,
+            weapon: timing.weapon,
+            mainhand: timing.mainhand,
+            shieldEval,
+            adjustedDamage: 0,
+            spamCancelled: true,
+          });
+          return;
+        }
 
         const enchants = readWeaponEnchantments(timing.mainhand);
         const adj = computeDamageAdjustment({
@@ -575,6 +596,7 @@ try {
           mainhand: timing.mainhand,
           shieldEval,
           adjustedDamage: adj.adjustedDamage,
+          spamCancelled: false,
         });
       } catch (err) {
         ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "beforeEntityHurt", category: "runtime" });
@@ -583,6 +605,28 @@ try {
   }
 } catch (e) {
   ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "subscribeBeforeEntityHurt", category: "startup" });
+}
+
+// === REINICIO POR SWING AL AIRE (playerSwingStart @minecraft/server 2.11.0) ===
+try {
+  const swingSignal = world.afterEvents?.playerSwingStart;
+  if (swingSignal && typeof swingSignal.subscribe === "function") {
+    const swingFilter = EntitySwingSource?.Attack ? { swingSource: EntitySwingSource.Attack } : undefined;
+    swingSignal.subscribe((event) => {
+      try {
+        const cfg = ConfigStore.getConfig();
+        if (!cfg.enabled) return;
+        const player = event?.player;
+        if (!player || player.typeId !== "minecraft:player") return;
+        if (event.swingSource && event.swingSource !== "Attack") return;
+        CooldownManager.resetCooldown(player, system.currentTick);
+      } catch (err) {
+        ErrorReporter.report(err, { addonId: ADDON_ID, moduleId: "main.js", operation: "playerSwingStart", category: "runtime" });
+      }
+    }, swingFilter);
+  }
+} catch (e) {
+  ErrorReporter.report(e, { addonId: ADDON_ID, moduleId: "main.js", operation: "subscribePlayerSwingStart", category: "startup" });
 }
 
 // === RESOLUCIÓN POST-GOLPE (afterEvents.entityHitEntity) ===
@@ -603,6 +647,16 @@ try {
       if (pending) {
         CooldownManager.resetCooldown(attacker, tick);
 
+        if (pending.spamCancelled) {
+          CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.WEAK], prefs.soundsEnabled, { volume: 1.0, pitch: 0.85 });
+          if (cfg.debugMode) {
+            attacker.sendMessage?.(
+              `§8[JC] §cspam_cancel §7carga:${Math.round(pending.charge * 100)}% dmg:0`
+            );
+          }
+          return;
+        }
+
         if (pending.shieldEval?.shieldBroken) {
           ShieldManager.breakShield(victim, attacker, tick, { soundsEnabled: prefs.soundsEnabled });
           HudBridge.notifyShieldBroken(victim, attacker);
@@ -617,7 +671,8 @@ try {
           CombatEngine.recordVictimHurt(victim.id, tick);
         }
 
-        CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[pending.attackType], prefs.soundsEnabled);
+        const soundOpts = pending.attackType === ATTACK_TYPES.WEAK ? { volume: 1.0, pitch: 0.96 } : null;
+        CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[pending.attackType], prefs.soundsEnabled, soundOpts);
 
         if (pending.attackType === ATTACK_TYPES.SPRINT_KNOCKBACK) {
           CombatEngine.applySprintKnockback(attacker, victim);
@@ -635,17 +690,18 @@ try {
         return;
       }
 
-      // Caso sin beforeEvents.entityHurt (i-frames, bloqueo completo por escudo o bypass de escudo desactivado)
+      // Caso sin beforeEvents.entityHurt (i-frames, bloqueo completo por escudo o bypass de escudo desactivado):
+      // Todo golpe cuerpo a cuerpo reinicia el cooldown de inmediato para evitar recarga entre i-frames.
+      const timing = CooldownManager.peekPreAttackCharge(attacker, tick);
+      CooldownManager.resetCooldown(attacker, tick);
+
       const guard = canHarmTarget(attacker, victim);
       if (!guard.allowed) return;
 
-      const timing = CooldownManager.peekCharge(attacker, tick);
       const inIframes = CombatEngine.isVictimInIframes(victim.id, tick);
       const shieldEval = cfg.shieldBreakEnabled
         ? ShieldManager.evaluateHit(attacker, victim, timing.weapon, tick)
         : { blocking: false, shieldBroken: false, blocked: false, disabledActive: false };
-
-      CooldownManager.resetCooldown(attacker, tick);
 
       if (shieldEval.shieldBroken) {
         ShieldManager.breakShield(victim, attacker, tick, { soundsEnabled: prefs.soundsEnabled });
@@ -660,6 +716,11 @@ try {
 
       if (inIframes) {
         CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.NO_DAMAGE], prefs.soundsEnabled);
+        return;
+      }
+
+      if (shouldCancelSpamAttack(timing.charge, cfg)) {
+        CombatEngine.playCombatSound(attacker, COMBAT_SOUNDS[ATTACK_TYPES.WEAK], prefs.soundsEnabled, { volume: 1.0, pitch: 0.85 });
         return;
       }
 
@@ -713,12 +774,19 @@ system.runInterval(() => {
       const shieldDisableTicks = ShieldManager.getRemainingDisableTicks(player, tick);
       const snap = readAttackerSnapshot(player, timing.weapon);
       const isCritReady = cfg.criticalsEnabled && !snap.isSprinting && meetsCriticalConditions(snap);
+      const hasTarget =
+        cfg.cooldownEnabled &&
+        timing.isFull &&
+        shieldDisableTicks <= 0 &&
+        prefs.hudMode !== HUD_MODES.OFF &&
+        Boolean(findAimedLivingTarget(player, CROSSHAIR_TARGET_RANGE));
 
       HudBridge.updatePlayerHud(
         player,
         {
           mode: prefs.hudMode,
           charge: timing.charge,
+          hasTarget,
           isCritReady,
           shieldDisableTicks,
           cooldownEnabled: cfg.cooldownEnabled,

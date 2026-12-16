@@ -69,10 +69,10 @@ export const world = {
   sendMessage(msg) { this._messages.push(msg); },
   afterEvents: {
     playerLeave: makeSignal(), playerSpawn: makeSignal(), entityHurt: makeSignal(),
-    entityHitEntity: makeSignal(), playerBreakBlock: makeSignal(), playerPlaceBlock: makeSignal(),
-    playerInteractWithBlock: makeSignal(), playerInteractWithEntity: makeSignal(),
-    itemStartUse: makeSignal(), itemStopUse: makeSignal(), itemReleaseUse: makeSignal(),
-    entityDie: makeSignal(),
+    entityHitEntity: makeSignal(), playerSwingStart: makeSignal(), playerBreakBlock: makeSignal(),
+    playerPlaceBlock: makeSignal(), playerInteractWithBlock: makeSignal(),
+    playerInteractWithEntity: makeSignal(), itemStartUse: makeSignal(), itemStopUse: makeSignal(),
+    itemReleaseUse: makeSignal(), entityDie: makeSignal(),
   },
   beforeEvents: {
     entityHurt: makeSignal(), playerBreakBlock: makeSignal(), startup: makeSignal(),
@@ -90,6 +90,17 @@ export const system = {
   beforeEvents: { startup: makeSignal() },
 };
 export const EntityDamageCause = { entityAttack: "entityAttack", override: "override" };
+export const EntitySwingSource = {
+  Attack: "Attack",
+  Build: "Build",
+  DropItem: "DropItem",
+  Event: "Event",
+  Interact: "Interact",
+  Mine: "Mine",
+  None: "None",
+  ThrowItem: "ThrowItem",
+  UseItem: "UseItem",
+};
 export const EquipmentSlot = { Head: "Head", Chest: "Chest", Legs: "Legs", Feet: "Feet", Offhand: "Offhand", Mainhand: "Mainhand" };
 export const PlayerPermissionLevel = { Visitor: 0, Member: 1, Operator: 2 };
 export const CommandPermissionLevel = { Any: 0, GameDirectors: 1, Admin: 2, Host: 3, Owner: 4 };
@@ -132,12 +143,14 @@ import {
   CombatEngine,
   classifyAttack,
   computeDamageAdjustment,
+  findAimedLivingTarget,
   isValidSweepCandidate,
   grantAnticheatCombatGrace,
+  shouldCancelSpamAttack,
 } from "./jc/CombatEngine.js";
 import { RegenEngine, evaluateRegenStep } from "./jc/RegenEngine.js";
 import { HudBridge, buildHudSignalPayload, HUD_PREFIX_CROSSHAIR, HUD_PREFIX_HOTBAR, HUD_STATES } from "./jc/HudBridge.js";
-import { HUD_MODES } from "./jc/ConfigStore.js";
+import { ConfigStore, HUD_MODES } from "./jc/ConfigStore.js";
 
 // Anticheat V2
 import { Config as AcConfig } from "./ac/Config.js";
@@ -146,6 +159,7 @@ import { CombatAnalyzer as AcCombatAnalyzer } from "./ac/CombatAnalyzer.js";
 import { ViolationManager as AcViolationManager } from "./ac/ViolationManager.js";
 import { playerKey as acPlayerKey } from "./ac/Identity.js";
 import "./ac/main.js";
+import "./jc/main.js";
 
 // Mock SQLite V3 bridge en RAM
 const sqliteStore = new Map();
@@ -197,6 +211,7 @@ function makeEntity(id, typeId, opts = {}) {
     setVelocity(v) { vel = { ...v }; },
     getHeadLocation() { return { x: loc.x, y: loc.y + 1.62, z: loc.z }; },
     getViewDirection() { return opts.viewDir || { x: 0, y: 0, z: 1 }; },
+    getEntitiesFromViewDirection(rcOpts) { return typeof opts.viewEntities === "function" ? opts.viewEntities(rcOpts) : (opts.viewEntities || []); },
     getGameMode() { return opts.gameMode || "Survival"; },
     getEffect(effId) { return effects[effId] || effects[effId.replace("minecraft:", "")] || null; },
     hasTag(t) { return tags.has(t); },
@@ -221,6 +236,9 @@ function makeEntity(id, typeId, opts = {}) {
         };
       }
       if (comps[compId]) return comps[compId];
+      if (compId === "minecraft:health" || compId === "health") {
+        return { currentValue: opts.health ?? 20, effectiveMax: 20 };
+      }
       if (opts.tamed && (compId === "minecraft:tameable" || compId === "tameable")) {
         return { isTamed: true };
       }
@@ -533,16 +551,109 @@ assert.strictEqual(AcExemptionManager.hasCombatGrace(spoofingPlayer), true, "Ser
 console.log("OK 7: Integración Anticheat V2 v1.1.1 (gracia combate + anti-spoof scriptevent + combat tag)");
 
 // =========================================================================
-// 8. PUENTE HUD (CONTRATO PARA RP PASO 2)
+// 8. PUENTE HUD (EXCLUSIVIDAD DE MIRA + MULTIPLEXADO §f§c§)
 // =========================================================================
 assert.strictEqual(buildHudSignalPayload(HUD_MODES.CROSSHAIR, 0.5, HUD_STATES.CHARGING), HUD_PREFIX_CROSSHAIR + "§8§b§r");
 assert.strictEqual(buildHudSignalPayload(HUD_MODES.HOTBAR, 1.0, HUD_STATES.CRIT_READY), HUD_PREFIX_HOTBAR + "§f§c§r");
 const hudP = makeEntity("hud-p", "minecraft:player", { name: "HudPlayer" });
-const emittedCrosshair = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 0.5, cooldownEnabled: true }, 10);
-assert.strictEqual(emittedCrosshair, HUD_PREFIX_CROSSHAIR + "§8§b§r");
-assert.strictEqual(hudP._titles.length, 1);
+hudP.setDynamicProperty("fcx_hud_xp_token", "§f§c§2§1§1§r");
+// Recargando (<100%): emite únicamente barra §b§r
+const emittedCharging = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 0.5, hasTarget: false, cooldownEnabled: true }, 10);
+assert.strictEqual(emittedCharging, HUD_PREFIX_CROSSHAIR + "§8§b§r§f§c§2§1§1§r");
+// Cargado al 100% apuntando a entidad viva: emite únicamente '+' (§a§r) sin barra
+const emittedAiming = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 1.0, hasTarget: true, isCritReady: false, cooldownEnabled: true }, 12);
+assert.strictEqual(emittedAiming, HUD_PREFIX_CROSSHAIR + "§f§a§r§f§c§2§1§1§r");
+// Cargado al 100% apuntando cayendo: emite únicamente crítico (§c§r)
+const emittedCrit = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 1.0, hasTarget: true, isCritReady: true, cooldownEnabled: true }, 14);
+assert.strictEqual(emittedCrit, HUD_PREFIX_CROSSHAIR + "§f§c§r§f§c§2§1§1§r");
+// Cargado al 100% en reposo (sin entidad en mira): se oculta de inmediato preservando token XP RGB
+const emittedIdle = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 1.0, hasTarget: false, cooldownEnabled: true }, 15);
+assert.strictEqual(emittedIdle, null, "Al 100% sin objetivo se oculta de inmediato");
+assert.strictEqual(hudP._titles[hudP._titles.length - 1].t, "§f§c§2§1§1§r", "Preserva token RGB XP al ocultar mira");
 assert.strictEqual(hudP._actionBars.length, 0, "Crosshair no toca actionBar");
-console.log("OK 8: Puente HUD Crosshair/Hotbar/ActionBar contrato verificado");
+
+// Escudo roto: únicamente §d§r
+const emittedShield = HudBridge.updatePlayerHud(hudP, { mode: HUD_MODES.CROSSHAIR, charge: 1.0, hasTarget: true, shieldDisableTicks: 80, cooldownEnabled: true }, 16);
+assert.strictEqual(emittedShield, HUD_PREFIX_CROSSHAIR + "§d§r§f§c§2§1§1§r".replace("§d", "§f§d"));
+assert.strictEqual(emittedShield, HUD_PREFIX_CROSSHAIR + "§f§d§r§f§c§2§1§1§r");
+
+// Raycast de mira <= 3.5b filtra drops/props y acepta mobs vivos atacables
+const aimZombie = makeEntity("aim-z", "minecraft:zombie", { location: { x: 200, y: 64, z: 202 } });
+const aimDrop = makeEntity("aim-d", "minecraft:item", { location: { x: 200, y: 64, z: 201 } });
+const aimPlayer = makeEntity("aim-p", "minecraft:player", {
+  name: "AimPlayer",
+  location: { x: 200, y: 64, z: 200 },
+  viewEntities: (o) => {
+    assert.strictEqual(o.maxDistance, 3.5);
+    return [{ distance: 1.0, entity: aimDrop }, { distance: 2.0, entity: aimZombie }];
+  },
+});
+assert.strictEqual(findAimedLivingTarget(aimPlayer, 3.5)?.id, "aim-z", "Raycast ignora items y detecta mob vivo en 3.5b");
+console.log("OK 8: Puente HUD (exclusividad barra/+/crit/escudo, reposo limpio, multiplexado RGB y raycast 3.5b)");
+
+// =========================================================================
+// 9. ANTI-SPAM REAL, SWING AL AIRE Y ORDEN beforeHurt -> afterHit
+// =========================================================================
+ConfigStore.updateConfig({ enabled: true, cooldownEnabled: true, rebalanceDamage: true, criticalsEnabled: true, sweepEnabled: true, shieldBreakEnabled: true });
+const spamAttacker = makeEntity("spam-atk", "minecraft:player", {
+  name: "SpamAttacker",
+  location: { x: 200, y: 64, z: 200 },
+  equipment: { Mainhand: makeItem("minecraft:diamond_sword") }, // 12.5 ticks req
+});
+const spamTarget = makeEntity("spam-mob", "minecraft:zombie", { location: { x: 202, y: 64, z: 200 } });
+
+// 9a. Swing de minería NO debe reiniciar cooldown; swing Attack al aire SÍ debe reiniciar
+system.currentTick = 1000;
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 1);
+world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Mine" });
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 1, "Swing Mine no reinicia Attack Cooldown");
+world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1000).charge, 0, "Swing Attack al aire reinicia Attack Cooldown");
+
+// 9b. Golpe al 100% en tick 1020: beforeHurt calcula carga previa (1.0) antes del reset en afterHit
+system.currentTick = 1020;
+const hurtEvtFull = {
+  damage: 8,
+  cancel: false,
+  damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
+  hurtEntity: spamTarget,
+};
+world.beforeEvents.entityHurt.emit(hurtEvtFull);
+assert.strictEqual(hurtEvtFull.cancel, false);
+assert.ok(Math.abs(hurtEvtFull.damage - 7) < 0.05, "Golpe 100% escala a daño Java (7)");
+// Simular que playerSwingStart dispara ANTES que entityHitEntity en el mismo tick 1020
+world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1020).charge, 0, "Tras golpe 100%, cooldown queda en 0");
+
+// 9c. Spam-clicking cada 3 ticks durante y después de i-frames (1023, 1026, 1029, 1032)
+// Ningún spam logra recargar >24%; en 1032 (ya sin i-frames) beforeHurt cancela spam sin daño ni juggle
+for (const spamTick of [1023, 1026, 1029]) {
+  system.currentTick = spamTick;
+  const preSpam = CooldownManager.peekPreAttackCharge(spamAttacker, spamTick);
+  assert.ok(preSpam.charge < 0.25, "Spam cada 3 ticks mantiene carga <25%: " + preSpam.charge);
+  assert.strictEqual(shouldCancelSpamAttack(preSpam.charge, { cooldownEnabled: true }), true);
+  // Durante i-frames Bedrock omite beforeEvents.entityHurt, solo dispara swing + entityHitEntity
+  world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+  world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
+}
+system.currentTick = 1032; // Fuera de i-frames (>10t desde 1020), pero tick 1029 reinició! -> 3/12.5 = 24%
+const hurtEvtSpam = {
+  damage: 8,
+  cancel: false,
+  damageSource: { cause: "entityAttack", damagingEntity: spamAttacker },
+  hurtEntity: spamTarget,
+};
+world.beforeEvents.entityHurt.emit(hurtEvtSpam);
+assert.strictEqual(hurtEvtSpam.cancel, true, "Spam tras i-frames cancelado en beforeHurt (0 daño / 0 juggle)");
+world.afterEvents.entityHitEntity.emit({ damagingEntity: spamAttacker, hitEntity: spamTarget });
+assert.strictEqual(CooldownManager.peekCharge(spamAttacker, 1032).charge, 0, "Spam cancelado vuelve a reiniciar reloj");
+
+// 9d. Orden inverso en i-frames/bypass: playerSwingStart antes de entityHitEntity en tick 1038 (6/12.5 = 48%)
+system.currentTick = 1038;
+world.afterEvents.playerSwingStart.emit({ player: spamAttacker, swingSource: "Attack" });
+assert.ok(Math.abs(CooldownManager.peekPreAttackCharge(spamAttacker, 1038).charge - (6 / 12.5)) < 1e-6, "peekPreAttackCharge conserva carga previa en el mismo tick");
+console.log("OK 9: Swing al aire, orden beforeHurt->afterHit, anti-spam <25% y reset en i-frames");
 
 console.log("\\nALL_JAVA_COMBAT_TESTS_PASSED");
 `;

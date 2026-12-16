@@ -304,3 +304,22 @@ export function canHarmTarget(attacker, victim, opts = {}) {
 
   return { allowed: true, reason: "ok" };
 }
+
+/**
+ * Determina si una entidad vista en la mira es un objetivo vivo válido para mostrar el indicador listo (`+`).
+ * @param {import("@minecraft/server").Entity} attacker
+ * @param {import("@minecraft/server").Entity} candidate
+ * @param {{ now?: number }} [opts]
+ */
+export function isLivingCombatTarget(attacker, candidate, opts = {}) {
+  if (!attacker || !candidate || candidate.isValid === false) return false;
+  if (attacker.id && candidate.id && attacker.id === candidate.id) return false;
+  if (isTamedPet(candidate)) return false;
+  try {
+    const hp = candidate.getComponent?.("minecraft:health") || candidate.getComponent?.("health");
+    if (!hp || Number(hp.currentValue) <= 0) return false;
+  } catch {
+    return false;
+  }
+  return canHarmTarget(attacker, candidate, { ...opts, isSweep: true }).allowed;
+}

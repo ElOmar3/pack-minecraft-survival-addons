@@ -120,6 +120,7 @@ export class HudBridge {
     const {
       mode = HUD_MODES.CROSSHAIR,
       charge = 1,
+      hasTarget = false,
       isCritReady = false,
       shieldDisableTicks = 0,
       cooldownEnabled = true,
@@ -131,7 +132,6 @@ export class HudBridge {
       st = {
         lastPayload: "__HIDDEN__",
         lastEmitTick: -100,
-        idleSinceFullTicks: 100,
         lastMode: mode,
         lastXpToken: "",
       };
@@ -155,7 +155,7 @@ export class HudBridge {
           }
         } catch {}
       }
-      st.lastPayload = "";
+      st.lastPayload = "__HIDDEN__";
       st.lastMode = mode;
       st.lastXpToken = xpToken;
       return null;
@@ -163,26 +163,23 @@ export class HudBridge {
 
     const isCharging = cooldownEnabled && charge < 0.999;
     const hasShieldAlert = shieldDisableTicks > 0;
-    if (isCharging || hasShieldAlert) {
-      st.idleSinceFullTicks = 0;
-    } else {
-      st.idleSinceFullTicks++;
-    }
+    const isTargetReady = cooldownEnabled && !isCharging && Boolean(hasTarget);
+    const shouldShowIndicator = hasShieldAlert || isCharging || isTargetReady;
 
-    // No pisar actionbar de otros addons ni emitir señales de combate tras permanecer inactivo al 100%
-    if (st.idleSinceFullTicks > 15 && st.lastMode === mode) {
+    // En reposo al 100% y sin apuntar a una entidad viva, ocultar indicador de mira de inmediato preservando rgb_xp_bar.
+    if (!shouldShowIndicator) {
       this._setCombatActiveUntil(player, 0);
-      if (st.lastPayload !== "__HIDDEN__" && (mode === HUD_MODES.CROSSHAIR || mode === HUD_MODES.HOTBAR)) {
-        st.lastPayload = "__HIDDEN__";
+      if (st.lastPayload !== "__HIDDEN__" && (st.lastMode === HUD_MODES.CROSSHAIR || st.lastMode === HUD_MODES.HOTBAR || mode === HUD_MODES.CROSSHAIR || mode === HUD_MODES.HOTBAR)) {
         try {
           if (xpToken) {
-            // Cede el canal suavemente manteniendo visible el token de barra XP RGB
             player.onScreenDisplay?.setTitle(xpToken, { fadeInDuration: 0, stayDuration: 20, fadeOutDuration: 0 });
           } else {
             player.onScreenDisplay?.setTitle("", { fadeInDuration: 0, stayDuration: 1, fadeOutDuration: 0 });
           }
         } catch {}
       }
+      st.lastPayload = "__HIDDEN__";
+      st.lastMode = mode;
       st.lastXpToken = xpToken;
       return null;
     }
@@ -203,7 +200,7 @@ export class HudBridge {
       return text;
     }
 
-    // Crosshair o Hotbar: multiplexar con rgb_xp_bar vía prefijo compartido §f§c§
+    // Crosshair o Hotbar: estados mutuamente excluyentes (d=escudo roto, b=recargando, c=crit listo, a=+ listo)
     let stateCode = HUD_STATES.READY;
     if (hasShieldAlert) stateCode = HUD_STATES.SHIELD_BROKEN;
     else if (isCharging) stateCode = HUD_STATES.CHARGING;

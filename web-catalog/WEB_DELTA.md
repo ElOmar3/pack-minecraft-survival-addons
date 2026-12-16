@@ -18,6 +18,12 @@ Instrucciones: añade un bloque al inicio por cada release. Máximo 10 líneas p
 - **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/catalog.json` + docs de `web-catalog/addons/` tocados.
 ```
 
+## v1.22.3 — 2026-12-15
+- **Entró:** `entity/player.entity.json` + `animations/fcx_player_cooldown.animation.json` en `java_combat_rp`, soporte `playerSwingStart` (`EntitySwingSource.Attack`), anti-spam `< 0.25` y mira por raycast (`<= 3.5 b`).
+- **Cambió:** `java_combat_addon` (`1.0.2`), `java_combat_rp` (`1.0.3`), `ui/fcx_combat_hud.json` (barra e iconos `+`/crit exclusivos), `manifest_addons.json` (`1.22.3`), `world_config/`, `addons/java-combat.md`, `changelog.md` y `catalog.json`.
+- **Eliminó:** solapamiento simultáneo de barra + `+` en reposo bajo la mira.
+- **Acción web:** ejecutar `node scripts/export-web-catalog.mjs` y publicar `web-catalog/` (`34/34/6`).
+
 ## v1.22.2 — 2026-12-15
 - **Entró:** archivos separados `ui/_ui_defs.json` + `ui/fcx_xp_hud.json` y `ui/fcx_combat_hud.json` con controles puente `#hud_title_text_string -> #text` (`global` + `always`) y validadores anti-ciclo/fondo.
 - **Cambió:** `rgb_xp_bar_rp` (`1.0.1`: elimina `unsolvable layout rule set` en `empty_progress_bar`/`full_progress_bar`), `java_combat_rp` (`1.0.2`: indicadores crosshair/hotbar visibles), filtro en `title_background`, `rgb_xp_bar_addon` (`1.0.1`: sin tokens en Creativo), `manifest_addons.json` (`1.22.2`), `addons/{java-combat,rgb-xp-bar}.md` y `changelog.md`.

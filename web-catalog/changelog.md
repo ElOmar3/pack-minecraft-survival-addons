@@ -258,3 +258,15 @@ Historial reconstruido a partir de `git log` (68 commits entre el 2026-11-07 y e
 - **Visibilidad de indicadores HUD en Bedrock 1.26.70 (`java_combat_rp` `v1.0.2` y `rgb_xp_bar_rp` `v1.0.1`):** separa `ui/fcx_combat_hud.json` en `ui/_ui_defs.json` e introduce controles puente `label` siempre activos (`fcx_crosshair_title_bridge`, `fcx_hotbar_title_bridge`, `fcx_xp_title_bridge`, `fcx_xp_level_bridge`) enlazados con `resolve_sibling_scope: true` para que `#hud_title_text_string` no quede congelado en `#visible: false`.
 - **Supresión en Creativo / Espectador (`rgb_xp_bar_addon` `v1.0.1`):** `XpBarHud.js` suprime la emisión de tokens `§f§c§2...` en modo Creativo o Espectador sin disparar `setTitle` innecesariamente.
 - **Validadores endurecidos:** `tools/validate-rgb-xp-bar-pack.mjs` y `tools/validate-java-combat-pack.mjs` validan ciclos `100%`/`100%c`, filtro en `title_background` y puentes `#hud_title_text_string -> #text`.
+
+## v1.22.3 — 2026-12-15
+
+### Añadido
+
+- **Animación en primera persona tipo Java (`java_combat_rp` `v1.0.3`):** incorpora `entity/player.entity.json` (`1.26.0`, basado en `Mojang/bedrock-samples` conservando arcos, ballestas, escudos, tridente, lanza y uso de ítems) y `animations/fcx_player_cooldown.animation.json` con bajada y subida fluida de armas/herramientas controlada en cliente por Molang al cambiar de ítem/slot o atacar (incluyendo swings al aire), respetando las duraciones Java (`0.625s` espadas, `1.0–1.25s` hachas, `0.91s` tridente, `1.67s` maza, `0.83s` picos, `1.0s` palas) sin aplicar `mining_fatigue`.
+
+### Corregido
+
+- **Anti-spam real de Bedrock (`java_combat_addon` `v1.0.2`):** conecta `world.afterEvents.playerSwingStart` (`EntitySwingSource.Attack`) y reinicia `CooldownManager` en todo golpe cuerpo a cuerpo (incluidos fallos al aire, i-frames de `10` ticks y bloqueo con escudo), añade `peekPreAttackCharge` seguro ante el orden de eventos y cancela en `beforeEvents.entityHurt` los golpes spam (`charge < 0.25`) para evitar daño y empuje/juggle constante manteniendo el sonido de ataque débil.
+- **Indicador bajo la mira fiel a Java (`HudBridge.js` + `ui/fcx_combat_hud.json`):** en modo `crosshair`, separa la barra (`§b§r` mientras recarga `< 100%`) de los iconos `+` (`§a§r`) y crítico (`§c§r`) mostrados solo al `100%` apuntando a una entidad viva en `<= 3.5` bloques (`getEntitiesFromViewDirection`), dejando la mira totalmente limpia en reposo y preservando el token `§f§c§2...` de `rgb_xp_bar`.
+- **Validadores y catálogo (`v1.22.3`):** actualiza `manifest_addons.json`, `world_config/`, `tools/validate-java-combat-pack.mjs`, `tools/test-java-combat.js` y `web-catalog/addons/java-combat.md`.

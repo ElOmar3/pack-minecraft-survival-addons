@@ -2,7 +2,7 @@
 
 import { EntityDamageCause, system } from "@minecraft/server";
 import { computeJavaDamageMultiplier, getEquippedItem } from "./CooldownManager.js";
-import { canHarmTarget, isTamedPet } from "./ProtectionGuard.js";
+import { canHarmTarget, isLivingCombatTarget, isTamedPet } from "./ProtectionGuard.js";
 import {
   computeEnchantDamageBonuses,
   getEffectLevel,
@@ -31,6 +31,8 @@ export const COMBAT_SOUNDS = Object.freeze({
 });
 
 export const FULL_CHARGE_THRESHOLD = 0.848;
+export const SPAM_CANCEL_CHARGE_THRESHOLD = 0.25;
+export const CROSSHAIR_TARGET_RANGE = 3.5;
 export const IFRAME_TICKS = 10;
 export const SWEEP_MAX_PLAYER_DISTANCE = 3.0;
 export const SWEEP_TARGET_BOX_XZ = 1.25;
@@ -125,6 +127,47 @@ export function readAttackerSnapshot(attacker, weaponStats = null) {
     hasBlindness: blind,
     weaponCategory: stats.category,
   };
+}
+
+/**
+ * Indica si un golpe ocurre en spam puro (< 25% de carga) y debe cancelarse sin daño ni juggle.
+ * @param {number} charge
+ * @param {{ cooldownEnabled?: boolean }} [config]
+ */
+export function shouldCancelSpamAttack(charge, config = {}) {
+  if (config?.cooldownEnabled === false) return false;
+  return Number(charge) < SPAM_CANCEL_CHARGE_THRESHOLD;
+}
+
+/**
+ * Busca la primera entidad viva y atacable en la línea de visión del jugador hasta maxDistance bloques.
+ * @param {import("@minecraft/server").Player} player
+ * @param {number} [maxDistance]
+ */
+export function findAimedLivingTarget(player, maxDistance = CROSSHAIR_TARGET_RANGE) {
+  if (!player || player.isValid === false || typeof player.getEntitiesFromViewDirection !== "function") {
+    return null;
+  }
+  let hits = [];
+  try {
+    hits = player.getEntitiesFromViewDirection({
+      maxDistance,
+      ignoreBlockCollision: false,
+      includeLiquidBlocks: false,
+      includePassableBlocks: false,
+    });
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(hits) || hits.length === 0) return null;
+  const now = Date.now();
+  for (const hit of hits) {
+    const ent = hit?.entity;
+    if (ent && isLivingCombatTarget(player, ent, { now })) {
+      return ent;
+    }
+  }
+  return null;
 }
 
 /**
@@ -347,13 +390,17 @@ export class CombatEngine {
     return entry;
   }
 
-  static playCombatSound(player, soundId, soundsEnabled = true) {
+  static playCombatSound(player, soundId, soundsEnabled = true, soundOpts = null) {
     if (!soundsEnabled || !player || !soundId) return;
+    const opts = {
+      volume: Number(soundOpts?.volume) > 0 ? Number(soundOpts.volume) : 1.0,
+      pitch: Number(soundOpts?.pitch) > 0 ? Number(soundOpts.pitch) : 1.0,
+    };
     try {
-      player.dimension?.playSound?.(soundId, player.location, { volume: 1.0, pitch: 1.0 });
+      player.dimension?.playSound?.(soundId, player.location, opts);
     } catch {
       try {
-        player.playSound?.(soundId, { volume: 1.0, pitch: 1.0 });
+        player.playSound?.(soundId, opts);
       } catch {}
     }
   }

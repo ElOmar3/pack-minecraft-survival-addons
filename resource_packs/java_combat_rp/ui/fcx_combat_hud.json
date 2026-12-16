@@ -34,7 +34,7 @@
         "binding_type": "view",
         "source_control_name": "fcx_crosshair_title_bridge",
         "resolve_sibling_scope": true,
-        "source_property_name": "(not ((#text - $step_token) = #text))",
+        "source_property_name": "(not ((#text - '§f§c§1§a') = #text) and not ((#text - '§b§r') = #text) and not ((#text - $step_token) = #text))",
         "target_property_name": "#visible"
       }
     ]
@@ -79,7 +79,7 @@
               "binding_type": "view",
               "source_control_name": "fcx_crosshair_title_bridge",
               "resolve_sibling_scope": true,
-              "source_property_name": "(not ((#text - '§f§c§1§a') = #text))",
+              "source_property_name": "(not ((#text - '§f§c§1§a') = #text) and not ((#text - '§b§r') = #text))",
               "target_property_name": "#visible"
             }
           ]
@@ -104,7 +104,7 @@
       {
         "state_ready@fcx_combat.java_combat_crosshair_badge": {
           "$state_token": "§a§r",
-          "$badge_offset": [ 0, 9 ],
+          "$badge_offset": [ 0, 2 ],
           "$badge_size": [ 11, 11 ],
           "$badge_texture": "textures/ui/fcx_combat/crosshair_ready_icon"
         }
@@ -112,7 +112,7 @@
       {
         "state_crit@fcx_combat.java_combat_crosshair_badge": {
           "$state_token": "§c§r",
-          "$badge_offset": [ 0, 9 ],
+          "$badge_offset": [ 0, 2 ],
           "$badge_size": [ 11, 11 ],
           "$badge_texture": "textures/ui/fcx_combat/crosshair_crit_icon"
         }
@@ -120,7 +120,7 @@
       {
         "state_shield_broken@fcx_combat.java_combat_crosshair_badge": {
           "$state_token": "§d§r",
-          "$badge_offset": [ 0, 10 ],
+          "$badge_offset": [ 0, 2 ],
           "$badge_size": [ 13, 13 ],
           "$badge_texture": "textures/ui/fcx_combat/crosshair_shield_broken_icon"
         }

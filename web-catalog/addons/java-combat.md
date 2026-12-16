@@ -1,7 +1,7 @@
 ---
 slug: java-combat
 name: FCX Combate Java Edition
-version: 1.0.1
+version: 1.0.2
 category: Combate
 status: estable
 packs: [BP, RP]
@@ -15,12 +15,12 @@ lastUpdated: 2026-12-15
 
 # FCX Combate Java Edition
 
-> Combate Java Edition v1.0.1: Attack Cooldown por tick, barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s, regeneración por saturación y protocolo HUD §f§c§ compartido.
+> Combate Java Edition v1.0.2: Attack Cooldown por tick con animación Molang 1ª persona, anti-spam real (swing al aire), barrido con partícula y 8 SFX, críticos 1.5x, ruptura de escudo de 5 s y mira dinámica.
 
 ## Qué añade
 
 - **Motor modular en `java_combat_addon` (BP 32):** ocho módulos JavaScript en `scripts/` (`WeaponData.js`, `CooldownManager.js`, `CombatEngine.js`, `ShieldManager.js`, `RegenEngine.js`, `ProtectionGuard.js`, `HudBridge.js`, `CombatMenus.js`, más `ConfigStore.js`, `ErrorReporter.js` y `main.js`).
-- **Indicador HUD y gráficos en `java_combat_rp` (RP 4, `v1.0.2`):** definiciones aisladas en `ui/_ui_defs.json` (`ui/fcx_combat_hud.json`) con puente global `#hud_title_text_string -> #text` (`binding_condition: "always"` y `resolve_sibling_scope: true`), barra minimalista de 16 pasos bajo la mira (`§f§c§1§a`), indicador compacto junto a la hotbar (`§f§c§1§b`), iconos de crítico y escudo roto, y filtro completo sobre texto y caja de fondo en `hud_title_text` sin afectar títulos vanilla ni eventos.
+- **Indicador HUD, animación primera persona y gráficos en `java_combat_rp` (RP 4, `v1.0.3`):** definiciones aisladas en `ui/_ui_defs.json` (`ui/fcx_combat_hud.json`) con puente global `#hud_title_text_string -> #text` (`binding_condition: "always"` y `resolve_sibling_scope: true`), animación aditiva Molang en `entity/player.entity.json` + `animations/fcx_player_cooldown.animation.json` (bajada y subida de arma al ritmo exacto de cada arma Java sin usar `mining_fatigue`), barra de 16 pasos bajo la mira (`§f§c§1§a`), indicador en hotbar (`§f§c§1§b`), iconos exclusivos de `+` y crítico al apuntar a una entidad viva (`<= 3.5` bloques), escudo roto y filtro completo en `hud_title_text`.
 - **Partícula animada de barrido:** `fcx:sweep_attack` (`particles/sweep_attack.particle.json`) con hoja flipbook de 8 cuadros (`textures/particle/fcx_sweep.png`, `256×32`).
 - **8 efectos de sonido originales OGG Vorbis (44.1 kHz mono):** `fcx.combat.attack.strong`, `weak`, `crit`, `sweep`, `knockback`, `nodamage`, `fcx.combat.shield.block` y `shield.break`.
 - **Comandos de jugador y administrador:** `/s:combate` (alias `/s:combat` y `/s:javacombat`) y `/s:admincombate`, con preferencias e interruptores globales persistidos en SQLite V3 (`java_combat_prefs_v1` y `java_combat_config_v1`).
@@ -29,7 +29,7 @@ lastUpdated: 2026-12-15
 
 ### Tabla de armas, APS y escalado de daño (`WeaponData.js` y `CooldownManager.js`)
 
-La carga de ataque progresa cada tick como `charge = clamp(elapsedTicks / requiredTicks, 0, 1)`, donde `requiredTicks = 20 / effectiveAps`. El tiempo se reinicia al impactar (`entityHitEntity`) y al cambiar de slot en la hotbar o cambiar el ítem en mano principal. La fórmula de multiplicador es `0.2 + 0.8 * (charge ** 2)`: en `0%` aplica `0.2x`, en `50%` `0.4x`, en `85%` `0.778x` y en `100%` `1.0x`.
+La carga de ataque progresa cada tick como `charge = clamp(elapsedTicks / requiredTicks, 0, 1)`, donde `requiredTicks = 20 / effectiveAps`. El tiempo se reinicia al impactar (`entityHitEntity`, incluso durante i-frames de `10` ticks o contra escudo), al iniciar cualquier swing ofensivo (`afterEvents.playerSwingStart` con `EntitySwingSource.Attack`, incluyendo golpes al aire) y al cambiar de slot o ítem en mano principal. Con `charge < 0.25` (spam puro), `beforeEvents.entityHurt` cancela el golpe sin daño ni empuje/juggle vanilla y reproduce el feedback de ataque débil; entre `0.25` y `0.848` aplica `0.2 + 0.8 * (charge ** 2)`. En `0%` el multiplicador base es `0.2x`, en `50%` `0.4x`, en `85%` `0.778x` y en `100%` `1.0x`.
 
 | Categoría | Arma | Daño Java | Daño Bedrock | Velocidad (APS) | Recarga base |
 |---|---|---:|---:|---:|---:|
@@ -70,7 +70,7 @@ La carga de ataque progresa cada tick como `charge = clamp(elapsedTicks / requir
 
 ### Puente HUD (`HudBridge.js` y `java_combat_rp/ui/hud_screen.json`)
 
-- **Crosshair (por defecto):** emite `§f§c§1§a§<0..f>§<a|b|c|d>§r` vía `setTitle` (`stayDuration: 10`, refresco cada `4` ticks). `ui/hud_screen.json` dibuja la barra `18×5` bajo la mira (`offset: [0, 12]`) con iconos de estado listo (`a`), crítico (`c`) y escudo roto (`d`). Tras `15` ticks al `100%` en reposo envía `""` y se oculta.
+- **Crosshair (por defecto):** emite `§f§c§1§a§<0..f>§<a|b|c|d>§r` vía `setTitle` (`stayDuration: 15`, refresco cada `4` ticks). `ui/fcx_combat_hud.json` muestra **únicamente** la barra `18×5` mientras `charge < 1.0` (`§b§r`), **únicamente** el icono `+` (`§a§r`) o crítico (`§c§r`) al `100%` mientras apuntas a una entidad viva atacable (`getEntitiesFromViewDirection({ maxDistance: 3.5 })`), o **únicamente** el icono de escudo roto (`§d§r`). Al `100%` en reposo sin apuntar a entidades oculta barra e iconos de inmediato conservando intacto `rgb_xp_bar`.
 - **Hotbar:** emite `§f§c§1§b§<0..f>§<a|b|c|d>§r` y dibuja la espada de carga `18×18` a la derecha de la hotbar (`offset: [104, -3]`).
 - **ActionBar ASCII:** alternativa textual sin Resource Pack para clientes que no usen `java_combat_rp`.
 - **Off:** desactiva el indicador del jugador.
@@ -95,7 +95,7 @@ El addon no agrega ítems ni recetas de crafteo nuevas: aplica automáticamente 
 
 ## Compatibilidad/Dependencias
 
-- **Versiones:** Behavior Pack `1.0.1` + Resource Pack `1.0.2`, `min_engine_version` `1.26.0`, Script APIs `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. El RP es opcional para no bloquear clientes sin pack visual (`ActionBar ASCII` disponible como respaldo), pero requerido para el indicador gráfico bajo la mira, la partícula `fcx:sweep_attack` y los 8 SFX.
+- **Versiones:** Behavior Pack `1.0.2` + Resource Pack `1.0.3`, `min_engine_version` `1.26.0`, Script APIs `@minecraft/server` `2.11.0` y `@minecraft/server-ui` `2.3.0`. El RP es opcional para no bloquear clientes sin pack visual (`ActionBar ASCII` disponible como respaldo), pero requerido para la animación primera persona de arma Java, el indicador gráfico bajo la mira, la partícula `fcx:sweep_attack` y los 8 SFX.
 - **Coordinación con `rgb-xp-bar` `v1.0.1`:** comparte el canal `setTitle` sin sobrescrituras mediante `fcx_hud_xp_token`, `fcx_hud_combat_active_until` y `scriptevent fcx:hud_sync` (solo servidor).
 - **Protecciones y filtros en `ProtectionGuard.js`:** consulta `protection_addon` (`protecciones_db`, fail-closed en safezones,Spawn `SPAWN_SAFE_RADIUS = 36` de `home_spawn_addon` y claims con PvP desactivado, permitiendo PvP en coliseos), `clans_addon` (`clan_key` y tags `clan:` para evitar fuego amigo), `newbie_addon` (`pvp_immune_until` y tag `newbie_pvp_immune`), mascotas domesticadas (`fcx_pet` / `minecraft:tameable`), aldeanos dentro de claims/safezones, `fcx:survival_prop`, `fcx:pyro_combat_prop`, entidades `fcx:*` no jefes y NPCs con tags `npc_interactivo`/`protected_npc`.
 - **Integración con `anticheat_addon` `v1.1.1`:** `CombatEngine.js` otorga `fcx_ac_combat_grace_until` y emite `scriptevent anticheat:combat_grace` durante el barrido AOE y sprint-knockback, además de `fcx_ac_move_grace_until` al objetivo empujado, evitando falsos positivos de Reach, Angle o CPS sin apagar el Combat Tag PvP.
@@ -103,6 +103,7 @@ El addon no agrega ítems ni recetas de crafteo nuevas: aplica automáticamente 
 
 ## Notas de versión
 
+- **Versión `1.0.2` / RP `1.0.3` (release `v1.22.3`, 2026-12-15):** agrega animación aditiva en primera persona (`entity/player.entity.json` + `animations/fcx_player_cooldown.animation.json`) sin `mining_fatigue`, reinicio estricto en golpes al aire (`playerSwingStart` con `EntitySwingSource.Attack`) e i-frames, cancelación anti-spam/anti-juggle con carga `< 0.25`, y separación visual en mira (`crosshair`) entre barra de recarga, `+`/crítico apuntando a entidad (`<= 3.5 b`), escudo roto e inactividad limpia.
 - **RP `1.0.2` (release `v1.22.2`, 2026-12-15):** corrige visibilidad de indicadores bajo la mira y hotbar en Bedrock 1.26.70 separando `ui/fcx_combat_hud.json` en `ui/_ui_defs.json` con controles puente `#hud_title_text_string -> #text` (`global` + `always`, `resolve_sibling_scope: true`) y oculta `title_background` ante payloads `§f§c§` y cadenas vacías.
 - **Versión `1.0.1` (release `v1.22.0`, 2026-12-15):** actualiza `HudBridge.js` y el filtro `((#text - '§f§c§') = #text)` en `java_combat_rp/ui/hud_screen.json` para multiplexar señales sin conflictos con `rgb_xp_bar_addon` y `rgb_xp_bar_rp`.
 - **Versión `1.0.0` (release `v1.21.0`, 2026-12-15):** estreno de `java_combat_addon` (BP 32) y `java_combat_rp` (RP 4) con pruebas unitarias automatizadas (`tools/test-java-combat.js`) y validador de pack (`tools/validate-java-combat-pack.mjs`).

@@ -1,5 +1,5 @@
 {
-  "release_version": "1.22.2",
+  "release_version": "1.22.3",
   "server_version_tested": "1.26.60.0",
   "script_api_module": "@minecraft/server 2.11.0",
   "total_packs": 34,
@@ -353,7 +353,7 @@
       "version": [
         1,
         0,
-        1
+        2
       ]
     },
     {
@@ -422,7 +422,7 @@
       "version": [
         1,
         0,
-        2
+        3
       ]
     },
     {

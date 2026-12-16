@@ -77,7 +77,7 @@ export function getPlayerAttackTiming(player, mainhandItem = getMainhandItem(pla
 }
 
 export class CooldownManager {
-  static states = new Map(); // playerId -> { lastAttackTick, lastSlotIndex, lastWeaponId, requiredTicks }
+  static states = new Map(); // playerId -> { lastAttackTick, prevAttackTick, lastResetTick, lastSlotIndex, lastWeaponId, requiredTicks }
 
   static _key(player) {
     return String(player?.id || player?.name || "");
@@ -91,8 +91,11 @@ export class CooldownManager {
 
     if (!st) {
       // Al entrar o inicializar por primera vez, el jugador empieza listo (100%).
+      const readyTick = currentTick - Math.ceil(timing.requiredTicks);
       st = {
-        lastAttackTick: currentTick - Math.ceil(timing.requiredTicks),
+        lastAttackTick: readyTick,
+        prevAttackTick: readyTick,
+        lastResetTick: -1,
         lastSlotIndex: slotIndex,
         lastWeaponId: weaponId,
         requiredTicks: timing.requiredTicks,
@@ -118,6 +121,8 @@ export class CooldownManager {
       st.lastSlotIndex = slotIndex;
       st.lastWeaponId = weaponId;
       st.lastAttackTick = currentTick;
+      st.prevAttackTick = currentTick;
+      st.lastResetTick = currentTick;
       resetBySwap = true;
     }
     st.requiredTicks = timing.requiredTicks;
@@ -135,21 +140,44 @@ export class CooldownManager {
   }
 
   /**
-   * Lee el estado de carga actual sin reiniciar el temporizador (para beforeEvents.entityHurt).
+   * Lee el estado de carga actual sin reiniciar el temporizador (para HUD y beforeEvents).
    */
   static peekCharge(player, currentTick) {
     return this.syncSlotAndWeapon(player, currentTick);
   }
 
   /**
-   * Reinicia el Attack Cooldown al ejecutar un golpe/swing.
+   * Lee la carga previa a un reinicio en el mismo tick (seguro ante el orden entre playerSwingStart y entityHitEntity).
+   */
+  static peekPreAttackCharge(player, currentTick) {
+    const synced = this.syncSlotAndWeapon(player, currentTick);
+    if (!synced || synced.resetBySwap) return synced;
+    const st = this.states.get(this._key(player));
+    if (!st || st.lastResetTick !== currentTick) return synced;
+    const elapsedTicks = Math.max(0, currentTick - st.prevAttackTick);
+    const charge = clamp(elapsedTicks / st.requiredTicks, 0, 1);
+    return {
+      ...synced,
+      elapsedTicks,
+      charge,
+      isFull: charge >= 0.999,
+    };
+  }
+
+  /**
+   * Reinicia el Attack Cooldown al ejecutar un golpe/swing (idempotente dentro del mismo tick para conservar prevAttackTick).
    */
   static resetCooldown(player, currentTick) {
     if (!player) return;
+    this.syncSlotAndWeapon(player, currentTick);
     const mainhand = getMainhandItem(player);
     const timing = getPlayerAttackTiming(player, mainhand);
     const st = this._ensureState(player, currentTick, timing);
-    st.lastAttackTick = currentTick;
+    if (st.lastResetTick !== currentTick) {
+      st.prevAttackTick = st.lastAttackTick;
+      st.lastAttackTick = currentTick;
+      st.lastResetTick = currentTick;
+    }
     st.lastSlotIndex = Number.isInteger(player.selectedSlotIndex) ? player.selectedSlotIndex : 0;
     st.lastWeaponId = normalizeWeaponId(timing.weapon.id);
     st.requiredTicks = timing.requiredTicks;
